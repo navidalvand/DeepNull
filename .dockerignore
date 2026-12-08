@@ -15,6 +15,7 @@
 !tests/**
 !tools/
 !tools/load_read_api.py
+!tools/soak_fixture.py
 !Makefile
 **/__pycache__/
 **/*.py[cod]
