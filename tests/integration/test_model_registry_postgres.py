@@ -512,7 +512,7 @@ def test_no_new_runtime_grants_and_no_authentic_downgrade(auth_db):
             conn,
             lambda: command.downgrade(cfg, "p09_0006"),
             code="P0001",
-            pattern="downgrade restricted",
+            pattern=r"Downgrade restricted.*registry",
         )
         assert (
             conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "p08_0007"

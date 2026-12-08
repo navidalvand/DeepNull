@@ -316,7 +316,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("""DO $$ BEGIN IF NOT public.dn_fixture_db() THEN
-        RAISE EXCEPTION 'Registry downgrade restricted to disposable fixture/test databases';
+        RAISE EXCEPTION 'Downgrade restricted to disposable fixture/test databases (registry)';
         END IF; END $$""")
     op.execute("DROP VIEW deepnull_private.active_bundles")
     for table in reversed(_TABLES):
