@@ -42,7 +42,7 @@ from deepnull.api.forecast_history import (
     forecast_details,
     forecast_page,
 )
-from deepnull.api.market import project
+from deepnull.api.market import ObservedMarketReader, project, project_observed
 from deepnull.api.models_read import ModelPage, ModelQuery, ModelReadPort, model_page
 from deepnull.api.news_read import NewsLinkPolicy, NewsPage, NewsQuery, NewsReadPort, news_page
 from deepnull.api.ops_metrics import PROMETHEUS_MEDIA_TYPE, ApiMetrics
@@ -115,6 +115,7 @@ def create_app(
     ready: Callable[[], bool],
     fixture_reader: Callable[[], Sequence[Mapping[str, object]]] | None = None,
     fixture_mode: bool = False,
+    observed_market_reader: ObservedMarketReader | None = None,
     source_reader: SourceReadPort | None = None,
     series_reader: SeriesReadPort | None = None,
     forecast_reader: ForecastReadPort | None = None,
@@ -132,6 +133,8 @@ def create_app(
     timer: Callable[[], float] = monotonic,
 ) -> FastAPI:
     """All external reads are injected. There is deliberately no publication/write port."""
+    if fixture_mode and observed_market_reader is not None:
+        raise ValueError("An observed market reader cannot run in fixture mode")
     access = Access(read_token, ops_token, requests_per_minute, timer)
     metrics = ApiMetrics(timer=timer)
     data_mode: DataMode = "FIXTURE" if fixture_mode else "AUTHENTIC"
@@ -267,7 +270,13 @@ def create_app(
         return MarketStatus(
             server_time=now(),
             data_mode=data_mode,
-            source_degradation=["FIXTURE_ONLY" if fixture_mode else "NO_ADMITTED_SOURCE"],
+            source_degradation=[
+                "FIXTURE_ONLY"
+                if fixture_mode
+                else "LATEST_READ_UNVERIFIED"
+                if observed_market_reader is not None
+                else "NO_ADMITTED_SOURCE"
+            ],
         )
 
     @protected.get("/v1/forecast/latest")
@@ -280,12 +289,12 @@ def create_app(
         check_ready()
         cutoff = now()
         try:
-            rows: Sequence[Mapping[str, object]] = ()
             if fixture_mode:
                 if fixture_reader is None:
                     raise ValueError("fixture storage is unavailable")
-                rows = fixture_reader()
-            items = project(rows, filters.assets, cutoff)
+                items = project(fixture_reader(), filters.assets, cutoff)
+            else:
+                items = project_observed(observed_market_reader, filters.assets, cutoff)
         except Exception:
             raise HTTPException(503) from None
         return LatestMarket(server_time=cutoff, data_mode=data_mode, items=items)
@@ -528,6 +537,7 @@ def app_from_env() -> FastAPI:
     except Exception:
         engine.dispose()
         raise
+    # Authentic quote reads remain disabled. No protected live receipt reader is wired.
     return create_app(
         ready=ready,
         fixture_mode=settings.fixture_mode,

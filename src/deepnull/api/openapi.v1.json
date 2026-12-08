@@ -1,6 +1,13 @@
 {
   "components": {
     "schemas": {
+      "ActualQuoteStatus": {
+        "enum": [
+          "OBSERVED",
+          "STALE"
+        ],
+        "type": "string"
+      },
       "Admission": {
         "enum": [
           "NOT_ADMITTED",
@@ -195,6 +202,10 @@
         "maxItems": 4,
         "minItems": 1,
         "type": "array"
+      },
+      "AuthenticSourceID": {
+        "pattern": "^[a-z][a-z0-9-]{0,47}$",
+        "type": "string"
       },
       "BarSeries": {
         "additionalProperties": false,
@@ -1140,6 +1151,11 @@
         "title": "ForecastSummary",
         "type": "object"
       },
+      "FreshnessSeconds": {
+        "maximum": 3600.0,
+        "minimum": 1.0,
+        "type": "integer"
+      },
       "Grid": {
         "enum": [
           "native",
@@ -1311,22 +1327,9 @@
           },
           "items": {
             "items": {
-              "discriminator": {
-                "mapping": {
-                  "FIXTURE": "#/components/schemas/FixtureQuote",
-                  "MISSING": "#/components/schemas/MissingQuote"
-                },
-                "propertyName": "status"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/MissingQuote"
-                },
-                {
-                  "$ref": "#/components/schemas/FixtureQuote"
-                }
-              ]
+              "$ref": "#/components/schemas/MarketQuote"
             },
+            "maxItems": 4,
             "title": "Items",
             "type": "array"
           },
@@ -1355,6 +1358,28 @@
         ],
         "title": "LatestMarket",
         "type": "object"
+      },
+      "MarketQuote": {
+        "discriminator": {
+          "mapping": {
+            "FIXTURE": "#/components/schemas/FixtureQuote",
+            "MISSING": "#/components/schemas/MissingQuote",
+            "OBSERVED": "#/components/schemas/ObservedQuote",
+            "STALE": "#/components/schemas/ObservedQuote"
+          },
+          "propertyName": "status"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/MissingQuote"
+          },
+          {
+            "$ref": "#/components/schemas/FixtureQuote"
+          },
+          {
+            "$ref": "#/components/schemas/ObservedQuote"
+          }
+        ]
       },
       "MarketSeries": {
         "discriminator": {
@@ -1429,7 +1454,8 @@
             "items": {
               "enum": [
                 "FIXTURE_ONLY",
-                "NO_ADMITTED_SOURCE"
+                "NO_ADMITTED_SOURCE",
+                "LATEST_READ_UNVERIFIED"
               ],
               "type": "string"
             },
@@ -1444,6 +1470,10 @@
         ],
         "title": "MarketStatus",
         "type": "object"
+      },
+      "MarketUTC": {
+        "format": "date-time",
+        "type": "string"
       },
       "Materiality": {
         "enum": [
@@ -2096,6 +2126,72 @@
         ],
         "type": "integer"
       },
+      "ObservedQuote": {
+        "additionalProperties": false,
+        "description": "Admitted authentic observation; STALE is a last known value, not a current price.",
+        "properties": {
+          "age_seconds": {
+            "minimum": 0.0,
+            "title": "Age Seconds",
+            "type": "integer"
+          },
+          "asset_id": {
+            "$ref": "#/components/schemas/Asset"
+          },
+          "availability_basis": {
+            "const": "LIVE_OBSERVED",
+            "title": "Availability Basis",
+            "type": "string"
+          },
+          "available_at": {
+            "$ref": "#/components/schemas/MarketUTC"
+          },
+          "event_at": {
+            "$ref": "#/components/schemas/MarketUTC"
+          },
+          "freshness_limit_seconds": {
+            "$ref": "#/components/schemas/FreshnessSeconds"
+          },
+          "origin_kind": {
+            "const": "OBSERVED",
+            "title": "Origin Kind",
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^[0-9]{1,20}(\\.[0-9]{1,10})?$",
+            "title": "Price",
+            "type": "string"
+          },
+          "quote_kind": {
+            "$ref": "#/components/schemas/QuoteKind"
+          },
+          "source_id": {
+            "$ref": "#/components/schemas/AuthenticSourceID"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ActualQuoteStatus"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "required": [
+          "asset_id",
+          "unit",
+          "status",
+          "price",
+          "source_id",
+          "event_at",
+          "available_at",
+          "age_seconds",
+          "freshness_limit_seconds",
+          "origin_kind",
+          "availability_basis",
+          "quote_kind"
+        ],
+        "title": "ObservedQuote",
+        "type": "object"
+      },
       "OutcomeReason": {
         "enum": [
           "SESSION_UNKNOWN",
@@ -2225,6 +2321,14 @@
           "NEAR_LIMIT",
           "EXHAUSTED"
         ],
+        "type": "string"
+      },
+      "QuoteKind": {
+        "enum": [
+          "QUOTE",
+          "TRADE"
+        ],
+        "title": "QuoteKind",
         "type": "string"
       },
       "Ratio": {

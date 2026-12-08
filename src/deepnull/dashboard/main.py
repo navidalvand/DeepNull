@@ -26,6 +26,7 @@ from deepnull.api.schemas import (
     LatestMarket,
     MarketStatus,
     MissingQuote,
+    ObservedQuote,
 )
 from deepnull.api.sources import SourceItem, Sources
 from deepnull.clock import utc_iso
@@ -47,6 +48,7 @@ from deepnull.dashboard.read_views import (
 from deepnull.dashboard.series_view import SERIES_VIEW, render_series
 from deepnull.domain.assets import Asset, Unit
 from deepnull.domain.forecast import Direction, ForecastStatus
+from deepnull.domain.observations import QuoteKind
 
 _ASSET: Mapping[Asset, str] = {
     Asset.GOLD_18K_IRR_PER_GRAM: "طلای ۱۸ عیار / گرم",
@@ -233,7 +235,7 @@ def _cohorts_match(status: MarketStatus | None, response: Envelope | ForecastPag
 
 def _render_quote(
     asset: Asset,
-    quote: MissingQuote | FixtureQuote | None,
+    quote: MissingQuote | FixtureQuote | ObservedQuote | None,
     market: LatestMarket,
     *,
     in_toman: bool,
@@ -244,19 +246,30 @@ def _render_quote(
         if quote is None or isinstance(quote, MissingQuote):
             st.caption("قیمتی ثبت نشده است.")
             return
-        if (
-            market.data_mode != "FIXTURE"
-            or quote.origin_kind != "FIXTURE"
-            or not quote.event_at <= quote.available_at <= market.server_time
-        ):
-            st.caption("منشأ یا زمان قیمت تأیید نشد.")
+        if isinstance(quote, FixtureQuote):
+            eligible = (
+                market.data_mode == "FIXTURE"
+                and quote.origin_kind == "FIXTURE"
+                and quote.event_at <= quote.available_at <= market.server_time
+            )
+            note = "قیمت نمونهٔ آزمایشی، نه قیمت بازار"
+        else:
+            eligible = market.data_mode == "AUTHENTIC" and quote.matches_cutoff(market.server_time)
+            if quote.status == "STALE":
+                note = "آخرین قیمت مشاهده‌شده کهنه است؛ قیمت فعلی نیست."
+            elif quote.quote_kind is QuoteKind.TRADE:
+                note = "قیمت معاملهٔ مشاهده‌شده، نه پیش‌بینی"
+            else:
+                note = "قیمت مشاهده‌شده، نه پیش‌بینی"
+        if not eligible:
+            st.caption("منشأ، زمان یا وضعیت تازگی قیمت تأیید نشد.")
             return
         try:
             formatted = _amount(quote.price, quote.unit, quote.asset_id, in_toman=in_toman)
         except ValueError:
             st.caption("قیمت یا واحد آن معتبر نیست.")
             return
-        st.caption("قیمت نمونهٔ آزمایشی، نه قیمت بازار")
+        st.caption(note)
         st.code(formatted, language=None, wrap_lines=True)
         if primary:
             st.caption("شناسهٔ منبع · زمان مشاهده به وقت تهران")
@@ -292,7 +305,11 @@ def _market(
             st.warning("اطلاعات بازار در دسترس نیست. قیمتی نمایش داده نمی‌شود.")
             return
         if not _cohorts_match(status, market) or (
-            market.data_mode != "FIXTURE" and any(isinstance(i, FixtureQuote) for i in market.items)
+            any(
+                (isinstance(row, FixtureQuote) and market.data_mode != "FIXTURE")
+                or (isinstance(row, ObservedQuote) and market.data_mode != "AUTHENTIC")
+                for row in market.items
+            )
         ):
             st.subheader(_ASSET[gold])
             st.warning("منشأ دادهٔ بازار تأیید نشد؛ قیمت‌ها نمایش داده نمی‌شوند.")

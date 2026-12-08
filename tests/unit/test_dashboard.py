@@ -33,7 +33,13 @@ from deepnull.api.forecast_history import (
 )
 from deepnull.api.models_read import ModelCard, ModelFilters, ModelPage
 from deepnull.api.news_read import NewsCard, NewsFilters, NewsPage, NewsSemantics
-from deepnull.api.schemas import FixtureQuote, LatestMarket, MarketStatus, MissingQuote
+from deepnull.api.schemas import (
+    FixtureQuote,
+    LatestMarket,
+    MarketStatus,
+    MissingQuote,
+    ObservedQuote,
+)
 from deepnull.api.series import (
     Grid,
     NativeBar,
@@ -48,6 +54,7 @@ from deepnull.api.sources import SourceReadRecord, SourceTelemetry, source_respo
 from deepnull.clock import utc_iso
 from deepnull.domain.assets import Asset, Unit
 from deepnull.domain.forecast import Direction, ForecastStatus, Reason
+from deepnull.domain.observations import QuoteKind
 from deepnull.models.registry_policy import Track
 from deepnull.news.normalize import Language
 from deepnull.news.rules import EventType, Materiality, Relevance, ReportStatus
@@ -1621,3 +1628,105 @@ def test_old_fixture_chart_refuses_a_mixed_response_and_never_uses_old_dates_in_
     app.button[0].click().run()
     assert not app.exception and not app.toggle and not _chart_elements(app)
     assert requests == [requests[0], requests[0], _OLD_SERIES_QUERY, requests[0]]
+
+
+def _observed_market() -> dict[str, Any]:
+    """Synthetic wire vectors for UI contract verification, never real quotes."""
+    return LatestMarket(
+        data_mode="AUTHENTIC",
+        server_time=_NOW,
+        items=[
+            ObservedQuote(
+                asset_id=_GOLD,
+                unit=Unit.IRR_PER_GRAM,
+                status="OBSERVED",
+                price="101.1234567890",
+                source_id="qa-observed-gold",
+                event_at=_NOW - timedelta(seconds=5),
+                available_at=_NOW,
+                age_seconds=5,
+                freshness_limit_seconds=300,
+                origin_kind="OBSERVED",
+                availability_basis="LIVE_OBSERVED",
+                quote_kind=QuoteKind.QUOTE,
+            ),
+            ObservedQuote(
+                asset_id=Asset.USD_IRR_FREE,
+                unit=Unit.IRR_PER_USD,
+                status="STALE",
+                price="1200.01",
+                source_id="qa-observed-fx",
+                event_at=_NOW - timedelta(seconds=300, microseconds=1),
+                available_at=_NOW,
+                age_seconds=300,
+                freshness_limit_seconds=300,
+                origin_kind="OBSERVED",
+                availability_basis="LIVE_OBSERVED",
+                quote_kind=QuoteKind.QUOTE,
+            ),
+            ObservedQuote(
+                asset_id=_XAU,
+                unit=Unit.USD_PER_TROY_OZ,
+                status="OBSERVED",
+                price="23.4567890000",
+                source_id="qa-observed-xau",
+                event_at=_NOW - timedelta(seconds=7),
+                available_at=_NOW,
+                age_seconds=7,
+                freshness_limit_seconds=300,
+                origin_kind="OBSERVED",
+                availability_basis="LIVE_OBSERVED",
+                quote_kind=QuoteKind.TRADE,
+            ),
+        ],
+    ).model_dump(mode="json")
+
+
+def test_synthetic_observed_wire_prices_distinguish_stale_fresh_trade_and_unavailable(
+    offline: Callable[..., Any],
+) -> None:
+    offline({_STATUS: _status(), _MARKET: _observed_market()})
+    app = _start()
+    assert not app.exception
+    notes = _values(app, "caption")
+    assert "قیمت مشاهده‌شده، نه پیش‌بینی" in notes
+    assert "آخرین قیمت مشاهده‌شده کهنه است؛ قیمت فعلی نیست." in notes
+    assert "قیمت معاملهٔ مشاهده‌شده، نه پیش‌بینی" in notes
+    assert "قیمتی ثبت نشده است." in notes
+    assert "101.1234567890 IRR_PER_GRAM" in _values(app, "code")
+    assert "1,200.01 IRR_PER_USD" in _values(app, "code")
+    assert "qa-observed-gold\n2026-12-08 14:29:55.012000+03:30" in _values(app, "code")
+    assert any("سیگنال قابل انتشار در دسترس نیست" in msg for msg in _values(app, "info"))
+    assert not app.warning
+    app.radio(key="market_display_unit").set_value("تومان").run()
+    assert not app.exception
+    assert "10.11234567890 TMN_PER_GRAM" in _values(app, "code")
+    assert "120.001 TMN_PER_USD" in _values(app, "code")
+    assert "23.4567890000 USD_PER_TROY_OZ" in _values(app, "code")
+
+
+def test_observed_future_or_false_freshness_remains_unverifiable_in_dashboard(
+    offline: Callable[..., Any],
+) -> None:
+    body = _observed_market()
+    body["items"][0]["available_at"] = utc_iso(_NOW + timedelta(microseconds=1))
+    body["items"][1]["status"] = "OBSERVED"  # elapsed time exceeds policy by one microsecond
+    offline({_STATUS: _status(), _MARKET: body})
+    app = _start()
+    assert not app.exception
+    assert _values(app, "caption").count("منشأ، زمان یا وضعیت تازگی قیمت تأیید نشد.") == 2
+    assert "101.1234567890 IRR_PER_GRAM" not in _values(app, "code")
+    assert "1,200.01 IRR_PER_USD" not in _values(app, "code")
+
+
+def test_dashboard_hides_mixed_observed_and_fixture_cohorts(
+    offline: Callable[..., Any],
+) -> None:
+    payload = _market(fixture=True)
+    payload["items"][0] = _observed_market()["items"][0]
+    offline({_STATUS: _status(fixture=True), _MARKET: payload})
+    app = _start()
+    assert not app.exception
+    assert any("قیمت‌ها نمایش داده نمی‌شوند" in msg for msg in _values(app, "warning"))
+    assert any("بازار واقعی مربوط نیست" in msg for msg in _values(app, "warning"))
+    assert not _values(app, "code")
