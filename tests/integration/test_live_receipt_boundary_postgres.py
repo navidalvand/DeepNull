@@ -413,6 +413,77 @@ def _await_db_lock(engine: Engine, waiter: int, blocker: int) -> None:
 
 
 @pytest.mark.parametrize("roles", [False], indirect=True, ids=["auth-shaped"])
+@pytest.mark.parametrize("action", ["epoch", "receipt"])
+def test_mapping_expiry_during_lock_wait_cannot_create_a_late_fact(
+    roles: Roles, action: str
+) -> None:
+    with roles.admin.begin() as seed:
+        source, mapping = _source(seed)
+        expires: datetime = seed.execute(
+            text("""
+              UPDATE public.source_symbols SET valid_until=clock_timestamp()+interval '4 seconds'
+              WHERE id=:id RETURNING valid_until
+            """),
+            {"id": mapping},
+        ).scalar_one()
+        if action == "receipt":
+            assert _epoch(seed, source, mapping) < expires
+
+    waiters: Queue[int] = Queue()
+
+    def delayed_write() -> None:
+        with (
+            pytest.raises(
+                DBAPIError, match=f"Live {action} mapping was not valid at DB record time"
+            ) as denied,
+            roles.admin.begin() as writer,
+        ):
+            waiters.put(writer.execute(text("SELECT pg_backend_pid()")).scalar_one())
+            if action == "receipt":
+                _receipt(writer, _evidence(writer, source))
+            else:
+                _epoch(writer, source, mapping)
+        assert getattr(denied.value.orig, "sqlstate", None) == "23514"
+
+    args = {"source": source, "id": mapping}
+    try:
+        with ThreadPoolExecutor(max_workers=1) as work:
+            with roles.admin.begin() as blocker:
+                blocker.execute(
+                    text("SELECT id FROM public.source_symbols WHERE id=:id FOR UPDATE"), args
+                )
+                pid = blocker.execute(text("SELECT pg_backend_pid()")).scalar_one()
+                delayed = work.submit(delayed_write)
+                _await_db_lock(roles.admin, waiters.get(timeout=5), pid)
+                compare = text("SELECT clock_timestamp()>=CAST(:deadline AS timestamptz)")
+                clock = {"deadline": expires}
+                # Observe the actual lock before expiry and the database clock
+                # reaching the deadline before releasing it. No guessed sleep.
+                assert not blocker.execute(compare, clock).scalar_one()
+                stop_waiting = monotonic() + 6
+                while not blocker.execute(compare, clock).scalar_one():
+                    if monotonic() >= stop_waiting:
+                        pytest.fail("Database clock did not reach the mapping deadline")
+                    sleep(0.01)
+                assert not delayed.done()
+            delayed.result(timeout=5)
+        with roles.admin.connect() as verify:
+            receipts = verify.execute(
+                text(f"SELECT count(*) FROM {_RECEIPTS} WHERE source_id=:source"), args
+            ).scalar_one()
+            epochs = verify.execute(
+                text(f"SELECT count(*) FROM {_ADMISSIONS} WHERE source_id=:source"), args
+            ).scalar_one()
+            assert receipts == 0
+            assert epochs == int(action == "receipt")
+    finally:
+        with roles.admin.begin() as cleanup:
+            cleanup.execute(
+                text("UPDATE public.sources SET enabled=false WHERE source_id=:source"), args
+            )
+
+
+@pytest.mark.parametrize("roles", [False], indirect=True, ids=["auth-shaped"])
 def test_stale_authoritative_transactions_cannot_miss_a_new_mapping_pin(roles: Roles) -> None:
     with roles.admin.begin() as seed:
         source, mapping = _source(seed)

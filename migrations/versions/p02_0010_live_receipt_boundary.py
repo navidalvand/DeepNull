@@ -77,6 +77,7 @@ def upgrade() -> None:
         DECLARE
           db_source public.sources%ROWTYPE;
           old_epoch deepnull_private.market_live_admission_epochs%ROWTYPE;
+          pinned_mapping public.source_symbols%ROWTYPE;
         BEGIN
           IF public.dn_fixture_db() THEN
             RAISE EXCEPTION 'Authentic live epoch requires the non-fixture database' USING ERRCODE='42501';
@@ -91,7 +92,6 @@ def upgrade() -> None:
           IF NOT FOUND OR db_source.origin_kind<>'AUTHENTIC' THEN
             RAISE EXCEPTION 'Authentic source required for live epoch' USING ERRCODE='42501';
           END IF;
-          NEW.recorded_at := clock_timestamp();
           SELECT * INTO old_epoch FROM deepnull_private.market_live_admission_epochs
             WHERE (source_id,stream_key)=(NEW.source_id,NEW.stream_key)
             ORDER BY generation DESC LIMIT 1;
@@ -115,10 +115,9 @@ def upgrade() -> None:
               RAISE EXCEPTION 'Live epoch needs current authenticated source rights and configuration'
                 USING ERRCODE='42501';
             END IF;
-            PERFORM FROM public.source_symbols AS m JOIN public.assets AS a ON a.asset_id=m.asset_id
+            SELECT m.* INTO pinned_mapping
+              FROM public.source_symbols AS m JOIN public.assets AS a ON a.asset_id=m.asset_id
               WHERE m.id=NEW.mapping_id AND m.source_id=NEW.source_id AND a.active
-                AND m.valid_from<=clock_timestamp()
-                AND (m.valid_until IS NULL OR clock_timestamp()<m.valid_until)
                 AND (a.asset_id,a.unit,m.provider_unit) IN (
                   ('GOLD_18K_IRR_PER_GRAM','IRR_PER_GRAM','IRR_PER_GRAM'),
                   ('GOLD_18K_IRR_PER_GRAM','IRR_PER_GRAM','TMN_PER_GRAM'),
@@ -129,6 +128,13 @@ def upgrade() -> None:
             IF NOT FOUND THEN
               RAISE EXCEPTION 'Live epoch needs a current canonical source mapping' USING ERRCODE='23514';
             END IF;
+          END IF;
+          -- The exact mapping and active asset are locked before stamping and
+          -- comparing the same DB instant against the half-open mapping interval.
+          NEW.recorded_at := clock_timestamp();
+          IF NEW.state='APPROVED' AND (NEW.recorded_at<pinned_mapping.valid_from
+            OR (pinned_mapping.valid_until IS NOT NULL AND NEW.recorded_at>=pinned_mapping.valid_until)) THEN
+            RAISE EXCEPTION 'Live epoch mapping was not valid at DB record time' USING ERRCODE='23514';
           END IF;
           RETURN NEW;
         END
@@ -200,6 +206,7 @@ def upgrade() -> None:
         DECLARE
           db_source public.sources%ROWTYPE;
           live_epoch deepnull_private.market_live_admission_epochs%ROWTYPE;
+          pinned_mapping public.source_symbols%ROWTYPE;
         BEGIN
           IF public.dn_fixture_db() THEN
             RAISE EXCEPTION 'Authentic live receipt requires the non-fixture database' USING ERRCODE='42501';
@@ -231,19 +238,24 @@ def upgrade() -> None:
               NEW.received_at-NEW.event_at>make_interval(secs=>live_epoch.max_event_age_seconds) THEN
             RAISE EXCEPTION 'Live receipt is stale or predates the admission' USING ERRCODE='23514';
           END IF;
-          PERFORM FROM public.source_symbols AS m JOIN public.assets AS a ON a.asset_id=m.asset_id
+          SELECT m.* INTO pinned_mapping
+            FROM public.source_symbols AS m JOIN public.assets AS a ON a.asset_id=m.asset_id
             WHERE m.id=live_epoch.mapping_id AND m.source_id=NEW.source_id
               AND m.asset_id=NEW.asset_id AND m.provider_unit=NEW.raw_unit
               AND a.active AND a.unit=NEW.price_unit
-              AND m.valid_from<=NEW.event_at AND m.valid_from<=clock_timestamp()
-              AND (m.valid_until IS NULL OR (NEW.event_at<m.valid_until AND clock_timestamp()<m.valid_until))
             FOR SHARE OF m,a;
           IF NOT FOUND THEN
             RAISE EXCEPTION 'Live receipt does not match the pinned asset, unit and active mapping'
               USING ERRCODE='23514';
           END IF;
-          -- This is a private DB receipt clock, not a quote publication or forecast cutoff.
+          -- Locking can outlast valid_until without changing the mapping tuple.
+          -- Compare its half-open interval to the exact clock stamped on the fact.
           NEW.recorded_at := clock_timestamp();
+          IF NEW.event_at<pinned_mapping.valid_from OR NEW.recorded_at<pinned_mapping.valid_from
+            OR (pinned_mapping.valid_until IS NOT NULL
+              AND (NEW.event_at>=pinned_mapping.valid_until OR NEW.recorded_at>=pinned_mapping.valid_until)) THEN
+            RAISE EXCEPTION 'Live receipt mapping was not valid at DB record time' USING ERRCODE='23514';
+          END IF;
           RETURN NEW;
         END
         $guard$""",
