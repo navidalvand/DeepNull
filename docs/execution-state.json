@@ -1,5 +1,5 @@
 {
-  "phase": "P03 causal platform (fixture-only development)",
+  "phase": "P03/P04 tested fixture software; P03 corrective review and parallel P05/P08 components",
   "publication_mode": "COLLECT_ONLY",
   "local_branch": "dev",
   "remote_verified": true,
@@ -16,37 +16,52 @@
     "G10": "BLOCKED"
   },
   "blockers": [
-    "Check exact hosted patched-image scan before G1 or main promotion",
     "Authorized and aligned Iran gold, USD and XAU history with defensible availability is not admitted",
+    "Authentic per-source calendars and release replay parity not verified",
+    "P03 conflicting same-instant quotes, timestamp provenance and source calendar review fixes pending",
+    "Pending complete P04 metrics/report fit and later software phases; no G3+ release gate closed",
     "No owner production/publication approval"
   ],
-  "next": "Promote only exact passing integrated dev CI commit to main, then finish P03 calendar/label/artifact/CLI integration and verify the feature branch. G2 and real-data/model gates remain blocked.",
+  "next": "Resolve P03 source timing, conflict and calendar review findings; integrate pending P05 offline news and P08 calibration/policy after tests; push exact locally passing integration to dev for hosted CI, and move main only after exact hosted success.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "hosted hardened runtime gate passed; exact newer integrated dev checkpoint CI required before main",
-  "last_verified_push": "d1483391c8ce1cd7893c6fa6624f2d86769cca48",
-  "last_integrated_test_commit": "54164fb",
-  "test_count": 191,
+  "ci": "Exact stable/main d148339 authorized CI passed; newer work-branch checkpoint only local CI; do not promote unchecked SHA",
+  "last_verified_push": "381f653da10ffde896216c8b971b2531e96ee1cd",
+  "last_integrated_test_commit": "1bf647c915aaa61c32dbee071867b05c34201390",
+  "test_count": 357,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
   "g1_local_test_status": "PASS",
   "docker_smoke": "PASS",
-  "remediation": "Noble candidate independently scanned clean; hosted built image not yet verified",
+  "remediation": "Exact d148339 hosted hardened runtime images, real PostgreSQL and dependency audit passed; pending P03 independent review findings are tracked separately.",
   "independent_work": [
-    "Specific approved apply, UNKNOWN availability and resume are implemented/tested",
-    "P03 pure market feature snapshots verified; calendar labels and artifact work pending"
+    "P02 approved apply and revision/watermark safeguards verified against PostgreSQL; authentic provider activation not authorized by evidence",
+    "P03 causal features/calendars/frozen labels and v2 immutable segregated Parquet checked on fixtures; corrective independent review issues open",
+    "P04 sealed purged splits, evaluation and estimators integrated; explicit core fixture dev CLI, no test against market data or holdout",
+    "P05 restricted parser and local rule encoder in separate worktrees, not merged",
+    "P08 calibration and quality policy in separate worktrees, not merged"
   ],
-  "local_checkpoint": "ecc1185717787e340a43ef53e781d16c10f45b02",
+  "local_checkpoint": "1bf647c915aaa61c32dbee071867b05c34201390",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48169007491",
   "test_skips": 0,
-  "combined_coverage_percent": 88.76,
+  "combined_coverage_percent": 92.01,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
   "latest_dev_ci_commit": "d1483391c8ce1cd7893c6fa6624f2d86769cca48",
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
-  "p02_local_coverage": 88.78
+  "p02_local_coverage": 88.78,
+  "remote_main": "d1483391c8ce1cd7893c6fa6624f2d86769cca48",
+  "remote_dev": "d1483391c8ce1cd7893c6fa6624f2d86769cca48",
+  "last_progress_utc": "2026-12-08T21:59:00Z",
+  "resume_work_branches": [
+    "work/p03-causal-review-fixes",
+    "work/p05-news-rules",
+    "work/p05-news-feeds",
+    "work/p08-calibration",
+    "work/p08-quality-policy"
+  ]
 }

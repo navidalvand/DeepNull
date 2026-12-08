@@ -1,18 +1,15 @@
 # Progress
 
-## P01 Foundation, hardened hosted gate passed
+## Stable P01 passed
 
-- Private GitHub repository verified. `main` is stable and has not been promoted past unchecked code. `dev` contains the foundation plus the source registry and archive parsers. New pushes are attributed to the owner's GitHub account.
-- Full hosted Docker functional checks, secret history, real PostgreSQL, dependency audit and coverage passed on previous images. The Bookworm image gate identified upstream vulnerabilities; the patched Ubuntu Noble and nonroot PostgreSQL Alpine candidate images then passed local artifact preflights, without waivers. The final hardened images passed the hosted four-image check. The newer integrated code checkpoint requires its own CI before main promotion.
-- Python 3.12.16 locked full imports, clean remote clone, fixture/read separation, private API, Compose, and offline dashboard are implemented. The worker deliberately remains idle when no real source is admitted.
+The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [d148339](https://github.com/navidalvand/DeepNull/commit/d1483391c8ce1cd7893c6fa6624f2d86769cca48), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48169007491) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
 
-## P02 independent work, verified locally
+## P02 source safety and P03/P04 fixture work
 
-- Source policies, offline evidence, opt-in anonymous diagnostic, three archive parsers, read-only backfill preview, and a transactionally safeguarded historical writer are implemented.
-- Last integrated local check: 191 passed, zero skipped, 88.76% combined coverage. Checkpoint branch: `work/p02-verified`.
-- Authentic 60-minute data admission remains blocked on historical availability, lawful source rights, and aligned observations. No data capture, paid service, or signals were enabled. Apply/resume is implemented against an admitted, hashed file and verified with disposable synthetic-only PostgreSQL. Admitted live adapters and capture remain incomplete.
-- Next: verify current hardened hosted CI and promote only its passing commit; then land the independently verified P02 branch on dev and run the full hosted suite. Continue executable P02/P03 work with fixture/data-rights constraints.
+- P02: source policies, bounded anonymous probe, three parsers, archive preflight and admitted transactional import/resume are implemented. Authentic provider rights and aligned intraday coverage remain blocked; no continuous market collection is enabled.
+- P03: causal feature snapshots, scoped calendar, frozen exact-hour labels and immutable, checked v2 Parquet are in engineering review. Independent review caught additional quote availability/conflict/calendar issues; fixes must be verified before an authentic cohort can be trusted.
+- P04: four simple controls and two CPU CatBoost estimators run on the same fixtures through five development folds, with disjoint label prior-availability cutoffs and no holdout scoring. No model was admitted, calibrated, or published.
+- Recent [integration checkpoint](https://github.com/navidalvand/DeepNull/commit/381f653da10ffde896216c8b971b2531e96ee1cd): 343 tests passed, zero skips, 92.18% combined coverage against disposable PostgreSQL 17; prior stable hosted CI passed PostgreSQL 16. The integration checkpoint is not on `main`.
+- Next: fix the independent P03 findings, finish exact CLI regression/CI, integrate independently verified P05 offline news and P08 policy/calibration components, then continue remaining tickets. Authentic evaluation and publication are explicitly blocked.
 
-Astra 6.2 Ultra was used for isolated engineering and review agents. See the [verification report](verification-report.md) for what was actually executed and the [ledger](task-ledger.md) for open requirements.
-
-P03 fixture-only development has started: causal market feature snapshots are implemented and tested; calendar/labels and immutable artifacts are being integrated. Authentic G2/G3 release evidence is still blocked.
+Astra 6.2 Ultra was requested and used for isolated engineering and review agents. See the [verification report](verification-report.md) for what actually ran and the [ledger](task-ledger.md) for open requirements.
