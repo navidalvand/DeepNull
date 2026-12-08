@@ -74,4 +74,4 @@ uv run --locked --extra ml deepnull replay --fixture --bundle "$BUNDLE_ID" \
 
 The replay uses a later, separate synthetic cohort and records the matured synthetic outcome. It does not read holdout outcomes, install a serving bundle, change publication mode or measure market performance.
 
-Without `--fixture`, the core benchmark reports authentic-data admission blocked. The news and foundation benchmark commands report their verification gates rather than invent results. See [optional experiments](docs/optional-experiments.md).
+To compare market-only and synthetic rule-based news on the same development folds, run the [fixture news benchmark](docs/runbook.md#matched-synthetic-news-benchmark) against the same pinned fixture dataset. Neither benchmark can score authentic data before admission. Foundation model commands report their verification gates; they do not return simulated results. See [optional experiments](docs/optional-experiments.md).
