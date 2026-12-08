@@ -24,3 +24,14 @@ The [free-market USD archive](https://api.priceto.day/tgju/current/price_dollar_
 - [Standard Bullion Market Data](https://standardbullion.com/market-data) documents a free anonymous XAU feed, with clickable attribution and no bulk raw redistribution or resale. Two bounded anonymous GETs succeeded for the [24-hour method](https://standardbullion.com/api/v1/market/history?metal=XAU&range=24h) and [one-month method](https://standardbullion.com/api/v1/market/history?metal=XAU&range=1m). The former contained 96 unique UTC points, 15-minute median spacing, SHA-256 `78cf0c1760625055f8945bf2b4e064d2d1fb3826ce65a2166dfe308984b5eb24`; the latter contained 271 points, 240-minute median spacing, SHA-256 `210abf826d7472ee50bb6bc1e9c1631685e3ecf96de8a21aeb70fae67311f505`. Treat as an indicative XAU/USD-per-troy-ounce auxiliary, not trades or domestic gold. No raw sample retained; validate storage/ML rights and availability before production.
 - [AlanChand](https://alanchand.com/en/methodology) describes domestic dealer quotes and granular updates, but its [API](https://alanchand.com/en/media/api) requires a paid subscription after a short trial and its standard archive is daily. It may also use a backup reference, so examine lineage before use. No token, signup, or payment initiated.
 - [HistData format documentation](https://www.histdata.com/f-a-q/data-files-detailed-specification/) describes bid-based M1 bars and fixed EST without DST; it lists XAU/USD among research downloads. No archive or reuse rights verified. Do not infer exchange trade volume from these formats.
+
+
+## Regenerate the current offline source audit
+
+```sh
+umask 077
+mkdir -p artifacts/reports
+uv run --locked deepnull data audit > artifacts/reports/source-audit.json
+```
+
+This checks registry policy/configuration, not feed reachability or genuine historical coverage. The 2026-12-08 exact run showed all three required assets not admitted, no point-in-time dataset, no network attempted, and `COLLECT_ONLY`. The output is stored in the checkout's ignored artifact directory, not mixed with raw provider records or checked into public history.
