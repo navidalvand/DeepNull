@@ -59,7 +59,8 @@ def test_check_config_cli(capsys: pytest.CaptureFixture[str]) -> None:
     ("suite", "split", "fixture", "reason"),
     [
         ("core", "dev", False, "AUTHENTIC_DATA_NOT_ADMITTED"),
-        ("news", "dev", True, "NEWS_SUITE_NOT_VERIFIED"),
+        ("news", "dev", False, "AUTHENTIC_DATA_NOT_ADMITTED"),
+        ("news", "holdout", True, "HOLDOUT_LOCKED"),
         ("foundation", "dev", True, "FOUNDATION_SUITE_NOT_VERIFIED"),
         ("core", "holdout", True, "HOLDOUT_LOCKED"),
     ],
@@ -76,10 +77,12 @@ def test_unavailable_benchmark_fails_without_reading_artifact(
     assert report["holdout_scored"] is False
 
 
+@pytest.mark.parametrize("suite", ["core", "news"])
 def test_fixture_benchmark_requires_explicit_pinned_input(
+    suite: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    args = ["benchmark", "run", "--suite", "core", "--split", "dev", "--fixture"]
+    args = ["benchmark", "run", "--suite", suite, "--split", "dev", "--fixture"]
     assert cli.main(args) == 2
     assert "--dataset-id" in capsys.readouterr().err
     assert (
@@ -92,10 +95,11 @@ def test_fixture_benchmark_requires_explicit_pinned_input(
     assert "/missing" not in captured.err
 
 
+@pytest.mark.parametrize("suite", ["core", "news"])
 def test_fixture_benchmark_output_is_canonical_json(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    suite: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from deepnull.training import benchmark_fixture
+    from deepnull.training import benchmark_fixture, benchmark_news_fixture
 
     def run(root: Path, dataset_id: str, *, code_commit: str) -> dict[str, object]:
         assert root == tmp_path
@@ -103,14 +107,17 @@ def test_fixture_benchmark_output_is_canonical_json(
         assert code_commit == "b" * 40
         return {"status": "RESEARCH_ONLY", "data_mode": "FIXTURE"}
 
-    monkeypatch.setattr(benchmark_fixture, "run_fixture_benchmark", run)
+    if suite == "news":
+        monkeypatch.setattr(benchmark_news_fixture, "run_news_fixture_benchmark", run)
+    else:
+        monkeypatch.setattr(benchmark_fixture, "run_fixture_benchmark", run)
     assert (
         cli.main(
             [
                 "benchmark",
                 "run",
                 "--suite",
-                "core",
+                suite,
                 "--split",
                 "dev",
                 "--fixture",

@@ -116,8 +116,6 @@ def _benchmark(opts: argparse.Namespace) -> int:
     unavailable = None
     if opts.split == "holdout":
         unavailable = "HOLDOUT_LOCKED"
-    elif opts.suite == "news":
-        unavailable = "NEWS_SUITE_NOT_VERIFIED"
     elif opts.suite == "foundation":
         unavailable = "FOUNDATION_SUITE_NOT_VERIFIED"
     elif not opts.fixture:
@@ -142,12 +140,19 @@ def _benchmark(opts: argparse.Namespace) -> int:
         raise RegistryError(
             "fixture benchmark requires --artifact-root, --dataset-id and --code-commit"
         )
-    from deepnull.training.benchmark_fixture import run_fixture_benchmark
-
     try:
-        report = run_fixture_benchmark(
-            opts.artifact_root, opts.dataset_id, code_commit=opts.code_commit
-        )
+        if opts.suite == "news":
+            from deepnull.training.benchmark_news_fixture import run_news_fixture_benchmark
+
+            report = run_news_fixture_benchmark(
+                opts.artifact_root, opts.dataset_id, code_commit=opts.code_commit
+            )
+        else:
+            from deepnull.training.benchmark_fixture import run_fixture_benchmark
+
+            report = run_fixture_benchmark(
+                opts.artifact_root, opts.dataset_id, code_commit=opts.code_commit
+            )
         print(json.dumps(report, allow_nan=False, sort_keys=True, separators=(",", ":")))
     except (ValueError, OSError):
         raise RegistryError(
