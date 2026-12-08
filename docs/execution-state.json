@@ -21,11 +21,11 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Check exact 64fce1b hosted strict run and preserve current 1498-test evidence. Continue protected metadata-only SQL snapshot reader, typed disabled-by-default approved live quote contract and private receipt-write migration review. Wait for effective transaction-snapshot fixes before integrating the live receipt boundary; no active network/admission. Collect latest separate 10-minute local p09_0009 performance report after actual exit. Separate 24h run still in progress.",
+  "next": "Conclude exact post-lock receipt clock review and composed tests, then push verified dev checkpoint; keep genuine live writes disabled. Integrate independently verified default-off F01 display and protected PostgreSQL catalog/lifecycle snapshot read. Inspect p09_0009 fixture load after its actual END, separate 24h run still active.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main 33b6873 passed exact hosted PostgreSQL 16, fixture/auth Docker isolation, audit and runtime scans. Newer 64fce1b (verified GitHub attribution) has 1456 local test evidence and independent hosted run 48181479119 pending.",
+  "ci": "Private main/dev 64fce1b passed exact hosted PostgreSQL 16, Docker, dependency audit and runtime scans. Newer local b4e797a complete 1498 tests, and d320f43 focused migrations/evidence pass; their hosted checks have not run.",
   "last_verified_push": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
   "last_integrated_test_commit": "b4e797a8aace98df6640b9f6d16e612dcb99a60a",
   "test_count": 1498,
@@ -63,23 +63,24 @@
     "Measured mobile-first dashboard fix: gold/provenance and safety fully visible without scroll 21/21 at 360/768/1280; p95 1.935/1.833/2.053s warm local, no NFR10 blanket pass.",
     "Private source admission view and API projection integrated with no historical watermark-derived health. Full exact p09_0009 local PostgreSQL integration passed (1,456 tests, 0 skips).",
     "Offline protected candidate rehydration (157 focused passes) replays exact role/approval/maturity/immutable events without holding outcomes. Real evidence/store assembly and verified native artifacts/live health remain blocked; no transition invoked.",
-    "Private fixed-role object loader validated with 137 focused independent security regressions. Real source/evidence, owner trust enrollment, dataset labels/approval and live rollback remains unauthenticated/disabled."
+    "Private fixed-role object loader validated with 137 focused independent security regressions. Real source/evidence, owner trust enrollment, dataset labels/approval and live rollback remains unauthenticated/disabled.",
+    "Private live receipt candidate integrated without runtime roles or live writes. Independent stale-snapshot reviews verified READ COMMITTED fences; 144 targeted actual PG tests passed. Actual rights, provider, credentials, lease and observation serving remain blocked."
   ],
-  "local_checkpoint": "37cef07077ea0da6f4968443219dba37c9e5764e",
+  "local_checkpoint": "d320f4356ab09264ab38cad7242539baa3e26a31",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48180281661",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48181479119",
   "test_skips": 0,
   "combined_coverage_percent": 91.05,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
-  "latest_dev_ci_commit": "33b6873c77cfe873139a94695bae26bfbc6877ee",
+  "latest_dev_ci_commit": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
-  "remote_main": "33b6873c77cfe873139a94695bae26bfbc6877ee",
+  "remote_main": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
   "remote_dev": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
-  "last_progress_utc": "2026-12-08T22:59:16Z",
+  "last_progress_utc": "2026-12-08T23:01:12Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -87,6 +88,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48181479119",
   "remote_checkpoint": "64fce1b0a2e944663c816c189916f71e2bbe08e1"
 }
