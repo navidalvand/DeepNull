@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Check exact hosted 48184639538 and promote 3b9f635 only on full success. Integrate independently reviewed private P05 metadata-only article/cluster evidence and continue safe offline registry sidecars/worker prerequisites. Same-schema fixture read load finished; separate 24h soak not complete. Genuine authorization, data, model/artifact/health/publication follow external gates.",
+  "next": "Finish exact hosted 48184639538 for current 3b9f635 and promote only strict success. Run complete local 16fec08 schema/audit checks; integrate fixture news boundaries without real data/retention rights, source collection, operator trust or publication changes. Separate 24h fixture run remains partial.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -72,9 +72,11 @@
     "Repeat p09_0009 local fixture load validated 3,000/3,000 HTTP success, 34.16ms aggregate p95; actual durable detail 39.30ms p95, narrow pattern at 360/min. No whole-deployment/finance/soak pass.",
     "Strict fixture-only export now wired only for a physically separate fixture deployment and distinct ops token; specialist 68 related PG tests, actual default factory and 1,619 combined tests passed. No authentic exports.",
     "Strict metadata-only frozen split and current operator-pinned public signer enrollment are independently tested. No unapproved access or real signer enrollment; holdout writers still require original concrete inputs.",
-    "Corrected hosted ACL assertion mismatch without role/default changes; genuine physical API default-read-only + exact lower-level ACL both acted. Complete local 1715 tests and exact targeted 12 cases passed."
+    "Corrected hosted ACL assertion mismatch without role/default changes; genuine physical API default-read-only + exact lower-level ACL both acted. Complete local 1715 tests and exact targeted 12 cases passed.",
+    "Private P05 metadata-only fixture ledger integrated p05_0011: 119 focused signed PostgreSQL integration cases passed; AUTHENTIC news, raw content, runtime roles and read projection still not enabled.",
+    "Protected offline audit wrapper integrated; 149 focused checks passed. Read-only snapshot and signed sidecars are composed, but genuine approvals/model/artifacts/live health and mutation remain disabled."
   ],
-  "local_checkpoint": "5687de037ed206eb1b63c5df79dde588f54353ad",
+  "local_checkpoint": "16fec089b49d9e93c8d6665e9c5647cae5e9f853",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48181479119",
   "test_skips": 0,
@@ -88,7 +90,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
   "remote_dev": "3b9f635ae57896e2da061babec8ff326094e4952",
-  "last_progress_utc": "2026-12-08T23:16:32Z",
+  "last_progress_utc": "2026-12-08T23:19:28Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
