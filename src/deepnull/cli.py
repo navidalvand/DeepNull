@@ -10,6 +10,12 @@ from urllib.parse import urlsplit
 import httpx
 from sqlalchemy.exc import SQLAlchemyError
 
+from deepnull.collectors.registry import (
+    RegistryError,
+    load_catalog,
+    readiness_report,
+    source_report,
+)
 from deepnull.config import ConfigError, load_config, load_deployment
 
 
@@ -70,6 +76,16 @@ def main(args: list[str] | None = None) -> int:
     cfg.add_argument("--config", type=Path)
     fixture = commands.add_parser("fixtures", help="isolated fixture tools, never live market data")
     fixture.add_subparsers(dest="fixture_command", required=True).add_parser("ingest")
+    sources = commands.add_parser("sources", help="inspect market-source admission")
+    probe = sources.add_subparsers(dest="source_command", required=True).add_parser(
+        "probe", help="report bounded, pinned source-validation evidence without network access"
+    )
+    probe.add_argument("--source")
+    probe.add_argument("--config", type=Path)
+    probe.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
+    data = commands.add_parser("data", help="inspect data-readiness gates")
+    audit = data.add_subparsers(dest="data_command", required=True).add_parser("audit")
+    audit.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
     opts = parser.parse_args(args)
     try:
         if opts.command == "serve-check":
@@ -81,7 +97,16 @@ def main(args: list[str] | None = None) -> int:
             return 0
         if opts.command == "fixtures" and opts.fixture_command == "ingest":
             return _fixture_ingest()
-    except ConfigError as exc:
+        if opts.command == "sources" and opts.source_command == "probe":
+            load_config(opts.config)
+            print(
+                json.dumps(source_report(load_catalog(opts.registry), opts.source), sort_keys=True)
+            )
+            return 0
+        if opts.command == "data" and opts.data_command == "audit":
+            print(json.dumps(readiness_report(load_catalog(opts.registry)), sort_keys=True))
+            return 0
+    except (ConfigError, RegistryError) as exc:
         print(f"deepnull: {exc}", file=sys.stderr)
         return 2
     except (SQLAlchemyError, ValueError):

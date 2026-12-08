@@ -1,0 +1,144 @@
+# A reachability observation or a public download is not source admission.
+version: 1
+sources:
+  - source_id: pricedb
+    group: tgju
+    documentation: https://github.com/margani/pricedb
+    terms: https://prices.readme.io/reference/introduction
+    allowed_hosts: [api.priceto.day]
+    endpoints:
+      - https://api.priceto.day/tgju/current/geram18/hourly-history.json
+      - https://api.priceto.day/tgju/current/price_dollar_rl/hourly-history.json
+    timestamp: TEHRAN_LOCAL
+    authentication: PUBLIC
+    rights: PERSONAL_ONLY
+    parser_version: pricedb-history-v1
+    products:
+      - {asset: GOLD_18K_IRR_PER_GRAM, symbol: geram18, unit: IRR_PER_GRAM, semantics: OBSERVED}
+      - {asset: USD_IRR_FREE, symbol: price_dollar_rl, unit: IRR_PER_USD, semantics: OBSERVED}
+    evidence:
+      - observed_on: "2026-12-08"
+        status: HTTP_200
+        payload_sha256: 0c48c7ed14f47a7b5d76519ffdfa69aa548131e03674dc4d2b4b284a104ecfcc
+        rows: 7415
+        median_spacing_minutes: 60
+        detail: Gold historical event times, not first availability. Large missing period.
+  - source_id: hesabdari
+    group: tgju
+    documentation: https://github.com/mmdgk123/hesabdari-rates
+    terms: https://www.tgju.org/terms
+    allowed_hosts: [raw.githubusercontent.com]
+    endpoints: [https://raw.githubusercontent.com/mmdgk123/hesabdari-rates/main/rates.json]
+    timestamp: TEHRAN_LOCAL
+    authentication: PUBLIC
+    rights: RESTRICTED
+    parser_version: hesabdari-snapshot-v1
+    products:
+      - {asset: GOLD_18K_IRR_PER_GRAM, symbol: geram18, unit: IRR_PER_GRAM, semantics: OBSERVED}
+      - {asset: USD_IRR_FREE, symbol: price_dollar_rl, unit: IRR_PER_USD, semantics: OBSERVED}
+      - {asset: XAUUSD_USD_PER_TROY_OZ, symbol: ons, unit: USD_PER_TROY_OZ, semantics: AUXILIARY}
+  - source_id: rial-rates
+    group: tgju
+    documentation: https://github.com/h-sadegh/rial-rates
+    terms: https://www.tgju.org/terms
+    timestamp: UTC_OFFSET
+    authentication: PUBLIC
+    rights: RESTRICTED
+    parser_version: rial-rates-not-admitted
+    products:
+      - {asset: GOLD_18K_IRR_PER_GRAM, symbol: gold_18_tmn, unit: null, semantics: UNVERIFIED}
+      - {asset: USD_IRR_FREE, symbol: usd_tmn, unit: null, semantics: UNVERIFIED}
+  - source_id: talasanj
+    group: talasanj
+    documentation: https://talasanj.info/توسعه-دهندگان
+    terms: https://talasanj.info/توسعه-دهندگان
+    timestamp: UTC_OFFSET
+    authentication: TOKEN
+    rights: RESTRICTED
+    requires_attribution: true
+    parser_version: talasanj-not-admitted
+    products:
+      - {asset: GOLD_18K_IRR_PER_GRAM, symbol: gram18, unit: TMN_PER_GRAM, semantics: DERIVED_PROXY}
+      - {asset: USD_IRR_FREE, symbol: usd, unit: TMN_PER_USD, semantics: UNVERIFIED}
+  - source_id: tgju
+    group: tgju
+    documentation: https://www.tgju.org/profile/geram18
+    terms: https://www.tgju.org/terms
+    timestamp: TEHRAN_LOCAL
+    rights: RESTRICTED
+    parser_version: tgju-not-admitted
+    products:
+      - {asset: GOLD_18K_IRR_PER_GRAM, symbol: geram18, unit: IRR_PER_GRAM, semantics: OBSERVED}
+      - {asset: USD_IRR_FREE, symbol: price_dollar_rl, unit: IRR_PER_USD, semantics: OBSERVED}
+  - source_id: dukascopy
+    group: dukascopy
+    documentation: https://wiki.dukascopy.com/en/development/data-export/
+    terms: https://www.dukascopy.com/swiss/english/legal-pages/terms-of-use/
+    timestamp: PROVIDER_DOCUMENTATION_ONLY
+    rights: RESTRICTED
+    parser_version: dukascopy-not-admitted
+    products:
+      - {asset: XAUUSD_USD_PER_TROY_OZ, symbol: XAUUSD, unit: USD_PER_TROY_OZ, semantics: AUXILIARY}
+  - source_id: wallex
+    group: wallex
+    documentation: https://api-docs.wallex.ir/
+    terms: https://wallex.ir/
+    timestamp: UTC_BAR_OPEN
+    authentication: PUBLIC
+    rights: UNKNOWN
+    parser_version: wallex-not-admitted
+    products:
+      - {asset: USDT_IRR, symbol: USDTTMN, unit: TMN_PER_USDT, semantics: AUXILIARY}
+  - source_id: nobitex
+    group: nobitex
+    documentation: https://github.com/nobitex/docs-api/blob/master/source/includes/_market_data.md
+    terms: https://nobitex.ir/policies/?tab=terms
+    timestamp: UTC_BAR_OPEN
+    authentication: PUBLIC
+    rights: UNKNOWN
+    parser_version: nobitex-not-admitted
+    products:
+      - {asset: USDT_IRR, symbol: USDTIRT, unit: null, semantics: UNVERIFIED}
+  - source_id: standard-bullion
+    group: standard-bullion
+    documentation: https://standardbullion.com/market-data
+    terms: https://standardbullion.com/market-data#terms-of-use
+    allowed_hosts: [standardbullion.com]
+    endpoints: ["https://standardbullion.com/api/v1/market/history?metal=XAU&range=24h"]
+    timestamp: UTC_OFFSET
+    authentication: PUBLIC
+    rights: ATTRIBUTION
+    requires_attribution: true
+    expected_poll_seconds: 900
+    parser_version: standard-bullion-history-v1
+    products:
+      - {asset: XAUUSD_USD_PER_TROY_OZ, symbol: XAU, unit: USD_PER_TROY_OZ, semantics: AUXILIARY}
+    evidence:
+      - observed_on: "2026-12-08"
+        status: HTTP_200
+        payload_sha256: 78cf0c1760625055f8945bf2b4e064d2d1fb3826ce65a2166dfe308984b5eb24
+        rows: 96
+        median_spacing_minutes: 15
+        detail: Indicative dealer closes, not executed trades. Raw redistribution prohibited.
+  - source_id: alanchand
+    group: alanchand
+    documentation: https://alanchand.com/en/media/api
+    terms: https://alanchand.com/privacy
+    timestamp: TEHRAN_LOCAL
+    authentication: SUBSCRIPTION
+    rights: TRIAL_ONLY
+    requires_attribution: true
+    parser_version: alanchand-not-admitted
+    products:
+      - {asset: GOLD_18K_IRR_PER_GRAM, symbol: 18ayar, unit: null, semantics: UNVERIFIED}
+      - {asset: USD_IRR_FREE, symbol: usd, unit: null, semantics: UNVERIFIED}
+  - source_id: histdata
+    group: histdata
+    documentation: https://www.histdata.com/f-a-q/data-files-detailed-specification/
+    terms: https://www.histdata.com/f-a-q/
+    timestamp: FIXED_EST_NO_DST
+    authentication: PUBLIC
+    rights: UNKNOWN
+    parser_version: histdata-not-admitted
+    products:
+      - {asset: XAUUSD_USD_PER_TROY_OZ, symbol: XAUUSD, unit: USD_PER_TROY_OZ, semantics: AUXILIARY}
