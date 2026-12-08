@@ -19,6 +19,7 @@ from tools.load_read_api import (
     _health,
     _phase,
     _sample,
+    _sleep_until,
     loopback_origin,
     main,
 )
@@ -29,8 +30,8 @@ _BASE = "http://127.0.0.1:8000"
 
 def _ok(route: str) -> httpx.Response:
     route_fields: dict[str, dict[str, object]] = {
-        "/v1/status": {"asset": "GOLD_18K_IRR_PER_GRAM"},
-        "/v1/forecast/latest": {"current_state": "COLLECT_ONLY"},
+        "/v1/status": {"asset": "GOLD_18K_IRR_PER_GRAM", "source_degradation": ["FIXTURE_ONLY"]},
+        "/v1/forecast/latest": {"current_state": "COLLECT_ONLY", "forecast": None},
         "/v1/market/latest": {"items": []},
     }
     return httpx.Response(
@@ -188,6 +189,50 @@ def test_rejections_timeouts_redirects_and_transport_failures_are_measured() -> 
     assert "PRIVATE" not in repr(total)
 
 
+@pytest.mark.parametrize(
+    ("route", "patch"),
+    [
+        (ROUTES[0], {"mode": "PUBLISHED"}),
+        (ROUTES[0], {"server_time": "2026-02-31T12:00:00Z"}),
+        (ROUTES[0], {"server_time": "2026-12-08T12:00:00+03:30"}),
+        (ROUTES[0], {"asset": None}),
+        (ROUTES[0], {"source_degradation": []}),
+        (ROUTES[1], {"items": None}),
+        (ROUTES[1], {"items": [{"status": "FIXTURE", "origin_kind": "OBSERVED"}]}),
+        (ROUTES[1], {"items": [{"status": "FIXTURE", "origin_kind": "FIXTURE"}]}),
+        (
+            ROUTES[1],
+            {
+                "items": [
+                    {
+                        "asset_id": "GOLD_18K_IRR_PER_GRAM",
+                        "unit": "IRR_PER_GRAM",
+                        "status": "MISSING",
+                        "price": "11.01",
+                        "source_id": "not-fixture",
+                    }
+                ]
+            },
+        ),
+        (ROUTES[2], {"current_state": None}),
+        (ROUTES[2], {"forecast": {"status": "SIGNAL"}}),
+    ],
+)
+def test_http_200_with_wrong_fixture_provenance_is_not_success(
+    route: str, patch: dict[str, object]
+) -> None:
+    async def verify() -> Sample:
+        async with httpx.AsyncClient(
+            base_url=_BASE,
+            transport=httpx.MockTransport(
+                lambda _: httpx.Response(200, json={**_ok(route).json(), **patch})
+            ),
+        ) as client:
+            return await _sample(client, route, Plan(), _TOKEN)
+
+    assert asyncio.run(verify()).outcome == "invalid_response"
+
+
 def test_unauthenticated_health_checks_and_safe_error() -> None:
     paths = []
 
@@ -237,6 +282,45 @@ def test_gates_keep_smoke_full_subset_read_detail_and_429_separate() -> None:
     assert _gate(Plan(), missed)[0] == "FAIL"
 
 
+def test_early_scheduler_wakeup_is_rechecked_before_sampling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sleeps: list[float] = []
+
+    async def exercise() -> None:
+        plan_clock = iter((0.25, 0.75, 1.0))
+        loop = asyncio.get_running_loop()
+
+        async def pretend_sleep(delay: float) -> None:
+            sleeps.append(delay)
+
+        with monkeypatch.context() as test:
+            test.setattr(loop, "time", lambda: next(plan_clock))
+            test.setattr(asyncio, "sleep", pretend_sleep)
+            await _sleep_until(1.0)
+
+    asyncio.run(exercise())
+    assert sleeps == [0.75, 0.25]
+
+
+@pytest.mark.parametrize("elapsed", [599.999, float("nan"), float("inf")])
+def test_full_load_requires_the_complete_finite_measurement_window(elapsed: float) -> None:
+    samples = tuple(Sample(ROUTES[i % len(ROUTES)], "success", 200, 1.0) for i in range(3000))
+    assert _gate(Plan(), Phase(samples, elapsed, 2)) == ("FAIL", "FAILED_MEASURED_SUBSET", 1)
+
+
+def test_full_load_refuses_invalid_fixture_response_even_below_error_threshold() -> None:
+    samples = tuple(Sample(ROUTES[i % len(ROUTES)], "success", 200, 1.0) for i in range(3000))
+    invalid = (*samples[:-1], Sample(samples[-1].route, "invalid_response", 200, 1.0))
+    assert _gate(Plan(), Phase(invalid, 600.0, 2))[0] == "FAIL"
+
+
+@pytest.mark.parametrize("latency", [-0.001, float("nan"), float("inf")])
+def test_smoke_refuses_invalid_observed_latency(latency: float) -> None:
+    samples = (Sample(ROUTES[0], "success", 200, latency),)
+    assert _gate(Plan(seconds=1, rps=1), Phase(samples, 1.0, 1))[0] == "SMOKE_FAILED"
+
+
 def test_cli_refuses_missing_token_without_disclosing_value(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -253,7 +337,10 @@ def test_forecast_detail_load_is_fixture_only(data_mode: str) -> None:
         Plan(data_mode=data_mode, detail_id=UUID(int=42))
 
 
-def test_fixture_detail_uses_only_exact_relative_path_and_reports_no_record_id() -> None:
+@pytest.mark.parametrize("probabilities", [None, {"up": 0.9}])
+def test_fixture_detail_uses_only_exact_relative_path_and_reports_no_record_id(
+    probabilities: dict[str, float] | None,
+) -> None:
     from uuid import UUID
 
     from tools.load_read_api import _DETAIL
@@ -271,7 +358,13 @@ def test_fixture_detail_uses_only_exact_relative_path_and_reports_no_record_id()
                 "mode": "COLLECT_ONLY",
                 "server_time": "2000-01-01T00:00:00Z",
                 "data_mode": "FIXTURE",
-                "forecast": {"forecast_id": str(identifier), "status": "NO_SIGNAL"},
+                "forecast": {
+                    "forecast_id": str(identifier),
+                    "archive_cohort": "FIXTURE",
+                    "status": "NO_SIGNAL",
+                    "direction": None,
+                    "probabilities": probabilities,
+                },
             },
         )
 
@@ -282,6 +375,6 @@ def test_fixture_detail_uses_only_exact_relative_path_and_reports_no_record_id()
             return await _sample(client, _DETAIL, plan, _TOKEN)
 
     sample = asyncio.run(verify())
-    assert sample.outcome == "success"
+    assert sample.outcome == ("success" if probabilities is None else "invalid_response")
     assert sample.route == _DETAIL and str(identifier) not in sample.route
     assert actual == [f"/v1/forecasts/{identifier}"] and plan.routes[-1] == _DETAIL

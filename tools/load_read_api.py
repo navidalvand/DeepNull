@@ -13,7 +13,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Final
+from typing import Final, NoReturn
 from uuid import UUID
 
 import httpx
@@ -21,13 +21,18 @@ import httpx
 ROUTES: Final = ("/v1/status", "/v1/market/latest", "/v1/forecast/latest")
 _MAX_BODY = 128 * 1024
 _URL = re.compile(r"http://(127\.0\.0\.1|localhost|\[::1\]):([0-9]{1,5})/?")
-_DETAIL: Final = "/v1/forecasts/{fixture_id}"
-_VALID_KEYS = {
-    "/v1/status": "asset",
-    "/v1/market/latest": "items",
-    "/v1/forecast/latest": "current_state",
-    _DETAIL: "forecast",
+_UTC_STAMP = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)"
+)
+_ASSET_UNITS = {
+    "GOLD_18K_IRR_PER_GRAM": "IRR_PER_GRAM",
+    "USD_IRR_FREE": "IRR_PER_USD",
+    "XAUUSD_USD_PER_TROY_OZ": "USD_PER_TROY_OZ",
+    "USDT_IRR": "IRR_PER_USDT",
 }
+_QA_PRICE = re.compile(r"[0-9]{1,20}(?:\.[0-9]{1,10})?")
+_FIXTURE_SOURCE = re.compile(r"fixture:[A-Za-z0-9_.:-]{1,88}")
+_DETAIL: Final = "/v1/forecasts/{fixture_id}"
 
 
 class LoadError(ValueError):
@@ -111,14 +116,122 @@ async def _body(response: httpx.Response) -> bytes:
     return bytes(data)
 
 
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise LoadError("duplicate response JSON fields")
+    return fields
+
+
+def _unknown_json_number(_: str) -> NoReturn:
+    raise LoadError("non-finite response JSON number")
+
+
 def _document(body: bytes) -> dict[str, object]:
     try:
-        data = json.loads(body)
+        data = json.loads(
+            body.decode("utf-8"),
+            object_pairs_hook=_unique_fields,
+            parse_constant=_unknown_json_number,
+        )
     except (ValueError, RecursionError):
         raise LoadError("invalid response JSON") from None
     if not isinstance(data, dict):
         raise LoadError("response must be a JSON object")
     return data
+
+
+def _expected_quote(item: object, *, fixture: bool) -> bool:
+    if not isinstance(item, dict):
+        return False
+    asset = item.get("asset_id")
+    if (
+        not isinstance(asset, str)
+        or asset not in _ASSET_UNITS
+        or item.get("unit") != _ASSET_UNITS[asset]
+    ):
+        return False
+    status = item.get("status")
+    if status == "MISSING":
+        return all(
+            item.get(field) is None
+            for field in (
+                "origin_kind",
+                "source_id",
+                "price",
+                "event_at",
+                "available_at",
+                "age_seconds",
+            )
+        )
+    source, price = item.get("source_id"), item.get("price")
+    if (
+        not isinstance(source, str)
+        or not isinstance(price, str)
+        or _QA_PRICE.fullmatch(price) is None
+        or not any(c in "123456789" for c in price)
+    ):
+        return False
+    if fixture:
+        return (
+            status == "FIXTURE"
+            and item.get("origin_kind") == "FIXTURE"
+            and _FIXTURE_SOURCE.fullmatch(source) is not None
+        )
+    return (
+        status in ("OBSERVED", "STALE")
+        and item.get("origin_kind") == "OBSERVED"
+        and not source.startswith("fixture:")
+    )
+
+
+def _expected_read(body: bytes, route: str, plan: Plan) -> bool:
+    """Check fixed QA isolation markers, not the complete API payload schema."""
+    data = _document(body)
+    stamp = data.get("server_time")
+    if (
+        type(data.get("schema_version")) is not int
+        or data["schema_version"] != 1
+        or data.get("data_mode") != plan.data_mode
+        or data.get("mode") != "COLLECT_ONLY"
+        or not isinstance(stamp, str)
+        or _UTC_STAMP.fullmatch(stamp) is None
+    ):
+        return False
+    try:
+        datetime.fromisoformat(stamp)
+    except ValueError:
+        return False
+    if route == "/v1/status":
+        return data.get("asset") == "GOLD_18K_IRR_PER_GRAM" and (
+            plan.data_mode != "FIXTURE" or data.get("source_degradation") == ["FIXTURE_ONLY"]
+        )
+    if route == "/v1/market/latest":
+        items = data.get("items")
+        return (
+            isinstance(items, list)
+            and len(items) <= 4
+            and all(_expected_quote(item, fixture=plan.data_mode == "FIXTURE") for item in items)
+        )
+    if route == "/v1/forecast/latest":
+        return (
+            "forecast" in data
+            and data["forecast"] is None
+            and data.get("current_state") == "COLLECT_ONLY"
+        )
+    detail = data.get("forecast")
+    return (
+        route == _DETAIL
+        and plan.detail_id is not None
+        and isinstance(detail, dict)
+        and detail.get("forecast_id") == str(plan.detail_id)
+        and detail.get("archive_cohort") == "FIXTURE"
+        and detail.get("status") == "NO_SIGNAL"
+        and "direction" in detail
+        and detail["direction"] is None
+        and detail.get("probabilities") is None
+        and detail.get("confidence") is None
+    )
 
 
 async def _health(client: httpx.AsyncClient, timeout: int) -> None:
@@ -161,25 +274,12 @@ async def _sample(
         ):
             status = response.status_code
             body = await _body(response)
-            if status == 200:
-                envelope = _document(body)
-                if (
-                    type(envelope.get("schema_version")) is not int
-                    or envelope["schema_version"] != 1
-                    or envelope.get("data_mode") != plan.data_mode
-                    or not isinstance(envelope.get("server_time"), str)
-                    or "mode" not in envelope
-                    or _VALID_KEYS[route] not in envelope
-                ):
-                    raise LoadError("response does not match expected DeepNull read envelope")
-                if route == _DETAIL:
-                    detail = envelope.get("forecast")
-                    if (
-                        not isinstance(detail, dict)
-                        or detail.get("forecast_id") != str(plan.detail_id)
-                        or detail.get("status") != "NO_SIGNAL"
-                    ):
-                        raise LoadError("response is not the selected fixture forecast detail")
+            if status == 200 and (
+                response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                != "application/json"
+                or not _expected_read(body, route, plan)
+            ):
+                raise LoadError("response does not match expected DeepNull read envelope")
     except (httpx.TimeoutException, TimeoutError):
         outcome = "timeout"
     except httpx.RequestError:
@@ -189,6 +289,13 @@ async def _sample(
     else:
         outcome = "success" if status == 200 else "http_error"
     return Sample(route, outcome, status, (clock() - start) * 1000)
+
+
+async def _sleep_until(deadline: float) -> None:
+    clock = asyncio.get_running_loop().time
+    while (remaining := deadline - clock()) > 0:
+        # A timer can wake within the loop's clock resolution before its target.
+        await asyncio.sleep(remaining)
 
 
 async def _phase(client: httpx.AsyncClient, plan: Plan, token: str, seconds: int) -> Phase:
@@ -207,9 +314,7 @@ async def _phase(client: httpx.AsyncClient, plan: Plan, token: str, seconds: int
         # saturated or missed slots are recorded as errors instead of queued/bursting.
         for slot in range(plan.rps * seconds):
             deadline = started + slot * interval
-            pause = deadline - loop.time()
-            if pause > 0:
-                await asyncio.sleep(pause)
+            await _sleep_until(deadline)
             for item in tuple(pending):
                 if item.done():
                     completed.append(item.result())
@@ -226,9 +331,7 @@ async def _phase(client: httpx.AsyncClient, plan: Plan, token: str, seconds: int
                     )
                 )
                 peak = max(peak, len(pending))
-        remainder = started + seconds - loop.time()
-        if remainder > 0:
-            await asyncio.sleep(remainder)
+        await _sleep_until(started + seconds)
         if pending:
             completed.extend(await asyncio.gather(*pending))
     finally:
@@ -288,11 +391,22 @@ def _gate(plan: Plan, measured: Phase) -> tuple[str, str, int]:
         if s.outcome == "success" and s.elapsed_ms is not None
     ]
     failures = n - len(good)
+    coherent = (
+        math.isfinite(measured.elapsed_seconds)
+        and measured.elapsed_seconds >= plan.seconds
+        and len(measured.samples) == n
+        and all(
+            s.outcome != "invalid_response"
+            and (s.elapsed_ms is None or (math.isfinite(s.elapsed_ms) and s.elapsed_ms >= 0))
+            for s in measured.samples
+        )
+    )
     if not plan.full_latest_workload:
+        passed = coherent and failures == 0
         return (
-            "SMOKE_OK" if failures == 0 else "SMOKE_FAILED",
+            "SMOKE_OK" if passed else "SMOKE_FAILED",
             "NOT_TESTED_FULL_WORKLOAD",
-            int(failures != 0),
+            int(not passed),
         )
     per_route_p95 = [
         _percentiles(
@@ -305,7 +419,7 @@ def _gate(plan: Plan, measured: Phase) -> tuple[str, str, int]:
         for route in plan.routes
     ]
     if (
-        len(measured.samples) != n
+        not coherent
         or any(s.elapsed_ms is None for s in measured.samples)
         or failures >= n * 0.01
         or any(p95 is None or p95 >= 250 for p95 in per_route_p95)
