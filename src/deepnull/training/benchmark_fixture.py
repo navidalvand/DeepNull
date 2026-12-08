@@ -9,13 +9,14 @@ from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import files
 from pathlib import Path
 from typing import Final, Protocol
 
 from deepnull.clock import utc_iso
-from deepnull.domain.forecast import Direction, ForecastStatus, Probabilities
+from deepnull.domain.forecast import Direction, ForecastStatus, Probabilities, classify_return
 from deepnull.evaluation.metrics import Eligibility, EvaluationSlot, Resolution, Scorecard, evaluate
 from deepnull.models import (
     CatBoostConfig,
@@ -92,7 +93,7 @@ class _LabelTimes(Mapping[datetime, datetime]):
         return label.label_available_at
 
     def __len__(self) -> int:
-        return len(self._records)
+        return sum(1 for _ in self)
 
     def __iter__(self) -> Iterator[datetime]:
         for origin, record in self._records.items():
@@ -190,7 +191,14 @@ def _classes(rows: tuple[FeatureRecord, ...]) -> tuple[Direction, ...]:
     for row in rows:
         if row.label is None:
             raise FixtureBenchmarkError("Frozen cohort includes an unresolved fixture label")
-        result.append(row.label.direction)
+        # fixture-label-v1 freezes delta=0.002. Reject a misclassified
+        # resolved label before the training or reporting path can use it.
+        label = row.label
+        if classify_return(Decimal(str(label.log_return))) is not label.direction:
+            raise FixtureBenchmarkError(
+                "Resolved fixture direction disagrees with pinned log-return policy"
+            )
+        result.append(label.direction)
     return tuple(result)
 
 
@@ -342,9 +350,14 @@ def _execute(
         "model_source_sha256": model_code,
         "models": suite,
     }
-    benchmark_code_hash = hashlib.sha256(
-        files("deepnull.training").joinpath("benchmark_fixture.py").read_bytes()
-    ).hexdigest()
+    code_hashes = {
+        file: hashlib.sha256(files(module).joinpath(file).read_bytes()).hexdigest()
+        for module, file in (
+            ("deepnull.training", "benchmark_fixture.py"),
+            ("deepnull.training", "splits.py"),
+            ("deepnull.evaluation", "metrics.py"),
+        )
+    }
     split_manifest = json.loads(plan.manifest_bytes())
     return {
         "schema_version": 1,
@@ -364,7 +377,9 @@ def _execute(
         "dataset_id": artifact.dataset_id,
         "dataset_code_commit": p.code_commit,
         "code_commit": code_commit,
-        "orchestration_sha256": benchmark_code_hash,
+        "orchestration_sha256": code_hashes["benchmark_fixture.py"],
+        "split_implementation_sha256": code_hashes["splits.py"],
+        "metric_implementation_sha256": code_hashes["metrics.py"],
         "features_sha256": manifest.feature_file.sha256,
         "labels_sha256": manifest.label_file.sha256,
         "feature_spec_sha256": p.feature_spec_sha256,

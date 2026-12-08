@@ -185,3 +185,25 @@ def test_code_provenance_must_be_a_git_sha(tmp_path: Path, artifact: DatasetArti
         run_fixture_benchmark(
             tmp_path, artifact.dataset_id, code_commit="HEAD", trainer=_forbidden_trainer
         )
+
+
+def test_mislabeled_development_observation_is_not_trained(
+    tmp_path: Path, artifact: DatasetArtifact, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, rows = read_verified_dataset(tmp_path, mode=DataMode.FIXTURE, dataset_id=artifact.dataset_id)
+    row = rows[0]
+    assert row.label is not None
+    bad = replace(
+        row,
+        label=replace(
+            row.label,
+            direction=Direction.UP if row.label.direction is not Direction.UP else Direction.DOWN,
+        ),
+    )
+    monkeypatch.setattr(
+        benchmark_fixture, "read_verified_dataset", lambda *a, **k: (artifact, (bad, *rows[1:]))
+    )
+    with pytest.raises(FixtureBenchmarkError, match="pinned log-return policy"):
+        run_fixture_benchmark(
+            tmp_path, artifact.dataset_id, code_commit=_CODE, trainer=_forbidden_trainer
+        )
