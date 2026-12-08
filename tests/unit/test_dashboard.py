@@ -4,14 +4,28 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import httpx
 import pytest
 
+from deepnull.api.forecast_history import (
+    ArchivedOutcome,
+    ArchiveEvidence,
+    ArchiveForecast,
+    ArchiveInvalidation,
+    ForecastDetail,
+    ForecastFilters,
+    ForecastPage,
+    ForecastProbabilities,
+    ForecastSummary,
+    ResolutionState,
+)
 from deepnull.api.schemas import FixtureQuote, LatestMarket, MarketStatus, MissingQuote
 from deepnull.api.sources import SourceReadRecord, SourceTelemetry, source_response
 from deepnull.dashboard import main
 from deepnull.domain.assets import Asset, Unit
+from deepnull.domain.forecast import Direction, ForecastStatus, Reason
 
 AppTest = pytest.importorskip("streamlit.testing.v1").AppTest
 _TOKEN = "private-test-token-associated-with-dashboard-only"
@@ -39,6 +53,10 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, Any]], list[
             assert request.headers.get("Accept-Encoding") == "identity"
             assert request.method == "GET"
             path = request.url.path
+            if path == "/v1/forecasts":
+                assert dict(request.url.params) == {"limit": "20"}
+            else:
+                assert not request.url.query
             calls.append(path)
             choice = fixtures[path]
             if isinstance(choice, list):
@@ -381,3 +399,292 @@ def test_dashboard_refuses_encoded_inputs_and_duplicates_without_a_fake_price(
     assert not app.exception and calls == [_STATUS, _MARKET, _STATUS, _MARKET]
     assert any("اطلاعات بازار در دسترس نیست" in msg for msg in _values(app, "warning"))
     assert not _values(app, "code")
+
+
+_HISTORY = "/v1/forecasts"
+_HIST_VIEW = "تاریخچهٔ پیش‌بینی"
+_SAMPLE_ID = UUID(int=211)
+_SAMPLE_PATH = f"{_HISTORY}/{_SAMPLE_ID}"
+_ORIGIN = _NOW - timedelta(days=1)
+_TARGET = _ORIGIN + timedelta(minutes=60)
+
+
+def _summary(
+    *,
+    state: ResolutionState = "PENDING",
+    fixture: bool = True,
+    status: ForecastStatus = ForecastStatus.NO_SIGNAL,
+) -> ForecastSummary:
+    p = ForecastProbabilities(up=0.2, flat=0.1, down=0.7)
+    f = ArchiveForecast(
+        forecast_id=_SAMPLE_ID,
+        as_of=_ORIGIN,
+        issued_at=_ORIGIN + timedelta(seconds=2),
+        target_at=_TARGET,
+        grid_minutes=30,
+        reference_quote_at=_ORIGIN - timedelta(minutes=1),
+        reference_price_irr="100000000.0000000001",
+        status=status,
+        probabilities=p if status is not ForecastStatus.NO_SIGNAL else None,
+        direction=Direction.DOWN if status is ForecastStatus.SIGNAL else None,
+        confidence=0.7 if status is not ForecastStatus.NO_SIGNAL else None,
+        model_bundle="test-bundle",
+        policy_version="test-policy",
+        calibration_version="test-cal",
+        reason_codes=(Reason.LOW_CONFIDENCE,) if status is ForecastStatus.NO_SIGNAL else (),
+    )
+    return ForecastSummary(
+        **f.model_dump(),
+        archive_cohort="FIXTURE" if fixture else "PUBLISHED",
+        outcome_state=state,
+    )
+
+
+def _history(
+    *rows: ForecastSummary, fixture: bool = True, cursor: str | None = None
+) -> dict[str, Any]:
+    filters = ForecastFilters.model_validate(
+        {
+            "from": _NOW - timedelta(days=30),
+            "to": _NOW,
+            "status": None,
+            "bundle": None,
+            "resolved_state": None,
+            "limit": 20,
+        }
+    )
+    return ForecastPage(
+        generated_at=_NOW,
+        data_mode="FIXTURE" if fixture else "AUTHENTIC",
+        items=rows,
+        next_cursor=cursor,
+        filters=filters,
+    ).model_dump(mode="json", by_alias=True)
+
+
+def _detail(
+    row: ForecastSummary,
+    *,
+    outcome: ArchivedOutcome | None = None,
+    fixture: bool = True,
+) -> dict[str, Any]:
+    evidence = ArchiveEvidence(kind="OBSERVATION", evidence_id=UUID(int=933), available_at=_ORIGIN)
+    invalidation = ArchiveInvalidation(
+        invalidated_at=_ORIGIN + timedelta(minutes=5), reason="DATA_STALE"
+    )
+    return ForecastDetail(
+        server_time=_NOW,
+        data_mode="FIXTURE" if fixture else "AUTHENTIC",
+        forecast=row,
+        outcome=outcome,
+        evidence=(evidence,),
+        invalidations=(invalidation,),
+    ).model_dump(mode="json")
+
+
+def _pick_history(app: Any) -> Any:
+    return app.selectbox(key="history_forecast_selection").set_value(str(_SAMPLE_ID)).run()
+
+
+def test_history_empty_and_transport_unavailable_are_distinct(offline: Callable[..., Any]) -> None:
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: [_history(), 503, 503],
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    assert not app.exception
+    assert calls[-2:] == [_STATUS, _HISTORY]
+    assert not app.selectbox
+    assert any(
+        "رکورد پیش‌بینی ثبت‌شده‌ای برای نمایش وجود ندارد" in msg for msg in _values(app, "info")
+    )
+    assert any("بازار واقعی مربوط نیست" in msg for msg in _values(app, "warning"))
+    app.button[0].click().run()
+    assert not app.exception
+    assert calls[-3:] == [_STATUS, _HISTORY, _HISTORY]
+    assert any("تاریخچه در دسترس نیست" in msg for msg in _values(app, "warning"))
+    assert not app.selectbox and not app.info
+
+
+def test_history_explicit_abstention_and_pending_until_single_selected_uuid(
+    offline: Callable[..., Any],
+) -> None:
+    row = _summary()
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: _history(row, cursor="opaque-not-used-or-rendered"),
+            _SAMPLE_PATH: _detail(row),
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    assert not app.exception and calls == [_STATUS, _MARKET, _STATUS, _HISTORY]
+    assert app.selectbox(key="history_forecast_selection").value is None
+    assert "opaque-not-used-or-rendered" not in repr(app)
+    assert any("رکوردهای قدیمی‌تری" in msg for msg in _values(app, "caption"))
+    assert any("در انتظار نتیجهٔ ثبت‌شده" in option for option in app.selectbox[0].options)
+    app = _pick_history(app)
+    assert not app.exception and calls[-3:] == [_STATUS, _HISTORY, _SAMPLE_PATH]
+    assert "خودداری از صدور سیگنال" in _values(app, "text")
+    assert "نتیجهٔ ثبت‌شده" in _values(app, "subheader")
+    assert "در انتظار نتیجهٔ ثبت‌شده" in _values(app, "text")
+    assert "احتمال کالیبره‌شده به آستانه نرسید" in _values(app, "text")
+    assert "2026-12-07 15:30:00.012000+03:30" in _values(app, "code")
+    assert any("به معنی حرکت خنثی نیست" in m for m in _values(app, "caption"))
+    assert not any(
+        m.startswith(("حرکت مشاهده‌شده:", "حرکت در دادهٔ آزمایشی:")) for m in _values(app, "text")
+    )
+
+
+def test_resolved_result_is_actual_fixture_record_not_prior_probabilities(
+    offline: Callable[..., Any],
+) -> None:
+    row = _summary(state="RESOLVED", status=ForecastStatus.RESEARCH_ONLY)
+    outcome = ArchivedOutcome(
+        state="RESOLVED",
+        revision=2,
+        resolved_at=_TARGET + timedelta(minutes=7),
+        actual_direction=Direction.FLAT,
+        actual_log_return=0.0,
+        actual_base_quote_at=_ORIGIN - timedelta(minutes=1),
+        actual_target_quote_at=_TARGET,
+        actual_base_price_irr="100000000.0000000001",
+        actual_target_price_irr="100000000.0000000001",
+        horizon_error_seconds=0.0,
+    )
+    offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: _history(row),
+            _SAMPLE_PATH: _detail(row, outcome=outcome),
+        }
+    )
+    app = _pick_history(_select(_start(), _HIST_VIEW))
+    assert not app.exception
+    assert "صرفاً پژوهشی؛ بدون سیگنال قابل انتشار" in _values(app, "text")
+    assert "نتیجه ثبت شده است" in _values(app, "text")
+    assert "کاهش: 70.0%" in _values(app, "text")
+    assert "حرکت در دادهٔ آزمایشی: در محدودهٔ خنثی" in _values(app, "text")
+    assert _values(app, "code").count("100,000,000.0000000001 IRR_PER_GRAM") == 2
+    assert "r = 0.0\nerror = 0.0 s" in _values(app, "code")
+    assert any("فعال نیست" in msg for msg in _values(app, "warning"))
+
+
+def test_unresolved_reason_is_not_neutral_and_detail_outage_does_not_infer_result(
+    offline: Callable[..., Any],
+) -> None:
+    row = _summary(state="UNRESOLVED")
+    outcome = ArchivedOutcome(
+        state="UNRESOLVED",
+        revision=1,
+        resolved_at=_TARGET + timedelta(minutes=7),
+        reason_codes=("TARGET_UNAVAILABLE",),
+    )
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: _history(row),
+            _SAMPLE_PATH: [_detail(row, outcome=outcome), 404],
+        }
+    )
+    app = _pick_history(_select(_start(), _HIST_VIEW))
+    assert not app.exception
+    assert "نتیجه قابل تعیین نبود" in _values(app, "text")
+    assert "مشاهدهٔ هدف در دسترس نبود" in _values(app, "text")
+    assert not any("حرکت در داده" in value for value in _values(app, "text"))
+    assert not any("IRR_PER_GRAM" in value for value in _values(app, "code"))
+    app.button[0].click().run()
+    assert not app.exception and calls[-1] == _SAMPLE_PATH
+    assert any("جزئیات رکورد در دسترس نیست" in msg for msg in _values(app, "warning"))
+    assert "نتیجهٔ ثبت‌شده" not in _values(app, "subheader")
+
+
+def test_history_hides_cohort_mismatch_wrong_detail_and_malformed_archive_row(
+    offline: Callable[..., Any],
+) -> None:
+    record = _summary()
+    authentic = _summary(fixture=False)
+    wrong = _detail(record)
+    wrong["forecast"]["forecast_id"] = str(UUID(int=999))
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: [
+                _history(record),
+                _history(record),
+                _history(authentic),
+                _history(record, record),
+            ],
+            _SAMPLE_PATH: wrong,
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    app = _pick_history(app)
+    assert not app.exception and calls[-1] == _SAMPLE_PATH
+    assert any("جزئیات با رکورد انتخاب‌شده سازگار نیست" in msg for msg in _values(app, "warning"))
+    assert "نتیجهٔ ثبت‌شده" not in _values(app, "subheader")
+    for _ in range(2):
+        app.button[0].click().run()
+        assert not app.exception and calls[-1] == _HISTORY
+        assert any("منشأ یا ترتیب تاریخچه تأیید نشد" in msg for msg in _values(app, "warning"))
+        assert not app.selectbox
+
+
+def test_published_archive_record_cannot_be_confused_with_a_current_signal(
+    offline: Callable[..., Any],
+) -> None:
+    row = _summary(fixture=False, status=ForecastStatus.SIGNAL)
+    offline(
+        {
+            _STATUS: _status(),
+            _MARKET: _market(),
+            _HISTORY: _history(row, fixture=False),
+            _SAMPLE_PATH: _detail(row, fixture=False),
+        }
+    )
+    app = _pick_history(_select(_start(), _HIST_VIEW))
+    assert not app.exception
+    assert "سیگنال ثبت‌شده در گذشته" in _values(app, "text")
+    assert any("این رکورد سیگنال جاری نیست" in label for label in _values(app, "caption"))
+    assert not any("بازار واقعی مربوط نیست" in label for label in _values(app, "warning"))
+    assert "در انتظار نتیجهٔ ثبت‌شده" in _values(app, "text")
+    assert not any(label.startswith("حرکت مشاهده‌شده") for label in _values(app, "text"))
+
+
+def test_history_allows_newly_resolved_outcome_but_hides_inconsistent_evidence(
+    offline: Callable[..., Any],
+) -> None:
+    pending = _summary()
+    settled = _summary(state="UNRESOLVED")
+    outcome = ArchivedOutcome(
+        state="UNRESOLVED",
+        revision=2,
+        resolved_at=_TARGET + timedelta(minutes=7),
+        reason_codes=("BASE_UNAVAILABLE",),
+    )
+    good = _detail(settled, outcome=outcome)
+    impossible = _detail(settled, outcome=outcome)
+    impossible["evidence"][0]["available_at"] = _NOW.isoformat()
+    offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: _history(pending),
+            _SAMPLE_PATH: [good, impossible],
+        }
+    )
+    app = _pick_history(_select(_start(), _HIST_VIEW))
+    assert not app.exception
+    assert "نتیجه قابل تعیین نبود" in _values(app, "text")
+    assert "مشاهدهٔ مبنا در دسترس نبود" in _values(app, "text")
+    app.button[0].click().run()
+    assert not app.exception
+    assert any("جزئیات با رکورد انتخاب‌شده سازگار نیست" in msg for msg in _values(app, "warning"))
+    assert "نتیجهٔ ثبت‌شده" not in _values(app, "subheader")

@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Final
 from urllib.parse import urlsplit
@@ -10,6 +10,13 @@ from urllib.parse import urlsplit
 import httpx
 import streamlit as st
 
+from deepnull.api.forecast_history import (
+    ArchivedOutcome,
+    ForecastDetail,
+    ForecastPage,
+    ForecastReadRecord,
+    ForecastSummary,
+)
 from deepnull.api.schemas import (
     DTO,
     Envelope,
@@ -21,6 +28,7 @@ from deepnull.api.schemas import (
 from deepnull.api.sources import SourceItem, Sources
 from deepnull.clock import TEHRAN
 from deepnull.domain.assets import Asset, Unit, canonical_unit, irr_to_toman, positive_price
+from deepnull.domain.forecast import Direction, ForecastStatus
 
 _ASSET: Mapping[Asset, str] = {
     Asset.GOLD_18K_IRR_PER_GRAM: "طلای ۱۸ عیار / گرم",
@@ -82,6 +90,56 @@ _DEGRADATION: Mapping[str, str] = {
 _VIEW_MARKET: Final = "نمای بازار"
 _VIEW_SOURCES: Final = "سلامت منابع"
 _VIEW_METHOD: Final = "روش‌شناسی"
+_VIEW_HISTORY: Final = "تاریخچهٔ پیش‌بینی"
+_HISTORY_LIMIT: Final = 20
+_DESCRIPTION: Mapping[ForecastStatus, str] = {
+    ForecastStatus.SIGNAL: "سیگنال ثبت‌شده در گذشته",
+    ForecastStatus.RESEARCH_ONLY: "صرفاً پژوهشی؛ بدون سیگنال قابل انتشار",
+    ForecastStatus.NO_SIGNAL: "خودداری از صدور سیگنال",
+}
+_OUTCOME_STATUS: Mapping[str, str] = {
+    "PENDING": "در انتظار نتیجهٔ ثبت‌شده",
+    "UNRESOLVED": "نتیجه قابل تعیین نبود",
+    "RESOLVED": "نتیجه ثبت شده است",
+}
+_DIRECTIONS: Mapping[Direction, str] = {
+    Direction.UP: "افزایش",
+    Direction.FLAT: "در محدودهٔ خنثی",
+    Direction.DOWN: "کاهش",
+}
+_COHORT: Mapping[str, str] = {
+    "FIXTURE": "آزمایشی (نه بازار واقعی)",
+    "RESEARCH": "پژوهشی",
+    "PUBLISHED": "آرشیو انتشار قبلی",
+}
+_ARCHIVE_REASONS: Mapping[str, str] = {
+    "PAUSED": "انتشار متوقف شده بود",
+    "MARKET_CLOSED": "بازار بسته بود",
+    "SESSION_UNKNOWN": "جلسهٔ بازار نامشخص بود",
+    "NO_APPROVED_MODEL": "مدل تأییدشده در دسترس نبود",
+    "STALE_GOLD": "مشاهدهٔ طلا کهنه بود",
+    "STALE_FX": "مشاهدهٔ نرخ ارز کهنه بود",
+    "SOURCE_CONFLICT": "اختلاف در دادهٔ منبع",
+    "UNIT_MISMATCH": "واحد ناسازگار بود",
+    "FEATURE_SCHEMA_MISMATCH": "قالب ورودی مدل ناسازگار بود",
+    "MODEL_INVALID": "مدل معتبر نبود",
+    "NEWS_UNAVAILABLE": "دادهٔ خبری در دسترس نبود",
+    "LOW_CONFIDENCE": "احتمال کالیبره‌شده به آستانه نرسید",
+    "LOW_MARGIN": "فاصلهٔ دو احتمال برتر کم بود",
+    "DRIFT": "توزیع داده تغییر کرده بود",
+    "DEADLINE_EXCEEDED": "مهلت ثبت گذشته بود",
+    "MISSED_SLOT": "نوبت زمان‌بندی‌شده از دست رفت",
+    "BASE_UNAVAILABLE": "مشاهدهٔ مبنا در دسترس نبود",
+    "TARGET_UNAVAILABLE": "مشاهدهٔ هدف در دسترس نبود",
+    "DATA_STALE": "داده کهنه شده بود",
+    "MODE_CHANGED": "حالت سامانه تغییر کرده بود",
+    "MODEL_REVOKED": "تأیید مدل پس گرفته شده بود",
+}
+_EVIDENCE: Mapping[str, str] = {
+    "OBSERVATION": "مشاهده",
+    "NEWS_EVENT": "رویداد خبری",
+    "QUALITY_POLICY": "سیاست کیفیت",
+}
 _FIXTURE: Final = "دادهٔ آزمایشی؛ به بازار واقعی مربوط نیست."
 _UNKNOWN: Final = "نامشخص"
 _MAX_RESPONSE: Final = 128 * 1024
@@ -121,10 +179,12 @@ def _private_client() -> httpx.Client:
     )
 
 
-def _read[D: DTO](client: httpx.Client, path: str, model: type[D]) -> D | None:
+def _read[D: DTO](
+    client: httpx.Client, path: str, model: type[D], *, params: Mapping[str, str] | None = None
+) -> D | None:
     for attempt in range(2):
         try:
-            with client.stream("GET", path) as response:
+            with client.stream("GET", path, params=params) as response:
                 if attempt == 0 and response.status_code in _RETRYABLE:
                     continue
                 response.raise_for_status()
@@ -156,12 +216,12 @@ def _time_field(label: str, when: datetime | None) -> None:
         st.code(_tehran(when), language=None, wrap_lines=True)
 
 
-def _fixture_banner(*responses: Envelope | None) -> None:
+def _fixture_banner(*responses: Envelope | ForecastPage | None) -> None:
     if any(response is not None and response.data_mode == "FIXTURE" for response in responses):
         st.warning(_FIXTURE)
 
 
-def _cohorts_match(status: MarketStatus | None, response: Envelope) -> bool:
+def _cohorts_match(status: MarketStatus | None, response: Envelope | ForecastPage) -> bool:
     return status is None or status.data_mode == response.data_mode
 
 
@@ -336,6 +396,199 @@ def _sources(status: MarketStatus | None, sources: Sources | None) -> None:
         _source_card(source, sources.server_time)
 
 
+def _cohort_allowed(record: ForecastSummary, *, fixture: bool) -> bool:
+    return (record.archive_cohort == "FIXTURE") == fixture and (
+        record.status is not ForecastStatus.SIGNAL or record.archive_cohort == "PUBLISHED"
+    )
+
+
+def _history_consistent(page: ForecastPage, status: MarketStatus | None) -> bool:
+    if (
+        not _cohorts_match(status, page)
+        or page.filters.limit != _HISTORY_LIMIT
+        or not page.filters.from_at < page.filters.to_at <= page.generated_at
+        or page.filters.to_at - page.filters.from_at > timedelta(days=90)
+        or len(page.items) > _HISTORY_LIMIT
+        or len({record.forecast_id for record in page.items}) != len(page.items)
+    ):
+        return False
+    last: tuple[datetime, int] | None = None
+    for record in page.items:
+        key = (record.as_of, record.forecast_id.int)
+        if (
+            not _cohort_allowed(record, fixture=page.data_mode == "FIXTURE")
+            or not page.filters.from_at <= record.as_of < page.filters.to_at
+            or record.issued_at > page.generated_at
+            or (last is not None and key >= last)
+        ):
+            return False
+        last = key
+    return True
+
+
+def _detail_consistent(
+    detail: ForecastDetail, page: ForecastPage, selected: ForecastSummary
+) -> bool:
+    f, outcome, cutoff = detail.forecast, detail.outcome, detail.server_time
+    if (
+        detail.data_mode != page.data_mode
+        or f.model_dump(exclude={"outcome_state"}) != selected.model_dump(exclude={"outcome_state"})
+        or f.outcome_state != (outcome.state if outcome is not None else "PENDING")
+        or (selected.outcome_state != "PENDING" and outcome is None)
+        or cutoff < page.generated_at
+        or f.issued_at > cutoff
+        or (outcome is not None and outcome.resolved_at > cutoff)
+        or any(event.invalidated_at > cutoff for event in detail.invalidations)
+    ):
+        return False
+    try:
+        # Page/Detail DTOs do not on their own assert all cross-record invariants.
+        ForecastReadRecord.model_validate(
+            {
+                "forecast": f.model_dump(exclude={"archive_cohort", "outcome_state"}),
+                "cohort": f.archive_cohort,
+                "outcome": outcome,
+                "evidence": detail.evidence,
+                "invalidations": detail.invalidations,
+            }
+        )
+    except ValueError:
+        return False
+    return True
+
+
+def _archive_reasons(reasons: tuple[str, ...]) -> None:
+    for reason in reasons:
+        st.text(_ARCHIVE_REASONS.get(reason, "علت ثبت‌شده نامشخص است."))
+        if reason not in _ARCHIVE_REASONS:
+            st.code(reason, language=None, wrap_lines=True)
+
+
+def _outcome(outcome: ArchivedOutcome | None, *, fixture: bool) -> None:
+    st.subheader("نتیجهٔ ثبت‌شده")
+    status = outcome.state if outcome is not None else "PENDING"
+    st.text(_OUTCOME_STATUS[status])
+    if outcome is None:
+        st.caption("نتیجه‌ای ثبت نشده است؛ این وضعیت به معنی حرکت خنثی نیست.")
+        return
+    _time_field("زمان ثبت نتیجه (تهران)", outcome.resolved_at)
+    if outcome.state == "UNRESOLVED":
+        _archive_reasons(outcome.reason_codes)
+        return
+    if outcome.actual_direction is not None:
+        label = "حرکت در دادهٔ آزمایشی: " if fixture else "حرکت مشاهده‌شده: "
+        st.text(label + _DIRECTIONS[outcome.actual_direction])
+    tmn = st.session_state.get("prefers_toman") is True
+    for title, when, price in (
+        ("مشاهدهٔ مبنا", outcome.actual_base_quote_at, outcome.actual_base_price_irr),
+        ("مشاهدهٔ هدف", outcome.actual_target_quote_at, outcome.actual_target_price_irr),
+    ):
+        _time_field(f"{title} (تهران)", when)
+        if price is not None:
+            st.code(
+                _amount(price, Unit.IRR_PER_GRAM, Asset.GOLD_18K_IRR_PER_GRAM, in_toman=tmn),
+                language=None,
+                wrap_lines=True,
+            )
+    st.caption("بازده لگاریتمی و اختلاف مشاهدهٔ هدف با افق (ثانیه)")
+    st.code(
+        f"r = {outcome.actual_log_return}\nerror = {outcome.horizon_error_seconds} s",
+        language=None,
+        wrap_lines=True,
+    )
+
+
+def _history_detail(detail: ForecastDetail) -> None:
+    f = detail.forecast
+    st.subheader("تصمیم ثبت‌شده")
+    st.text(_DESCRIPTION[f.status])
+    st.caption("نوع رکورد: " + _COHORT[f.archive_cohort] + " · این رکورد سیگنال جاری نیست.")
+    for label, when in (
+        ("زمان مبنای پیش‌بینی (تهران)", f.as_of),
+        ("زمان صدور (تهران)", f.issued_at),
+        ("زمان هدف ۶۰ دقیقه‌ای (تهران)", f.target_at),
+    ):
+        _time_field(label, when)
+    _archive_reasons(f.reason_codes)
+    if f.probabilities is not None:
+        p = f.probabilities
+        st.caption("احتمال‌های ثبت‌شده در گذشته، گرد شده؛ نه نتیجهٔ بازار و نه توصیهٔ معاملاتی.")
+        for label, value in (("افزایش", p.up), ("خنثی", p.flat), ("کاهش", p.down)):
+            st.text(f"{label}: {value:.1%}")
+    with st.expander("روش و شواهد این رکورد"):
+        st.caption("مدل، سیاست و آستانهٔ بازده لگاریتمی")
+        st.code(
+            f"model = {f.model_bundle or '—'}\npolicy = {f.policy_version}\n"
+            f"delta = {f.flat_threshold_log_return}",
+            language=None,
+            wrap_lines=True,
+        )
+        if not detail.evidence:
+            st.caption("مرجع شواهدی برای این رکورد ثبت نشده است.")
+        for entry in detail.evidence:
+            st.caption(_EVIDENCE[entry.kind])
+            st.code(
+                f"{entry.evidence_id}\n{_tehran(entry.available_at)}",
+                language=None,
+                wrap_lines=True,
+            )
+    if detail.invalidations:
+        st.warning("بی‌اعتبارسازی برای این رکورد ثبت شده است؛ این رکورد فعال نیست.")
+        with st.expander("دلایل بی‌اعتبارسازی"):
+            for event in detail.invalidations:
+                _archive_reasons((event.reason,))
+                st.code(_tehran(event.invalidated_at), language=None, wrap_lines=True)
+    _outcome(detail.outcome, fixture=detail.data_mode == "FIXTURE")
+
+
+def _history(client: httpx.Client, status: MarketStatus | None) -> None:
+    st.header(_VIEW_HISTORY)
+    page = _read(client, "/v1/forecasts", ForecastPage, params={"limit": str(_HISTORY_LIMIT)})
+    _fixture_banner(status, page)
+    if page is None:
+        st.warning("تاریخچه در دسترس نیست؛ نتیجه‌ای از نبود پاسخ استنباط نمی‌شود.")
+        return
+    if not _history_consistent(page, status):
+        st.warning("منشأ یا ترتیب تاریخچه تأیید نشد؛ رکوردها نمایش داده نمی‌شوند.")
+        return
+    _time_field("زمان پاسخ API به وقت تهران", page.generated_at)
+    if not page.items:
+        st.info("در بازهٔ تاریخچه، رکورد پیش‌بینی ثبت‌شده‌ای برای نمایش وجود ندارد.")
+        return
+    st.caption("حداکثر ۲۰ رکورد از بازهٔ پیش‌فرض API، از تازه‌ترین به قدیمی‌ترین.")
+    if page.next_cursor is not None:
+        st.caption("رکوردهای قدیمی‌تری وجود دارد که در این نما نمایش داده نمی‌شوند.")
+    index = {str(record.forecast_id): record for record in page.items}
+
+    def label(key: str) -> str:
+        record = index[key]
+        return (
+            f"{_tehran(record.as_of)} · {_DESCRIPTION[record.status]} · "
+            f"{_OUTCOME_STATUS[record.outcome_state]}"
+        )
+
+    selection = st.selectbox(
+        "رکورد برای مشاهدهٔ جزئیات",
+        tuple(index),
+        index=None,
+        placeholder="یک رکورد را انتخاب کنید",
+        format_func=label,
+        key="history_forecast_selection",
+    )
+    if selection is None:
+        return
+    detail = _read(client, f"/v1/forecasts/{index[selection].forecast_id}", ForecastDetail)
+    if detail is None:
+        st.warning("جزئیات رکورد در دسترس نیست؛ نتیجه نمایش داده نمی‌شود.")
+        return
+    if page.data_mode != detail.data_mode and detail.data_mode == "FIXTURE":
+        _fixture_banner(detail)
+    if not _detail_consistent(detail, page, index[selection]):
+        st.warning("جزئیات با رکورد انتخاب‌شده سازگار نیست؛ نتیجه نمایش داده نمی‌شود.")
+        return
+    _history_detail(detail)
+
+
 def _methodology() -> None:
     st.header(_VIEW_METHOD)
     st.caption("نسخهٔ ۱ · بر اساس مشخصات V3")
@@ -367,7 +620,9 @@ def render() -> None:
     st.html(_STYLE)
     st.title("DeepNull")
     view = st.radio(
-        "بخش داشبورد", (_VIEW_MARKET, _VIEW_SOURCES, _VIEW_METHOD), key="dashboard_view"
+        "بخش داشبورد",
+        (_VIEW_MARKET, _VIEW_HISTORY, _VIEW_SOURCES, _VIEW_METHOD),
+        key="dashboard_view",
     )
     if view == _VIEW_METHOD:
         _methodology()
@@ -376,7 +631,9 @@ def render() -> None:
     try:
         with _private_client() as client:
             status = _read(client, "/v1/status", MarketStatus)
-            if view == _VIEW_SOURCES:
+            if view == _VIEW_HISTORY:
+                _history(client, status)
+            elif view == _VIEW_SOURCES:
                 _sources(status, _read(client, "/v1/sources", Sources))
             else:
                 _market(status, _read(client, "/v1/market/latest", LatestMarket))
