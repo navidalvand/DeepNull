@@ -649,3 +649,107 @@ def test_definer_is_private_and_downgrade_refuses_authentic_db(case: Case) -> No
     with pytest.raises(DBAPIError, match="Downgrade restricted"), case.admin.begin() as conn:
         config.attributes["connection"] = conn
         command.downgrade(config, "p01_0001")
+
+
+def test_admitted_cli_resumes_after_partial_archive_import(
+    auth_test_dbs: tuple[Engine, Engine],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    from deepnull.cli import main
+    from deepnull.collectors import backfill_apply
+    from deepnull.collectors.registry import load_catalog
+
+    # Synthetic protocol test only; auth_test_dbs restricts this to an isolated database.
+    archive = tmp_path / "synthetic-qa-archive.json"
+    n = MAX_BATCH_ROWS + 1
+    base = datetime(2024, 6, 1, 10)
+    payload = json.dumps(
+        [{"ts": (base + timedelta(minutes=i)).isoformat(" "), "p": "100"} for i in range(n)]
+    ).encode()
+    archive.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    original = load_catalog(ROOT / "configs/sources.yaml")
+    pricedb = next(s for s in original.content.sources if s.source_id == "pricedb").model_dump(
+        mode="json"
+    )
+    pricedb.update(
+        rights="APPROVED_INTERNAL",
+        enabled=True,
+        expected_poll_seconds=1800,
+        availability="LIVE_OBSERVED",
+        approval_ref="qa-disposable-approval",
+        terms="https://qa.invalid/synthetic-tests-only",
+        evidence=[
+            {
+                "observed_on": "2024-06-01",
+                "status": "HTTP_200",
+                "payload_sha256": digest,
+                "rows": n,
+                "detail": "Synthetic QA envelope, not a provider evidence claim.",
+            }
+        ],
+    )
+    config_path = tmp_path / "synthetic-admission.yaml"
+    config_path.write_text(json.dumps({"version": 1, "sources": [pricedb]}))
+    catalog = load_catalog(config_path)
+    admin, worker = auth_test_dbs
+    with admin.begin() as conn:
+        conn.execute(text("INSERT INTO source_groups VALUES ('tgju', 'SYNTHETIC QA ONLY', 'test')"))
+        conn.execute(
+            text("""
+            INSERT INTO sources
+            (source_id,group_id,name,config_version,enabled,rights_status,terms_url,origin_kind)
+            VALUES ('pricedb','tgju','SYNTHETIC QA ONLY',:rev,true,'APPROVED',
+                    'https://qa.invalid/synthetic-tests-only','AUTHENTIC')
+            """),
+            {"rev": catalog.sha256},
+        )
+        conn.execute(
+            text("""
+            INSERT INTO source_symbols
+            (id,source_id,asset_id,provider_symbol,provider_unit,valid_from,mapping_version)
+            VALUES (:id,'pricedb','GOLD_18K_IRR_PER_GRAM','geram18','IRR_PER_GRAM',:at,'v1')
+            """),
+            {"id": uuid4(), "at": _T},
+        )
+    monkeypatch.setenv("DEEPNULL_PROFILE", "test")
+    monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "false")
+    monkeypatch.setenv("DEEPNULL_DATABASE_URL", worker.url.render_as_string(hide_password=False))
+    args = [
+        "data",
+        "backfill",
+        "--source",
+        "pricedb",
+        "--input",
+        str(archive),
+        "--registry",
+        str(config_path),
+        "--expected-sha256",
+        digest,
+        "--apply",
+    ]
+    writes = 0
+
+    def stop_after_page_one(engine: Engine, batch: MarketBatch) -> MarketIngestResult:
+        nonlocal writes
+        writes += 1
+        if writes == 2:
+            raise MarketIngestError("synthetic QA interruption after first accepted page")
+        return ingest_market_batch(engine, batch)
+
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(backfill_apply, "ingest_market_batch", stop_after_page_one)
+        assert main(args) == 1
+    capsys.readouterr()
+    assert main(args) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["resumed_at_row"] == MAX_BATCH_ROWS
+    assert receipt["inserted"] == 1 and receipt["checkpoint"] == f"v1:{n}"
+    assert receipt["availability_basis"] == "UNKNOWN" and not receipt["forecast_eligible"]
+    assert main(args) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["resumed_at_row"] == n and receipt["inserted"] == receipt["pages"] == 0

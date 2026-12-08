@@ -26,3 +26,13 @@ def test_preview_preserves_hash_and_rejects_noncausal_promotion(
     assert "price" not in report and report["availability_basis"] == "UNKNOWN"
     assert main([*args, "--expected-sha256", "0" * 64]) == 2
     assert "DIGEST_MISMATCH" in capsys.readouterr().err
+
+
+def test_apply_fails_closed_before_opening_unadmitted_archive(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        main(["data", "backfill", "--source", "pricedb", "--input", "does-not-exist", "--apply"])
+        == 2
+    )
+    assert "not admitted" in capsys.readouterr().err

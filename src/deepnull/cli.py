@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from deepnull.collectors.archive import ArchiveError
 from deepnull.collectors.backfill import preview_backfill
+from deepnull.collectors.backfill_apply import apply_backfill
 from deepnull.collectors.probe import public_probe
 from deepnull.collectors.registry import (
     RegistryError,
@@ -101,6 +102,9 @@ def main(args: list[str] | None = None) -> int:
     backfill.add_argument("--from", dest="inclusive_start")
     backfill.add_argument("--to", dest="exclusive_end")
     backfill.add_argument("--expected-sha256")
+    backfill.add_argument(
+        "--apply", action="store_true", help="explicitly write an already admitted archive"
+    )
     opts = parser.parse_args(args)
     try:
         if opts.command == "serve-check":
@@ -126,15 +130,28 @@ def main(args: list[str] | None = None) -> int:
             print(json.dumps(readiness_report(load_catalog(opts.registry)), sort_keys=True))
             return 0
         if opts.command == "data" and opts.data_command == "backfill":
-            result = preview_backfill(
-                load_catalog(opts.registry),
-                opts.source,
-                opts.input,
-                symbol=opts.symbol,
-                expected_sha256=opts.expected_sha256,
-                inclusive_start=opts.inclusive_start,
-                exclusive_end=opts.exclusive_end,
-            )
+            catalog = load_catalog(opts.registry)
+            if opts.apply:
+                result = apply_backfill(
+                    catalog,
+                    opts.source,
+                    opts.input,
+                    load_deployment(os.environ),
+                    symbol=opts.symbol,
+                    expected_sha256=opts.expected_sha256,
+                    inclusive_start=opts.inclusive_start,
+                    exclusive_end=opts.exclusive_end,
+                )
+            else:
+                result = preview_backfill(
+                    catalog,
+                    opts.source,
+                    opts.input,
+                    symbol=opts.symbol,
+                    expected_sha256=opts.expected_sha256,
+                    inclusive_start=opts.inclusive_start,
+                    exclusive_end=opts.exclusive_end,
+                )
             print(json.dumps(result, sort_keys=True))
             return 0
     except (ConfigError, RegistryError, ArchiveError) as exc:

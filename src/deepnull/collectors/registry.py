@@ -48,6 +48,7 @@ class Mapping(SourceModel):
     symbol: Annotated[str, Field(min_length=1, max_length=70)]
     unit: Unit | None
     semantics: Literal["OBSERVED", "AUXILIARY", "DERIVED_PROXY", "UNVERIFIED"]
+    mapping_version: Slug = "v1"
 
     @model_validator(mode="after")
     def unit_matches_asset(self) -> Self:

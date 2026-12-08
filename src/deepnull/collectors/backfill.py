@@ -11,7 +11,7 @@ from deepnull.collectors.archive import (
     parse_pricedb_history,
     parse_standard_bullion_history,
 )
-from deepnull.collectors.registry import LoadedCatalog, RegistryError
+from deepnull.collectors.registry import LoadedCatalog, RegistryError, Source
 
 
 def _instant(value: str | None) -> datetime | None:
@@ -26,7 +26,7 @@ def _instant(value: str | None) -> datetime | None:
         raise RegistryError("use an ISO date (UTC) or an offset-aware timestamp") from None
 
 
-def preview_backfill(
+def parse_local_archive(
     catalog: LoadedCatalog,
     source_id: str,
     input_path: Path,
@@ -35,7 +35,7 @@ def preview_backfill(
     expected_sha256: str | None,
     inclusive_start: str | None,
     exclusive_end: str | None,
-) -> dict[str, object]:
+) -> tuple[Source, ArchiveBatch]:
     record = next((s for s in catalog.content.sources if s.source_id == source_id), None)
     if record is None or source_id not in {"pricedb", "hesabdari", "standard-bullion"}:
         raise RegistryError("no offline parser is registered for this source")
@@ -85,6 +85,28 @@ def preview_backfill(
 
     if record.group != batch.source_group or record.parser_version != batch.schema_version:
         raise RegistryError("catalog and parser contracts do not match")
+    return record, batch
+
+
+def preview_backfill(
+    catalog: LoadedCatalog,
+    source_id: str,
+    input_path: Path,
+    *,
+    symbol: str | None,
+    expected_sha256: str | None,
+    inclusive_start: str | None,
+    exclusive_end: str | None,
+) -> dict[str, object]:
+    record, batch = parse_local_archive(
+        catalog,
+        source_id,
+        input_path,
+        symbol=symbol,
+        expected_sha256=expected_sha256,
+        inclusive_start=inclusive_start,
+        exclusive_end=exclusive_end,
+    )
     events = [q.event_at for q in batch.quotes]
     return {
         "schema_version": 1,
