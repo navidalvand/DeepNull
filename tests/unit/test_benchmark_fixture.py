@@ -6,7 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from deepnull.domain.forecast import Direction, Probabilities
+from deepnull.clock import utc_iso
+from deepnull.domain.forecast import Direction, ForecastStatus, Probabilities
+from deepnull.evaluation.metrics import Eligibility, EvaluationSlot, Resolution
 from deepnull.features.fixture_dataset import write_fixture_dataset
 from deepnull.storage.manifests import DataMode, canonical_json
 from deepnull.storage.parquet import DatasetArtifact, FeatureRecord, read_verified_dataset
@@ -93,6 +95,67 @@ def test_native_fixture_run_is_reproducible_and_uses_same_oof_origins(
     assert 0 < short_sizes.pop() < sizes.pop()
     assert all(score["policy"]["selected"] == 0 for score in all_scores.values())
     assert all(score["log_loss"] is not None for score in all_scores.values())
+    assert report["schema_version"] == 2
+    policy = report["comparison_policy"]
+    assert policy["reference"] == "prior"
+    assert policy["block_id"] == "FIXTURE_UTC_DAY_ONLY_NOT_AUTHENTIC_MARKET_SESSION"
+    assert report["comparison_policy_sha256"] == hashlib.sha256(canonical_json(policy)).hexdigest()
+    for key, scored in (
+        ("paired_development_oof", all_scores),
+        ("paired_non_overlapping_development_oof", nonoverlap),
+    ):
+        paired = report[key]
+        assert set(paired["comparisons"]) == set(_KEYS)
+        assert paired["n_eligible_origins"] == scored["prior"]["probability_scored"]
+        assert sum(paired["actual_class_counts"].values()) == paired["n_eligible_origins"]
+        assert sum(paired["fixture_day_block_counts"].values()) == paired["n_eligible_origins"]
+        assert all(day.startswith("fixture-utc-day:") for day in paired["fixture_day_block_counts"])
+        assert len(paired["block_membership_sha256"]) == 64
+        for model, result in paired["comparisons"].items():
+            assert (
+                result["n_origins"]
+                == result["n_eligible_origins"]
+                == scored[model]["probability_scored"]
+            )
+            assert result["n_missing_pairs"] == 0
+            assert result["n_sessions"] == len(paired["fixture_day_block_counts"])
+            assert (
+                result["n_sessions"] >= 2 and result["interval_status"] == "COMPUTED_FIXTURE_ONLY"
+            )
+            assert (
+                result["lower"] <= result["upper"]
+                and result["replicates_used"] == policy["replicates"]
+            )
+            assert result["candidate_loss"] == scored[model]["log_loss"]
+            assert result["control_loss"] == scored["prior"]["log_loss"]
+            assert result["mean_log_loss_gain"] == pytest.approx(
+                result["control_loss"] - result["candidate_loss"]
+            )
+        prior = paired["comparisons"]["prior"]
+        assert prior["lower"] == prior["upper"] == prior["mean_log_loss_gain"] == 0
+    regimes = report["regime_development_oof"]
+    assert set(regimes) == {"LOW_PROXY", "HIGH_PROXY", "UNKNOWN"}
+    assert all(group["n_eligible_origins"] > 0 for group in regimes.values())
+    assert (
+        sum(group["n_eligible_origins"] for group in regimes.values())
+        == all_scores["prior"]["probability_scored"]
+    )
+    for group in regimes.values():
+        assert sum(group["actual_class_counts"].values()) == group["n_eligible_origins"]
+        assert set(group["scores"]) == set(_KEYS)
+        assert all(
+            result["n_eligible_origins"]
+            == result["n_probability_scored"]
+            == group["n_eligible_origins"]
+            and result["n_predictions_missing"] == 0
+            for result in group["scores"].values()
+        )
+    for fold in folds:
+        assert (
+            fold["regime"]["training_nonnull"] + fold["regime"]["training_missing"]
+            == fold["train"]["row_count"]
+        )
+        assert sum(fold["regime"]["validation_counts"].values()) == fold["validation"]["row_count"]
     assert all(p.is_dir() for p in (tmp_path / "features").iterdir())
     assert tuple(p.name for p in tmp_path.iterdir()) == ("features",)
 
@@ -207,3 +270,80 @@ def test_mislabeled_development_observation_is_not_trained(
         run_fixture_benchmark(
             tmp_path, artifact.dataset_id, code_commit=_CODE, trainer=_forbidden_trainer
         )
+
+
+def test_validation_only_changes_cannot_refit_its_regime_threshold(
+    tmp_path: Path, artifact: DatasetArtifact, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = run_fixture_benchmark(
+        tmp_path, artifact.dataset_id, code_commit=_CODE, trainer=_trainer
+    )
+    fold = report["folds"][0]
+    before = fold["regime"]
+    _, rows = read_verified_dataset(tmp_path, mode=DataMode.FIXTURE, dataset_id=artifact.dataset_id)
+    sentinel = next(
+        row
+        for row in rows
+        if fold["validation"]["from"] <= utc_iso(row.origin_utc) <= fold["validation"]["through"]
+        and row.features["gold_return_60m"] is not None
+        and abs(row.features["gold_return_60m"]) <= before["training_median"]
+    )
+    altered = tuple(
+        replace(row, features=row.features | {"gold_return_60m": 5.0}) if row is sentinel else row
+        for row in rows
+    )
+    monkeypatch.setattr(
+        benchmark_fixture, "read_verified_dataset", lambda *a, **k: (artifact, altered)
+    )
+    changed = run_fixture_benchmark(
+        tmp_path, artifact.dataset_id, code_commit=_CODE, trainer=_trainer
+    )["folds"][0]["regime"]
+    assert changed["training_median"] == before["training_median"]
+    assert changed["training_nonnull"] == before["training_nonnull"]
+    assert changed["validation_counts"]["LOW_PROXY"] == before["validation_counts"]["LOW_PROXY"] - 1
+    assert (
+        changed["validation_counts"]["HIGH_PROXY"] == before["validation_counts"]["HIGH_PROXY"] + 1
+    )
+
+
+def test_unfitted_regime_threshold_and_unscored_input_are_distinct(
+    tmp_path: Path, artifact: DatasetArtifact
+) -> None:
+    _, rows = read_verified_dataset(tmp_path, mode=DataMode.FIXTURE, dataset_id=artifact.dataset_id)
+    sample = next(row for row in rows if row.features["gold_return_60m"] is not None)
+    missing = replace(sample, features=sample.features | {"gold_return_60m": None})
+    threshold, count = benchmark_fixture._training_regime((missing,))
+    assert threshold is None and count == 0
+    assert benchmark_fixture._assign_regime(sample, threshold) == "UNKNOWN"
+    assert benchmark_fixture._assign_regime(missing, 0.1) == "UNKNOWN"
+    invalid = replace(sample, features=sample.features | {"gold_return_60m": float("inf")})
+    with pytest.raises(FixtureBenchmarkError, match="regime feature"):
+        benchmark_fixture._assign_regime(invalid, 0.1)
+
+
+def test_matched_comparison_refuses_invalid_pairs_and_reports_too_few_blocks() -> None:
+    first = EvaluationSlot(
+        "o1",
+        Eligibility.ELIGIBLE,
+        Resolution.RESOLVED,
+        Direction.UP,
+        ForecastStatus.RESEARCH_ONLY,
+        Probabilities(0.7, 0.2, 0.1),
+    )
+    good = {"prior": [first], "model": [first]}
+    report = benchmark_fixture._paired_report(good, {"o1": "fixture-day"})["comparisons"]
+    assert report["model"]["interval_status"] == "INSUFFICIENT_BLOCKS"
+    assert report["model"]["lower"] is None and report["model"]["replicates_used"] == 0
+    with pytest.raises(FixtureBenchmarkError, match="block identity"):
+        benchmark_fixture._paired_report(good, {})
+    with pytest.raises(FixtureBenchmarkError, match="identical origins"):
+        benchmark_fixture._paired_report({"prior": [first], "model": []}, {"o1": "fixture-day"})
+    for varied in (
+        replace(first, origin_id="o2"),
+        replace(first, actual=Direction.DOWN),
+        replace(first, probabilities=None),
+    ):
+        with pytest.raises(FixtureBenchmarkError, match="identical resolved origins"):
+            benchmark_fixture._paired_report(
+                {"prior": [first], "model": [varied]}, {"o1": "fixture-day"}
+            )

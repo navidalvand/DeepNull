@@ -4,20 +4,30 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import files
 from pathlib import Path
+from statistics import median
 from typing import Final, Protocol
 
-from deepnull.clock import utc_iso
+from deepnull.clock import as_utc, utc_iso
 from deepnull.domain.forecast import Direction, ForecastStatus, Probabilities, classify_return
-from deepnull.evaluation.metrics import Eligibility, EvaluationSlot, Resolution, Scorecard, evaluate
+from deepnull.evaluation.metrics import (
+    Eligibility,
+    EvaluationSlot,
+    PairedPrediction,
+    Resolution,
+    Scorecard,
+    evaluate,
+    paired_session_bootstrap,
+)
 from deepnull.models import (
     CatBoostConfig,
     CatBoostVariant,
@@ -56,6 +66,11 @@ _OPTIONAL_USDT: Final = frozenset(
     {"usdt_price", "usdt_age_seconds", *(f"usdt_return_{w}m" for w in _WINDOWS)}
 )
 _ECONOMIC_FIELDS: Final = frozenset({"economic_reference_18k", "premium_log"})
+_REFERENCE: Final = "prior"  # Fixed QA comparator, not a certified strongest control.
+_BOOTSTRAP_REPLICATES: Final = 512
+_BOOTSTRAP_CONFIDENCE: Final = 0.95
+_REGIME_FIELD: Final = "gold_return_60m"
+_REGIMES: Final = ("LOW_PROXY", "HIGH_PROXY", "UNKNOWN")
 Matrix = tuple[tuple[float | None, ...], ...]
 
 
@@ -227,6 +242,117 @@ def _digest(obj: object) -> str:
     return hashlib.sha256(canonical_json(obj)).hexdigest()
 
 
+def _regime_value(row: FeatureRecord) -> float | None:
+    value = row.features[_REGIME_FIELD]
+    if value is not None and (type(value) not in (int, float) or not math.isfinite(value)):
+        raise FixtureBenchmarkError("Non-finite or invalid fixture regime feature")
+    return abs(value) if value is not None else None
+
+
+def _training_regime(train: tuple[FeatureRecord, ...]) -> tuple[float | None, int]:
+    values = tuple(value for row in train if (value := _regime_value(row)) is not None)
+    return (median(values) if values else None), len(values)
+
+
+def _assign_regime(row: FeatureRecord, threshold: float | None) -> str:
+    value = _regime_value(row)
+    if value is None or threshold is None:
+        return "UNKNOWN"
+    return "LOW_PROXY" if value <= threshold else "HIGH_PROXY"
+
+
+def _cohort_stats(slots: Sequence[EvaluationSlot]) -> dict[str, object]:
+    class_counts = Counter(slot.actual for slot in slots)
+    return {
+        "n_eligible_origins": len(slots),
+        "origins_sha256": _digest([slot.origin_id for slot in slots]),
+        "actual_class_counts": {
+            direction.value: class_counts[direction] for direction in _CLASS_ORDER
+        },
+    }
+
+
+def _paired_report(
+    all_slots: Mapping[str, Sequence[EvaluationSlot]], fixture_days: Mapping[str, str]
+) -> dict[str, object]:
+    reference = all_slots[_REFERENCE]
+    block_membership: list[tuple[str, str]] = []
+    for slot in reference:
+        fixture_day = fixture_days.get(slot.origin_id)
+        if fixture_day is None:
+            raise FixtureBenchmarkError("Missing fixture bootstrap block identity")
+        block_membership.append((slot.origin_id, fixture_day))
+    comparisons: dict[str, object] = {}
+    for key, slots in all_slots.items():
+        if len(slots) != len(reference):
+            raise FixtureBenchmarkError("Paired fixture comparison must use identical origins")
+        pairs: list[PairedPrediction] = []
+        for control, candidate, (_, block) in zip(reference, slots, block_membership, strict=True):
+            if (
+                candidate.origin_id != control.origin_id
+                or candidate.actual is not control.actual
+                or candidate.actual is None
+                or candidate.probabilities is None
+                or control.probabilities is None
+            ):
+                raise FixtureBenchmarkError(
+                    "Paired fixture comparison must use identical resolved origins"
+                )
+            pairs.append(
+                PairedPrediction(
+                    candidate.origin_id,
+                    block,
+                    candidate.actual,
+                    candidate.probabilities,
+                    control.probabilities,
+                )
+            )
+        result = paired_session_bootstrap(
+            pairs,
+            seed=SEED,
+            replicates=_BOOTSTRAP_REPLICATES,
+            confidence_level=_BOOTSTRAP_CONFIDENCE,
+        )
+        comparisons[key] = {
+            **asdict(result),
+            "n_eligible_origins": len(reference),
+            "n_missing_pairs": len(reference) - result.n_origins,
+            "interval_status": "COMPUTED_FIXTURE_ONLY"
+            if result.lower is not None
+            else "INSUFFICIENT_BLOCKS",
+        }
+    return {
+        **_cohort_stats(reference),
+        "block_membership_sha256": _digest(block_membership),
+        "fixture_day_block_counts": dict(
+            sorted(Counter(block for _, block in block_membership).items())
+        ),
+        "comparisons": comparisons,
+    }
+
+
+def _regime_report(
+    all_slots: Mapping[str, Sequence[EvaluationSlot]], regime_by_origin: Mapping[str, str]
+) -> dict[str, object]:
+    grouped: dict[str, object] = {}
+    for regime in _REGIMES:
+        cohort = [
+            slot for slot in all_slots[_REFERENCE] if regime_by_origin[slot.origin_id] == regime
+        ]
+        scores: dict[str, object] = {}
+        for key, slots in all_slots.items():
+            score = evaluate(slot for slot in slots if regime_by_origin[slot.origin_id] == regime)
+            scores[key] = {
+                "n_eligible_origins": score.eligible,
+                "n_probability_scored": score.probability_scored,
+                "n_predictions_missing": score.missing_prediction_eligible,
+                "log_loss": score.log_loss,
+                "brier": score.brier,
+            }
+        grouped[regime] = {**_cohort_stats(cohort), "scores": scores}
+    return grouped
+
+
 def _dependencies() -> dict[str, str]:
     try:
         return {pkg: version(pkg) for pkg in ("polars", "scikit-learn", "catboost")}
@@ -289,6 +415,8 @@ def _execute(
     folds: list[dict[str, object]] = []
     all_slots: dict[str, list[EvaluationSlot]] = {recipe.key: [] for recipe in recipes}
     used: set[datetime] = set()
+    fixture_days: dict[str, str] = {}
+    regimes: dict[str, str] = {}
     for number, fold in enumerate(plan.folds, start=1):
         train = _subset(fold.train, rows)
         validation = _subset(fold.validation, rows)
@@ -298,6 +426,14 @@ def _execute(
         targets, expected = _classes(train), _classes(validation)
         if set(targets) != set(_CLASS_ORDER):
             raise FixtureBenchmarkError("Each development training fold requires all three classes")
+        threshold, observed_train = _training_regime(train)
+        assigned = Counter[str]()
+        for row in validation:
+            origin_id = utc_iso(row.origin_utc)
+            # This explicit synthetic day grouping is not a real-market session calendar.
+            fixture_days[origin_id] = f"fixture-utc-day:{as_utc(row.origin_utc).date().isoformat()}"
+            regimes[origin_id] = _assign_regime(row, threshold)
+            assigned[regimes[origin_id]] += 1
         scores: dict[str, object] = {}
         for recipe in recipes:
             model = trainer(recipe, _fields(recipe.fields, train), targets, seed=SEED)
@@ -326,6 +462,12 @@ def _execute(
                 "fold": number,
                 "train": _fold_metadata(fold.train, targets),
                 "validation": _fold_metadata(fold.validation, expected),
+                "regime": {
+                    "training_median": threshold,
+                    "training_nonnull": observed_train,
+                    "training_missing": len(train) - observed_train,
+                    "validation_counts": {regime: assigned[regime] for regime in _REGIMES},
+                },
                 "scores": scores,
             }
         )
@@ -359,8 +501,31 @@ def _execute(
         )
     }
     split_manifest = json.loads(plan.manifest_bytes())
+    nonoverlap_slots = {
+        key: tuple(slot for slot in slots if slot.origin_id in retained_nonoverlap)
+        for key, slots in all_slots.items()
+    }
+    comparison_policy = {
+        "reference": _REFERENCE,
+        "reference_selection": "FIXED_TRAIN_DISTRIBUTION_PRIOR_FOR_QA_NOT_CERTIFIED_STRONGEST",
+        "purpose": "SYNTHETIC_DIAGNOSTIC_NOT_ADMISSION_EVIDENCE",
+        "cohort": "PURGED_DEVELOPMENT_OUT_OF_FOLD_ONLY",
+        "difference": "REFERENCE_MINUS_CANDIDATE_LOG_LOSS",
+        "block_id": "FIXTURE_UTC_DAY_ONLY_NOT_AUTHENTIC_MARKET_SESSION",
+        "bootstrap": "PAIRED_WHOLE_BLOCK_ROW_WEIGHTED_PERCENTILE",
+        "seed": SEED,
+        "replicates": _BOOTSTRAP_REPLICATES,
+        "confidence_level": _BOOTSTRAP_CONFIDENCE,
+        "regime": {
+            "field": _REGIME_FIELD,
+            "proxy": "ABS_TRAILING_60_MINUTE_GOLD_LOG_RETURN_NOT_REALIZED_VOLATILITY",
+            "threshold": "FINITE_NON_NULL_MEDIAN_ON_EACH_FOLD_TRAIN_ONLY",
+            "tie_rule": "AT_OR_BELOW_MEDIAN_IS_LOW_PROXY",
+            "missing_rule": "NULL_FEATURE_OR_UNFIT_TRAIN_THRESHOLD_IS_UNKNOWN",
+        },
+    }
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "data_mode": "FIXTURE",
         "publication_mode": "COLLECT_ONLY",
         "status": "RESEARCH_ONLY",
@@ -396,9 +561,13 @@ def _execute(
         "folds": folds,
         "development_oof": {key: _score(tuple(slots)) for key, slots in all_slots.items()},
         "non_overlapping_development_oof": {
-            key: _score(tuple(slot for slot in slots if slot.origin_id in retained_nonoverlap))
-            for key, slots in all_slots.items()
+            key: _score(slots) for key, slots in nonoverlap_slots.items()
         },
+        "comparison_policy": comparison_policy,
+        "comparison_policy_sha256": _digest(comparison_policy),
+        "paired_development_oof": _paired_report(all_slots, fixture_days),
+        "paired_non_overlapping_development_oof": _paired_report(nonoverlap_slots, fixture_days),
+        "regime_development_oof": _regime_report(all_slots, regimes),
     }
 
 
