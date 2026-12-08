@@ -19,16 +19,21 @@
     "Integrated P01 role/error handling and CI/Compose evidence pending",
     "Source rights and authentic aligned historical availability not admitted"
   ],
-  "next": "Verify hosted container image scan and G1; use the tested private foundation on main, then continue P02 under verified source rights.",
+  "next": "Verify hosted Noble image scan, close G1 if green and promote only tested foundation. Continue DN-005\u2013008 and record G2 accurately.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "image_scan_permissions_fixed_rerun_pending",
-  "last_verified_push": "f36266b",
+  "ci": "awaiting_patched_noble_image_ci",
+  "last_verified_push": "9ab2cec",
   "last_integrated_test_commit": "54164fb",
   "test_count": 108,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
   "g1_local_test_status": "PASS",
-  "docker_smoke": "PASS"
+  "docker_smoke": "PASS",
+  "remediation": "Noble candidate independently scanned clean; hosted built image not yet verified",
+  "independent_work": [
+    "DN-005 offline source registry implemented and tested",
+    "DN-006 bounded parser and segregated import under development"
+  ]
 }
