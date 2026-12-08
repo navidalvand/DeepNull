@@ -77,6 +77,52 @@ def _require_fixture_profile(conn: Connection) -> None:
         pytest.fail("Job lease integration requires the physical fixture database profile")
 
 
+# PostgreSQL reserves OIDs below FirstNormalObjectId (16384) for bootstrap
+# objects; ordinary user DDL allocates at or above it. Shared dependencies
+# are scoped to this DB so unrelated cluster roles/databases are not probed.
+_FIRST_NORMAL_OID = 16384
+_BLANK_TEST_DATABASE = text("""
+  SELECT (SELECT array_agg(nspname::text ORDER BY nspname::text COLLATE "C")
+          FROM pg_catalog.pg_namespace)
+         = ARRAY['information_schema','pg_catalog','pg_toast','public']::text[]
+    AND (SELECT array_agg(extname::text) FROM pg_catalog.pg_extension)=ARRAY['plpgsql']::text[]
+    AND NOT EXISTS (SELECT FROM pg_catalog.pg_depend WHERE objid>=:first_normal_oid)
+    AND NOT EXISTS (
+      SELECT FROM pg_catalog.pg_shdepend AS obj
+      JOIN pg_catalog.pg_database AS db ON db.oid=obj.dbid
+      WHERE db.datname=pg_catalog.current_database() AND obj.objid>=:first_normal_oid
+    )
+    AND NOT EXISTS (
+      SELECT FROM pg_catalog.pg_class WHERE oid>=:first_normal_oid
+      UNION ALL SELECT FROM pg_catalog.pg_proc WHERE oid>=:first_normal_oid
+      UNION ALL SELECT FROM pg_catalog.pg_type WHERE oid>=:first_normal_oid
+      UNION ALL SELECT FROM pg_catalog.pg_cast WHERE oid>=:first_normal_oid
+      UNION ALL SELECT FROM pg_catalog.pg_language WHERE oid>=:first_normal_oid
+    )
+""")
+
+
+def _prepare_test_schema(conn: Connection) -> None:
+    _attest_test_login(conn, "deepnull_migrate")
+    # The physical-mode helper is installed by the first migration. Its
+    # absence alone never authorizes touching a populated, unrecognized DB.
+    if conn.execute(
+        text("SELECT pg_catalog.to_regprocedure('public.dn_fixture_db()') IS NOT NULL")
+    ).scalar_one():
+        _require_fixture_profile(conn)
+    elif (
+        conn.execute(_BLANK_TEST_DATABASE, {"first_normal_oid": _FIRST_NORMAL_OID}).scalar_one()
+        is not True
+    ):
+        pytest.fail("Job lease integration refuses a nonblank unrecognized test database")
+    command.upgrade(_config(conn), "head")
+    _require_fixture_profile(conn)
+    if conn.execute(text("SELECT version_num FROM public.alembic_version")).scalars().all() != [
+        SCHEMA_REVISION
+    ]:
+        pytest.fail("Job lease integration requires the expected Alembic head")
+
+
 @contextmanager
 def _rollback(engine: Engine) -> Iterator[Connection]:
     with engine.connect() as conn, conn.begin() as txn:
@@ -117,23 +163,50 @@ def databases() -> Iterator[tuple[Engine, Engine, Engine]]:
             with engine.connect() as conn:
                 _attest_test_login(conn, role)
         with admin.begin() as conn:
-            _attest_test_login(conn, "deepnull_migrate")
-            # The physical-mode helper is installed by the first migration;
-            # a blank database must pass the catalog/role checks instead.
-            if conn.execute(
-                text("SELECT pg_catalog.to_regprocedure('public.dn_fixture_db()') IS NOT NULL")
-            ).scalar_one():
-                _require_fixture_profile(conn)
-            command.upgrade(_config(conn), "head")
-            _require_fixture_profile(conn)
-            if conn.execute(
-                text("SELECT version_num FROM public.alembic_version")
-            ).scalars().all() != [SCHEMA_REVISION]:
-                pytest.fail("Job lease integration requires the expected Alembic head")
+            _prepare_test_schema(conn)
         yield admin, worker, api
     finally:
         for engine in (admin, worker, api):
             engine.dispose()
+
+
+def test_schema_preflight_does_not_migrate_or_change_populated_unrecognized_db(
+    databases: tuple[Engine, Engine, Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin, _worker, _api = databases
+    # Emulate an unrecognized populated DB within the attested disposable
+    # fixture's rollback transaction. Both the temporary marker and rename
+    # are removed by rollback, and no existing data is dropped or modified.
+    with _rollback(admin) as conn:
+        conn.exec_driver_sql(
+            "ALTER FUNCTION public.dn_fixture_db() RENAME TO qa_hidden_fixture_profile"
+        )
+        conn.exec_driver_sql("CREATE TABLE public.qa_unrecognized_shape (value text NOT NULL)")
+        conn.execute(
+            text("INSERT INTO public.qa_unrecognized_shape VALUES (:marker)"),
+            {"marker": "synthetic marker preserved"},
+        )
+
+        def unexpected_upgrade(*_args: object, **_kwargs: object) -> None:
+            pytest.fail("unrecognized populated test database reached migration")
+
+        monkeypatch.setattr(command, "upgrade", unexpected_upgrade)
+        with pytest.raises(pytest.fail.Exception, match="refuses a nonblank unrecognized"):
+            _prepare_test_schema(conn)
+        assert conn.execute(
+            text("SELECT value FROM public.qa_unrecognized_shape")
+        ).scalar_one() == ("synthetic marker preserved")
+        assert conn.execute(
+            text("SELECT version_num FROM public.alembic_version")
+        ).scalar_one() == (SCHEMA_REVISION)
+
+
+def test_schema_preflight_accepts_warm_recognized_fixture(
+    databases: tuple[Engine, Engine, Engine],
+) -> None:
+    admin, _worker, _api = databases
+    with _rollback(admin) as conn:
+        _prepare_test_schema(conn)
 
 
 def _now(engine: Engine) -> datetime:
