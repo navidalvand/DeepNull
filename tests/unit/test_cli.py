@@ -134,3 +134,37 @@ def test_fixture_archive_demo_refuses_without_explicit_scope(
     monkeypatch.delenv("DEEPNULL_DATABASE_URL", raising=False)
     assert cli.main(["fixtures", "archive-demo"]) == 2
     assert "explicit fixture profile" in capsys.readouterr().err
+
+
+def test_calibration_defaults_to_blocked_without_opening_a_report(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert cli.main(["calibrate", "--run-id", "0" * 64, "--report", "/missing"]) == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result == {"status": "BLOCKED", "reason": "AUTHENTIC_DATA_NOT_ADMITTED"}
+
+
+def test_fixture_calibration_refuses_unpinned_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    report = tmp_path / "report.json"
+    report.write_text("{}\n")
+    code = cli.main(
+        [
+            "calibrate",
+            "--fixture",
+            "--run-id",
+            "0" * 64,
+            "--report",
+            str(report),
+            "--artifact-root",
+            str(tmp_path),
+            "--dataset-id",
+            "0" * 64,
+            "--code-commit",
+            "0" * 40,
+        ]
+    )
+    assert code == 2
+    message = capsys.readouterr().err
+    assert "fixture calibration refused" in message and str(tmp_path) not in message

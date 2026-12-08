@@ -129,6 +129,36 @@ def _benchmark(opts: argparse.Namespace) -> int:
     return 0
 
 
+def _calibrate(opts: argparse.Namespace) -> int:
+    if not opts.fixture:
+        print(json.dumps({"status": "BLOCKED", "reason": "AUTHENTIC_DATA_NOT_ADMITTED"}))
+        return 2
+    if any(v is None for v in (opts.report, opts.artifact_root, opts.dataset_id, opts.code_commit)):
+        raise ConfigError(
+            "fixture calibration requires --report, --artifact-root, --dataset-id and --code-commit"
+        )
+    from deepnull.models import CatBoostVariant
+    from deepnull.storage.local_evidence import read_pinned_report
+    from deepnull.training.calibrate_fixture import calibrate_fixture
+
+    try:
+        expected = read_pinned_report(opts.report, opts.run_id)
+        report = calibrate_fixture(
+            opts.artifact_root,
+            opts.dataset_id,
+            benchmark_report=expected,
+            benchmark_sha256=opts.run_id,
+            experiment=CatBoostVariant(opts.experiment),
+            code_commit=opts.code_commit,
+        )
+    except ValueError:
+        raise ConfigError(
+            "fixture calibration refused: verify the pinned benchmark and dataset"
+        ) from None
+    sys.stdout.write(report.report_bytes.decode("utf-8"))
+    return 0
+
+
 def main(args: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="deepnull", description="DeepNull private research runtime"
@@ -184,10 +214,22 @@ def main(args: list[str] | None = None) -> int:
     bench_run.add_argument("--artifact-root", type=Path)
     bench_run.add_argument("--dataset-id")
     bench_run.add_argument("--code-commit")
+    cal = commands.add_parser("calibrate", help="fit temperature scaling on an isolated fixture")
+    cal.add_argument(
+        "--run-id", required=True, help="exact SHA-256 of the fixture benchmark report"
+    )
+    cal.add_argument("--fixture", action="store_true", help="explicit synthetic software check")
+    cal.add_argument("--report", type=Path)
+    cal.add_argument("--artifact-root", type=Path)
+    cal.add_argument("--dataset-id")
+    cal.add_argument("--code-commit")
+    cal.add_argument("--experiment", choices=["E01", "E02"], default="E01")
     opts = parser.parse_args(args)
     try:
         if opts.command == "benchmark" and opts.benchmark_command == "run":
             return _benchmark(opts)
+        if opts.command == "calibrate":
+            return _calibrate(opts)
         if opts.command == "serve-check":
             return _serve_check(opts.url)
         if opts.command == "config-check":

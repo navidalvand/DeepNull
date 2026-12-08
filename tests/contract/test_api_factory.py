@@ -96,3 +96,27 @@ def test_environment_rate_limit_stays_enforced_per_authorized_role(
         limited = client.get("/openapi.json", headers=headers)
         assert limited.status_code == 429
         assert int(limited.headers["Retry-After"]) > 0
+
+
+def test_optional_fixture_evidence_is_never_opened_before_full_ready_scope(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from deepnull.api.main import _load_fixture_evaluation
+
+    for key in (
+        "DEEPNULL_FIXTURE_EVALUATION_REPORT",
+        "DEEPNULL_FIXTURE_EVALUATION_SHA256",
+        "DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    assert _load_fixture_evaluation(lambda: False) is None
+    monkeypatch.setenv("DEEPNULL_FIXTURE_EVALUATION_REPORT", "/unread-path")
+    with pytest.raises(ValueError, match="complete pinned"):
+        _load_fixture_evaluation(lambda: True)
+    monkeypatch.setenv("DEEPNULL_FIXTURE_EVALUATION_SHA256", "0" * 64)
+    monkeypatch.setenv("DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT", "2026-12-08T22:27:00Z")
+    with pytest.raises(ValueError, match="migrated fixture reader"):
+        _load_fixture_evaluation(lambda: False)
+    with pytest.raises(ValueError, match="Unable to verify") as error:
+        _load_fixture_evaluation(lambda: True)
+    assert "/unread-path" not in str(error.value)

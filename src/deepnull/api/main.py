@@ -458,6 +458,28 @@ def create_app(
     return app
 
 
+def _load_fixture_evaluation(ready: Callable[[], bool]) -> EvaluationReadPort | None:
+    from deepnull.api.fixture_eval_port import fixture_evaluation_port
+    from deepnull.storage.local_evidence import read_pinned_report
+
+    path = os.environ.get("DEEPNULL_FIXTURE_EVALUATION_REPORT")
+    digest = os.environ.get("DEEPNULL_FIXTURE_EVALUATION_SHA256")
+    completed = os.environ.get("DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT")
+    if not any((path, digest, completed)):
+        return None
+    if not path or not digest or not completed or ready() is not True:
+        raise ValueError(
+            "A migrated fixture reader and complete pinned evaluation metadata are required"
+        )
+    try:
+        stamp = datetime.fromisoformat(completed)
+        return fixture_evaluation_port(
+            read_pinned_report(Path(path), digest), expected_sha256=digest, completed_at=stamp
+        )
+    except ValueError:
+        raise ValueError("Unable to verify the configured private fixture evaluation") from None
+
+
 def app_from_env() -> FastAPI:
     """Process composition root for uvicorn --factory deepnull.api.main:app_from_env."""
     from deepnull.api.fixture_forecast_port import FixtureForecastReader
@@ -494,13 +516,23 @@ def app_from_env() -> FastAPI:
         load_source_port(Path(registry)) if registry and not settings.fixture_mode else None
     )
     engine = make_engine(settings.database_url.get_secret_value())
+
+    def ready() -> bool:
+        return is_api_ready(engine, fixture_mode=settings.fixture_mode)
+
+    try:
+        evaluation = _load_fixture_evaluation(ready) if settings.fixture_mode else None
+    except Exception:
+        engine.dispose()
+        raise
     return create_app(
-        ready=lambda: is_api_ready(engine, fixture_mode=settings.fixture_mode),
+        ready=ready,
         fixture_mode=settings.fixture_mode,
         source_reader=source_reader,
         cursor_codec=cursor_codec,
         fixture_reader=(lambda: read_fixture_latest(engine)) if settings.fixture_mode else None,
         forecast_reader=FixtureForecastReader(engine) if settings.fixture_mode else None,
+        evaluation_reader=evaluation,
         read_token=read,
         ops_token=ops,
         requests_per_minute=settings.requests_per_minute,
