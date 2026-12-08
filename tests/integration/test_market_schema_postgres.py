@@ -180,7 +180,8 @@ def test_sealed_calendars_have_point_in_time_version_and_exact_scope(fixture_db:
         """)
         cutoff = _T + timedelta(minutes=10)
         previously_visible = conn.execute(query, {"at": cutoff}).scalar_one_or_none()
-        old = _version(conn, _T - timedelta(days=1))
+        # Older than the slot, but after the explicitly dated QA demo calendar.
+        old = _version(conn, _T - timedelta(hours=2))
         later = _version(conn, _T + timedelta(minutes=30))
         _session(conn, old)
         _session(conn, old, start=_T + _H, end=_T + 2 * _H, state="UNKNOWN")
