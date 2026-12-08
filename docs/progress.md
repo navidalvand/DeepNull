@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [111a556](https://github.com/navidalvand/DeepNull/commit/111a5561585f6d30ce3ada338e7d1106a5fac9d6), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48174664388) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
+The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [e5c3481](https://github.com/navidalvand/DeepNull/commit/e5c3481d50ce80db6bfff98a728d8cc693440293), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48177717295) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -14,6 +14,8 @@ The private GitHub repository is `navidalvand/DeepNull`. The current stable `mai
 
 Astra 6.2 Ultra was requested and used for isolated engineering and review agents. See the [verification report](verification-report.md) for what actually ran and the [ledger](task-ledger.md) for open requirements.
 
-The open fixture history can now be seeded explicitly, and authentic history remains empty. A 10-minute local test passed the three latest-read routes at 5 requests/s after setting the isolated test quota to 360/min; detail latency and production deployment gates remain unverified.
+The open fixture history can now be seeded explicitly, and authentic history remains empty. A separate 10-minute local fixture test included actual durable forecast detail, with 3,000/3,000 requests successful at 5 requests/s, overall p95 36.92 ms and detail p95 41.33 ms at the isolated 360/min quota. These are not production claims.
 
 The native fixture-only replay uses pinned inputs and a distinct later synthetic cohort. It did not open holdout outcomes or create an active bundle. The local integration and newest hosted stages are recorded separately in the [verification report](verification-report.md).
+
+[Dev 049a471](https://github.com/navidalvand/DeepNull/commit/049a471636510e2a10a04c3a9d81a3b7761253dd) is the newer archive/chart/replay checkpoint. [Its hosted run](https://github.com/navidalvand/DeepNull/actions/runs/48179062854) is distinct from the stable pass.

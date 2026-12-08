@@ -31,3 +31,14 @@ The normal reader quota stays 60 requests per minute per authorized principal. F
 The repository's offline fixture benchmark writes real QA report bytes to stdout. Use their exact SHA-256 as `calibrate --run-id`, pass the original bytes with `--report`, and the same verified `--artifact-root`, `--dataset-id` and code revision. Add `--fixture --experiment E01` or `E02`. This evaluates only the disjoint fixture calibration block; it does not deploy the native model or score held-out labels.
 
 To display a completed synthetic benchmark, configure **only an explicitly isolated and migrated fixture API** with `DEEPNULL_FIXTURE_EVALUATION_REPORT` pointing to an operator-provided read-only local file, plus its exact `DEEPNULL_FIXTURE_EVALUATION_SHA256` and trusted UTC `DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT` captured at benchmark completion. In a container use a deliberate read-only mount of the one file. The default does not mount evidence. Use the dashboard's explicit old fixture-evaluation range (Jan 1–8, 2025). Authentic mode ignores fixture evaluation inputs. Native CatBoost container bytes include run metadata, so differing binary checksums across repetitions are not silently treated as identical; compare the separate semantic reproducibility digest.
+
+## Read-only incident rollback preflight
+
+On a trusted offline operator host, protected by host access controls, configure the dedicated authentic migrator connection without printing its DSN. Use the actual paused generation (do not guess) and exact previous bundle digest:
+
+```sh
+uv run --locked deepnull registry rollback-preflight --bundle PREVIOUS_SHA256 \
+  --grid 30 --track MARKET_ONLY --expect-generation PAUSED_GENERATION
+```
+
+This command uses a bounded repeatable-read read-only transaction and never changes the registry or publication mode. Exit 2 and `READ_ONLY_PREFLIGHT` are intentional. Even matching historical approval metadata leads to `BLOCKED_EVIDENCE`: actual rollback would have to re-verify the original signed approval receipts, immutable whole-bundle artifacts and fresh trusted health, and repeat scope/generation checks in the mutation transaction. Displayed time is an observation within the transaction, not a guarantee of current state after it returns.

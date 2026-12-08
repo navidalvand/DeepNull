@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Finish and record exact four-path detail workload; push verified b805fde source and resume hosted CI. Continue authenticated read-only rollback preflight and add bounded 24-hour fixture soak; write genuine model/handler integration only with verified evidence and rights.",
+  "next": "Pull latest grounded results for dev 049a471 hosted CI; verify the new private-only fixture soak after independent loopback/memory review, then start real 24h run if possible. Trusted signed evidence loading, live forecast operations and authentic data permissions remain open.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Exact e5c3481 hosted PostgreSQL 16, Docker, dependency audit and security scans passed; newer chart, isolated replay and pause source b805fde passed local PostgreSQL 17 checks. Verify newest remote ref and hosted run separately.",
-  "last_verified_push": "e5c3481d50ce80db6bfff98a728d8cc693440293",
+  "ci": "Private main points to exact green e5c3481; github.com verifies commits attributed to navidalvand. Exact dev 049a471 has started hosted CI; local source b805fde passed signed PostgreSQL 17 checks.",
+  "last_verified_push": "049a471636510e2a10a04c3a9d81a3b7761253dd",
   "last_integrated_test_commit": "b805fde0ecf427ac3bbdf9aa8e3034035cb39d3b",
   "test_count": 1318,
   "local_fixture_integration": "PASS",
@@ -51,13 +51,13 @@
     "P09 private versioned chart/news/evaluation/model read contracts with explicit empty states; real fixture forecast history connects to p09_0006 immutable ledger, auth stays empty.",
     "Authored CLI creates/reuses an isolated dated synthetic archive through actual PG17 and read-only API. Exact pending, unresolved and resolved outcome proof; no authentic signals.",
     "Native fixture benchmark/calibration CLI produced 12 disjoint calibration rows and opted-in evaluation served six actual fixture metric rows. No holdout or real-market scoring.",
-    "Real 600-second local fixture latest routes at 5/s and max 10 workers: 60/min default failed throttling (590/3,000 successes); separate 360/min configured fixture passed 3,000/3,000 with p95 33.89 ms. No detail or deployment SLO claim; normal default unchanged.",
     "P09_0008 fixture series physical points/native bars, bounded after-revision selection, authorized role only and private schema attestation. UI old QA chart toggle verified at small widths.",
     "P09 private registry pause can atomically fence one audited scoped registry pointer with explicit confirmation; not a global mode switch. Actual authentic registry admission remains unavailable.",
-    "P10 600-second four-path fixture workload including an actual durable fixture detail started 22:32 UTC on exact 84cc892. Workspace report must be observed before any results claim.",
-    "Native E01 fixture calibrate plus separate post-seal replay verified with pinned evidence and exact 60m; no holdout outcomes, authentic scores or active bundle."
+    "Native E01 fixture calibrate plus separate post-seal replay verified with pinned evidence and exact 60m; no holdout outcomes, authentic scores or active bundle.",
+    "Authentic-shaped read-only rollback preflight verifies private migrator and immutable historically selected predecessor; no write, no actual rollback or health/owner receipt authentication. Independent source review found no high/critical issue; actual CLI on newly migrated empty authentic-shaped database refused cleanly; 43 focused checks and no skips.",
+    "Four-path signed local PG17 fixture at 5/s x600s, 360/min test quota incl durable detail: 3000/3000 HTTP 200, p95 36.92ms/detail 41.33ms, PASS_FIXTURE_LATEST_AND_DETAIL. No deployment/hardware/soak assertion."
   ],
-  "local_checkpoint": "b805fde0ecf427ac3bbdf9aa8e3034035cb39d3b",
+  "local_checkpoint": "5271ca4",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48177717295",
   "test_skips": 0,
@@ -69,14 +69,15 @@
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
-  "remote_main": "111a5561585f6d30ce3ada338e7d1106a5fac9d6",
-  "remote_dev": "e5c3481d50ce80db6bfff98a728d8cc693440293",
-  "last_progress_utc": "2026-12-08T22:41:06Z",
+  "remote_main": "e5c3481d50ce80db6bfff98a728d8cc693440293",
+  "remote_dev": "049a471636510e2a10a04c3a9d81a3b7761253dd",
+  "last_progress_utc": "2026-12-08T22:43:20Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
     "work/p09-dashboard-ui",
     "durable job schema in progress",
     "local performance harness in progress"
-  ]
+  ],
+  "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48179062854"
 }
