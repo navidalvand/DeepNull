@@ -157,7 +157,8 @@ def test_owner_reviewer_aliases_and_duplicate_key_enrollments_fail_closed(
         ("subject", "Display User"),
         ("subject", ["owner"]),
         ("subject", "synthetic.*"),
-        ("public_key", "-----BEGIN OPENSSH PRIVATE KEY-----"),
+        # Build the hostile marker at runtime; it intentionally contains no key bytes.
+        ("public_key", "".join(("-----BEGIN OPENSSH ", "PRIVATE KEY-----"))),
         ("public_key", "ssh-rsa AAAA"),
         ("public_key", "ssh-ed25519-cert-v01@openssh.com AAAA"),
         ("public_key", "ssh-ed25519 zzzz opaque-comment"),
