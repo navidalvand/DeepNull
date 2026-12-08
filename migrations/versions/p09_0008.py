@@ -20,7 +20,10 @@ def upgrade() -> None:
           WITH normalized AS (
             SELECT o.asset_id,o.source_id,o.event_key,o.revision,o.event_at,o.available_at,
               o.ingested_at,o.availability_basis,o.quality,o.kind,o.price,o.price_unit AS unit,
-              CASE WHEN o.availability_basis='UNKNOWN' THEN greatest(o.available_at,o.ingested_at)
+              -- Non-authoritative or impossible timestamps never establish
+              -- knowledge of a correction before its recorded receipt.
+              CASE WHEN o.availability_basis NOT IN ('LIVE_OBSERVED','PROVIDER_RELEASE')
+                     OR o.event_at>o.available_at THEN greatest(o.available_at,o.ingested_at)
                    ELSE o.available_at END AS known_at
             FROM public.market_observations o JOIN public.api_fixture_series_sources s USING(source_id)
             JOIN public.assets a ON a.asset_id=o.asset_id AND a.active

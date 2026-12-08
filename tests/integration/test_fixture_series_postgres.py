@@ -505,3 +505,42 @@ def test_upgrade_from_p08_registry_and_fixture_rollback_only(
             text("SELECT to_regclass('public.api_fixture_series_points') IS NOT NULL")
         ).scalar_one()
         txn.rollback()
+
+
+def test_unusable_claimed_timing_cannot_erase_a_chart_point_before_receipt(
+    databases: tuple[Engine, Engine, Engine],
+) -> None:
+    admin, _worker, api = databases
+    start = _T + timedelta(days=3)
+    group = uuid4().hex
+    with admin.begin() as conn:
+        run = _run(conn)
+        _point(conn, run, group + "-malformed", start + 2 * _M, "101")
+        _point(
+            conn,
+            run,
+            group + "-malformed",
+            start + 2 * _M,
+            "102",
+            revision=2,
+            basis="PROVIDER_RELEASE",
+            available=start + _M,
+            ingested=start + 40 * _M,
+        )
+        _point(conn, run, group + "-estimated", start + 3 * _M, "201")
+        _point(
+            conn,
+            run,
+            group + "-estimated",
+            start + 3 * _M,
+            "202",
+            revision=2,
+            basis="CONSERVATIVE_ESTIMATE",
+            available=start + 6 * _M,
+            ingested=start + 45 * _M,
+        )
+    before = _values(_read(api, start, cutoff=start + 39 * _M).items)
+    assert before == {start + 2 * _M: Decimal("101"), start + 3 * _M: Decimal("201")}
+    following = _values(_read(api, start, cutoff=start + 40 * _M).items)
+    assert following == {start + 3 * _M: Decimal("201")}
+    assert not _read(api, start, cutoff=start + 45 * _M).items
