@@ -40,6 +40,7 @@ from deepnull.models.registry_policy import (
     validate_candidate,
 )
 from deepnull.storage import make_engine
+from deepnull.storage.postgres import SCHEMA_REVISION
 from deepnull.storage.registry import (
     persist_candidate,
     persist_pointer,
@@ -512,10 +513,11 @@ def test_no_new_runtime_grants_and_no_authentic_downgrade(auth_db):
             conn,
             lambda: command.downgrade(cfg, "p09_0006"),
             code="P0001",
-            pattern=r"Downgrade restricted.*registry",
+            pattern="Downgrade restricted to disposable fixture/test databases",
         )
         assert (
-            conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "p08_0007"
+            conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == SCHEMA_REVISION
         )
 
 
