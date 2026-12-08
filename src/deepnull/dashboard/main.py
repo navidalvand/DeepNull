@@ -64,7 +64,7 @@ def render() -> None:
     if status is None:
         st.warning("وضعیت فعلی سامانه در دسترس نیست.")
     data_mode = None if market is None else market.get("data_mode")
-    if data_mode not in {"FIXTURE", "AUTHENTIC"} or (
+    if data_mode not in ("FIXTURE", "AUTHENTIC") or (
         status is not None and status.get("data_mode") != data_mode
     ):
         st.warning("منشأ دادهٔ بازار تأیید نشد؛ قیمت‌ها نمایش داده نمی‌شوند.")
