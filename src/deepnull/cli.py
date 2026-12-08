@@ -5,9 +5,13 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING, Final, cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -24,6 +28,15 @@ from deepnull.collectors.registry import (
     source_report,
 )
 from deepnull.config import ConfigError, load_config, load_deployment
+
+if TYPE_CHECKING:
+    from deepnull.operations.registry_audit import RegistryAuditInputs
+
+_REGISTRY_AUDIT_CARRIER: Final = Path("/etc/deepnull/registry-audit")
+_REGISTRY_AUDIT_ADMIN_UID: Final = 0
+_AUDIT_CARRIER_MAX: Final = 4096
+_AUDIT_MAX_INT: Final = (1 << 63) - 1
+_AUDIT_CARRIER_SCHEMA: Final = "deepnull.registry-audit-carrier.v1"
 
 
 def _serve_check(url: str) -> int:
@@ -261,6 +274,295 @@ def _rollback_preflight(opts: argparse.Namespace) -> int:
     return 2
 
 
+@contextmanager
+def _audit_carrier_dir() -> Iterator[int]:
+    """Fixed current host-owned carrier; neither flags nor env can select it."""
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_RDONLY
+    fd = os.open("/", flags)
+    try:
+        for path in _REGISTRY_AUDIT_CARRIER.parts[1:]:
+            info = os.fstat(fd)
+            if info.st_uid != _REGISTRY_AUDIT_ADMIN_UID or info.st_mode & 0o022:
+                raise ConfigError("registry audit requires a protected administrator carrier")
+            child = os.open(path, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        leaf = os.fstat(fd)
+        if leaf.st_uid != _REGISTRY_AUDIT_ADMIN_UID or stat.S_IMODE(leaf.st_mode) not in (
+            0o550,
+            0o750,
+        ):
+            raise ConfigError("registry audit requires a private administrator carrier directory")
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def _audit_carrier_identity(info: os.stat_result, cap: int) -> tuple[int, ...]:
+    if (
+        info.st_uid != _REGISTRY_AUDIT_ADMIN_UID
+        or not stat.S_ISREG(info.st_mode)
+        or stat.S_IMODE(info.st_mode) not in (0o400, 0o440)
+        or info.st_nlink != 1
+        or not 1 <= info.st_size <= cap
+    ):
+        raise ConfigError(
+            "registry audit carrier members must be bounded private administrator files"
+        )
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_uid,
+        info.st_gid,
+        info.st_mode,
+        info.st_nlink,
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+    )
+
+
+def _audit_carrier_read(fd: int, name: str, cap: int) -> bytes:
+    old = os.stat(name, dir_fd=fd, follow_symlinks=False)
+    identity = _audit_carrier_identity(old, cap)
+    flags = os.O_NOFOLLOW | os.O_CLOEXEC | os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY
+    member = os.open(name, flags, dir_fd=fd)
+    try:
+        if _audit_carrier_identity(os.fstat(member), cap) != identity:
+            raise ConfigError("registry audit carrier changed during verified read")
+        # Read the already-open inode, never reopen a verified path. A single
+        # extra byte detects growth beyond the measured bounded size.
+        with os.fdopen(member, "rb", buffering=0, closefd=False) as stream:
+            raw = stream.read(old.st_size + 1)
+        if (
+            len(raw) != old.st_size
+            or _audit_carrier_identity(os.fstat(member), cap) != identity
+            or _audit_carrier_identity(os.stat(name, dir_fd=fd, follow_symlinks=False), cap)
+            != identity
+        ):
+            raise ConfigError("registry audit carrier changed during verified read")
+        return raw
+    finally:
+        os.close(member)
+
+
+def _audit_dir_identity(fd: int) -> tuple[int, ...]:
+    info = os.fstat(fd)
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_uid,
+        info.st_gid,
+        info.st_mode,
+        info.st_ctime_ns,
+        info.st_mtime_ns,
+    )
+
+
+def _load_registry_audit_inputs() -> tuple["RegistryAuditInputs", tuple[int, ...]]:
+    from deepnull.operations.registry_audit import RegistryAuditInputs
+    from deepnull.operations.registry_rehydrate import ProspectiveContent
+    from deepnull.operations.registry_trust_config import _MAX_CONFIG_BYTES, _limit_depth
+    from deepnull.operations.signed_receipts import _instant, _read
+    from deepnull.training.frozen_split_commitment import _MAX_BYTES as split_cap
+
+    try:
+        with _audit_carrier_dir() as fd:
+            identity = _audit_dir_identity(fd)
+            raw = _audit_carrier_read(fd, "carrier.json", _AUDIT_CARRIER_MAX)
+            _limit_depth(raw)
+            plan = _read(raw)
+            if (
+                plan.keys()
+                != {"schema", "evidence_root", "preregistration_receipt_sha256", "prospective"}
+                or plan["schema"] != _AUDIT_CARRIER_SCHEMA
+            ):
+                raise ConfigError("registry audit carrier schema or fields are invalid")
+            root = plan["evidence_root"]
+            prereg = plan["preregistration_receipt_sha256"]
+            evidence = plan["prospective"]
+            if (
+                not isinstance(root, str)
+                or not root.isprintable()
+                or not isinstance(prereg, str)
+                or re.fullmatch(r"[a-f0-9]{64}", prereg) is None
+                or not isinstance(evidence, dict)
+                or evidence.keys()
+                != {
+                    "shadow_ledger_sha256",
+                    "first_origin",
+                    "last_matured_origin",
+                    "eligible_sessions",
+                    "eligible_origins",
+                    "matured",
+                    "nonoverlapping_matured",
+                }
+            ):
+                raise ConfigError(
+                    "registry audit carrier must bind an absolute root and exact evidence references"
+                )
+            root_path = Path(root)
+            shadow = evidence["shadow_ledger_sha256"]
+            if (
+                root_path.anchor != "/"
+                or root_path == Path("/")
+                or str(root_path) != root
+                or ".." in root_path.parts
+                or not isinstance(shadow, str)
+                or re.fullmatch(r"[a-f0-9]{64}", shadow) is None
+                or any(
+                    type(evidence[name]) is not int or not 1 <= evidence[name] <= _AUDIT_MAX_INT
+                    for name in (
+                        "eligible_sessions",
+                        "eligible_origins",
+                        "matured",
+                        "nonoverlapping_matured",
+                    )
+                )
+            ):
+                raise ConfigError(
+                    "registry audit carrier geometry or prospective counts are invalid"
+                )
+            prospective = ProspectiveContent(
+                shadow_ledger_sha256=shadow,
+                first_origin=_instant(evidence["first_origin"]),
+                last_matured_origin=_instant(evidence["last_matured_origin"]),
+                eligible_sessions=cast(int, evidence["eligible_sessions"]),
+                eligible_origins=cast(int, evidence["eligible_origins"]),
+                matured=cast(int, evidence["matured"]),
+                nonoverlapping_matured=cast(int, evidence["nonoverlapping_matured"]),
+            )
+            pin = _audit_carrier_read(fd, "current-trust.sha256", 65)
+            if re.fullmatch(rb"[a-f0-9]{64}\n", pin) is None:
+                raise ConfigError("registry audit requires an independent current trust pin")
+            public_trust = _audit_carrier_read(fd, "public-trust.json", _MAX_CONFIG_BYTES)
+            frozen_split = _audit_carrier_read(fd, "frozen-split.json", split_cap)
+            return RegistryAuditInputs(
+                evidence_root=root_path,
+                public_trust_bytes=public_trust,
+                expected_trust_sha256=pin[:-1].decode("ascii"),
+                frozen_split_bytes=frozen_split,
+                preregistration_receipt_sha256=prereg,
+                prospective=prospective,
+            ), identity
+    except ConfigError:
+        raise
+    except (OSError, ValueError, TypeError, OverflowError):
+        raise ConfigError("protected registry audit carrier is unavailable or invalid") from None
+
+
+def _recheck_registry_audit_carrier(identity: tuple[int, ...], trusted_sha256: str) -> None:
+    # The administrator may rotate the directory or the trust pin. Reopen the
+    # active name instead of accepting a still-readable retired descriptor.
+    try:
+        with _audit_carrier_dir() as fd:
+            if (
+                _audit_dir_identity(fd) != identity
+                or _audit_carrier_read(fd, "current-trust.sha256", 65)
+                != f"{trusted_sha256}\n".encode("ascii")
+                or _audit_dir_identity(fd) != identity
+            ):
+                raise ConfigError(
+                    "current registry audit carrier or trust pin changed; retry the read-only audit"
+                )
+    except OSError:
+        raise ConfigError(
+            "current registry audit carrier is unavailable; retry the read-only audit"
+        ) from None
+
+
+def _registry_audit_sidecars(opts: argparse.Namespace) -> int:
+    if (
+        not re.fullmatch(r"[a-f0-9]{64}", opts.bundle)
+        or not 0 <= opts.expect_generation <= _AUDIT_MAX_INT
+    ):
+        raise ConfigError("registry audit requires an exact previous bundle and pointer generation")
+    if sys.platform != "linux":
+        raise ConfigError("registry audit requires a protected Linux operator host")
+    deployment = load_deployment(os.environ)
+    if deployment.fixture_mode or deployment.database_url is None:
+        raise ConfigError("registry audit requires the explicitly configured authentic migrator")
+
+    from deepnull.clock import utc_iso
+    from deepnull.models.registry_policy import Scope, Track
+    from deepnull.operations.registry_audit import (
+        RegistryAuditRefused,
+        RegistryAuditResult,
+        audit_registry_rollback,
+    )
+    from deepnull.operations.rollback_preflight import (
+        RollbackPreflightError,
+        inspect_registry_rollback,
+    )
+    from deepnull.storage import make_engine
+
+    scope = Scope(grid_minutes=opts.grid, track=Track(opts.track))
+    engine = make_engine(deployment.database_url.get_secret_value(), dedicated=True)
+    try:
+        preview = inspect_registry_rollback(
+            engine,
+            scope=scope,
+            previous_bundle_sha256=opts.bundle,
+            expected_generation=opts.expect_generation,
+        )
+        if preview.status != "BLOCKED_EVIDENCE":
+            result = RegistryAuditResult(
+                scope=scope,
+                status="PREFLIGHT_BLOCKED",
+                preflight_status=preview.status,
+                observed_at=preview.observed_at,
+                requested_bundle_sha256=opts.bundle,
+                pointer_generation=preview.generation,
+                pointer_sha256=preview.pointer_sha256,
+                blockers=preview.blockers,
+            )
+        else:
+            inputs, identity = _load_registry_audit_inputs()
+            result = audit_registry_rollback(
+                engine,
+                scope=scope,
+                previous_bundle_sha256=opts.bundle,
+                expected_generation=opts.expect_generation,
+                inputs=inputs,
+            )
+            if result.status == "REPLAY_VERIFIED_OFFLINE":
+                if (
+                    result.replayed_head_sha256 != preview.approved_head_sha256
+                    or result.pointer_sha256 != preview.pointer_sha256
+                ):
+                    raise ConfigError(
+                        "registry pointer or approval changed; retry the read-only audit"
+                    )
+                _recheck_registry_audit_carrier(identity, inputs.expected_trust_sha256)
+    except (RollbackPreflightError, RegistryAuditRefused) as exc:
+        raise ConfigError(str(exc)) from None
+    finally:
+        engine.dispose()
+    print(
+        json.dumps(
+            {
+                "mode": "READ_ONLY_OFFLINE_AUDIT",
+                "status": result.status,
+                "preflight_status": result.preflight_status,
+                "grid_minutes": result.scope.grid_minutes,
+                "track": result.scope.track.value,
+                "observed_at": utc_iso(result.observed_at),
+                "requested_bundle_sha256": result.requested_bundle_sha256,
+                "pointer_generation": result.pointer_generation,
+                "pointer_sha256": result.pointer_sha256,
+                "replayed_head_sha256": result.replayed_head_sha256,
+                "frozen_split_sha256": result.frozen_split_sha256,
+                "blockers": result.blockers,
+                "changed": False,
+                "rollback_authorized": False,
+                "publication_mode_changed": False,
+            },
+            sort_keys=True,
+        )
+    )
+    return 0 if result.status == "REPLAY_VERIFIED_OFFLINE" else 2
+
+
 def _replay_fixture_cli(opts: argparse.Namespace) -> int:
     if not opts.fixture:
         print(json.dumps({"status": "BLOCKED", "reason": "NO_APPROVED_REPLAY_BUNDLE"}))
@@ -413,13 +715,26 @@ def main(args: list[str] | None = None) -> int:
     pause.add_argument("--expect-generation", required=True, type=int)
     pause.add_argument("--confirm", action="store_true", help="explicit operator confirmation")
     registry = commands.add_parser("registry", help="private offline registry operations")
-    preview = registry.add_subparsers(dest="registry_command", required=True).add_parser(
+    registry_commands = registry.add_subparsers(dest="registry_command", required=True)
+    preview = registry_commands.add_parser(
         "rollback-preflight", help="read one exact locked predecessor; never changes the registry"
     )
     preview.add_argument("--bundle", required=True, help="exact previous bundle SHA-256")
     preview.add_argument("--grid", type=int, choices=[5, 10, 15, 30, 60], default=30)
     preview.add_argument("--track", choices=["MARKET_ONLY", "AUGMENTED"], default="MARKET_ONLY")
     preview.add_argument("--expect-generation", required=True, type=int)
+    audit_sidecars = registry_commands.add_parser(
+        "audit-sidecars",
+        help="verify the exact paused prior offline; never authorize rollback",
+        description="Read-only offline diagnostic using the fixed administrator carrier at "
+        "/etc/deepnull/registry-audit. Does not authorize rollback or change publication mode.",
+    )
+    audit_sidecars.add_argument("--bundle", required=True, help="exact previous bundle SHA-256")
+    audit_sidecars.add_argument("--grid", type=int, choices=[5, 10, 15, 30, 60], default=30)
+    audit_sidecars.add_argument(
+        "--track", choices=["MARKET_ONLY", "AUGMENTED"], default="MARKET_ONLY"
+    )
+    audit_sidecars.add_argument("--expect-generation", required=True, type=int)
     replay = commands.add_parser("replay", help="reproduce a separate dated synthetic replay")
     replay.add_argument(
         "--bundle", required=True, help="fixture calibration reproducibility SHA-256"
@@ -444,6 +759,8 @@ def main(args: list[str] | None = None) -> int:
             return _pause_registry(opts)
         if opts.command == "registry" and opts.registry_command == "rollback-preflight":
             return _rollback_preflight(opts)
+        if opts.command == "registry" and opts.registry_command == "audit-sidecars":
+            return _registry_audit_sidecars(opts)
         if opts.command == "replay":
             return _replay_fixture_cli(opts)
         if opts.command == "serve-check":
