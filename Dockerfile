@@ -78,6 +78,7 @@ COPY --from=check-build /opt/venv /opt/venv
 COPY --from=build /opt/checks-lock.sha256 /opt/checks-lock.sha256
 COPY tests/ /app/tests/
 COPY tools/load_read_api.py /app/tools/load_read_api.py
+COPY tools/load_fixture_history_export.py /app/tools/load_fixture_history_export.py
 COPY tools/soak_fixture.py /app/tools/soak_fixture.py
 COPY pyproject.toml /app/pyproject.toml
 COPY Makefile /app/Makefile
