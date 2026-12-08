@@ -26,9 +26,9 @@
   "visibility": "private",
   "default_branch": "main",
   "ci": "Exact stable/main d148339 and prior dev e57b486 passed hosted CI; main held because e57b486 predates independent causal fixes. New migration and integrated change need exact CI.",
-  "last_verified_push": "e57b4868adf1d702ef50b557486c9c646cfbd636",
-  "last_integrated_test_commit": "de920cdf6b7cbaab74d37ac4023d96a78f183e6f",
-  "test_count": 680,
+  "last_verified_push": "0d3a6f7d794074b2f449125d31f9ad5288e50f92",
+  "last_integrated_test_commit": "a1b4690829bf9f5e8ad99063499decb338a87831",
+  "test_count": 732,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
   "g1_local_test_status": "PASS",
@@ -40,15 +40,16 @@
     "P04 strict shared embargo, six-candidate fixture dev CLI and deterministic reports; no holdout",
     "P05 bounded offline RSS/Atom, bilingual rules and causal coverage-aware aggregation integrated; no feeds admitted",
     "P06 offline Jev response/cache/budget guard integrated; hard spend zero and no vendor transport",
-    "P07 verified publisher metadata only; authentic TSFM input & use unverified",
+    "P07 source-verified metadata and offline checkpoint/input guards; no real checkpoint/model runtime or benchmark",
     "P08 raw-logit/calibration development and independently reviewed pure abstention policy integrated; no registry/transaction activation",
-    "P09 signed keyset cursor utility implemented; routes still incomplete"
+    "P09 signed keyset cursor and private redacted /v1/sources contract; live telemetry and backend routes incomplete",
+    "P10 verified disposable fixture pg_dump/pg_restore and role/row parity; no production recovery claim"
   ],
-  "local_checkpoint": "de920cdf6b7cbaab74d37ac4023d96a78f183e6f",
+  "local_checkpoint": "a1b4690829bf9f5e8ad99063499decb338a87831",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48171375204",
   "test_skips": 0,
-  "combined_coverage_percent": 94.13,
+  "combined_coverage_percent": 94.27,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
@@ -57,11 +58,14 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "d1483391c8ce1cd7893c6fa6624f2d86769cca48",
-  "remote_dev": "e57b4868adf1d702ef50b557486c9c646cfbd636",
-  "last_progress_utc": "2026-12-08T22:04:15Z",
+  "remote_dev": "0d3a6f7d794074b2f449125d31f9ad5288e50f92",
+  "last_progress_utc": "2026-12-08T22:06:55Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
-    "work/p07-foundation-contract",
-    "pending private source-status API branch"
-  ]
+    "work/p09-source-health",
+    "work/p09-dashboard-ui",
+    "durable job schema in progress",
+    "local performance harness in progress"
+  ],
+  "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48172397872"
 }
