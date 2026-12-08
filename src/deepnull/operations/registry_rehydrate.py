@@ -42,7 +42,7 @@ from deepnull.operations.signed_receipts import (
     VerifiedReceipt,
     verify_receipt,
 )
-from deepnull.training.splits import FrozenSplits
+from deepnull.training.frozen_split_commitment import OfflineSplitEvidence, offline_split_sha256
 
 _MAX_SUMMARY_BYTES: Final = 1_048_576
 _DB_ROLE: Final = "deepnull_migrate"
@@ -211,7 +211,7 @@ def _preregister(
     )
 
 
-def _mature_at(origin: datetime, split: FrozenSplits) -> datetime:
+def _mature_at(origin: datetime, split: OfflineSplitEvidence) -> datetime:
     # The committed split covers this minimum; provider-specific lateness may
     # further delay finalization and is not inferable from a cohort commitment.
     return origin + HORIZON + timedelta(minutes=split.policy.tolerance_minutes)
@@ -220,7 +220,7 @@ def _mature_at(origin: datetime, split: FrozenSplits) -> datetime:
 def _holdout_commitment(
     *,
     snapshot: LifecycleSnapshot,
-    split: FrozenSplits,
+    split: OfflineSplitEvidence,
     register: LifecycleRow,
     validation: LifecycleRow,
     decision: HoldoutDecision,
@@ -232,7 +232,7 @@ def _holdout_commitment(
     first, last = as_utc(seal.first), as_utc(seal.last)
     _must(
         split.data_mode == "AUTHENTIC"
-        and split.sha256 == prereg.split_sha256 == db.split_sha256
+        and offline_split_sha256(split) == prereg.split_sha256 == db.split_sha256
         and split.dataset_sha256 == manifest.data_sha256 == db.dataset_sha256
         and manifest.preregistration_sha256 == prereg.sha256 == db.preregistration_sha256
         and db.comparison_sha256 == manifest.sha256
@@ -302,7 +302,7 @@ def rehydrate_approved(
     bundle_sha256: str,
     approved_head_sha256: str,
     snapshot: LifecycleSnapshot,
-    frozen_split: FrozenSplits,
+    frozen_split: OfflineSplitEvidence,
     evidence: LifecycleEvidence,
     trust: ReceiptTrust,
     observed_at: datetime,
@@ -336,7 +336,7 @@ def _rehydrate(
     bundle_sha256: str,
     approved_head_sha256: str,
     snapshot: LifecycleSnapshot,
-    frozen_split: FrozenSplits,
+    frozen_split: OfflineSplitEvidence,
     evidence: LifecycleEvidence,
     trust: ReceiptTrust,
     observed_at: datetime,

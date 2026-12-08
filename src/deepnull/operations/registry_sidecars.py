@@ -29,6 +29,11 @@ from deepnull.operations.registry_rehydrate import (
 from deepnull.operations.registry_snapshot import RegistrySnapshot
 from deepnull.operations.signed_receipts import ReceiptPurpose, ReceiptTrust, verify_receipt
 from deepnull.storage.registry_evidence import RegistryEvidenceRole, read_registry_evidence
+from deepnull.training.frozen_split_commitment import (
+    FrozenSplitCommitment,
+    OfflineSplitEvidence,
+    offline_split_sha256,
+)
 from deepnull.training.splits import FrozenSplits
 
 _SHA = re.compile(r"[a-f0-9]{64}")
@@ -70,7 +75,9 @@ def _must(check: bool, diagnostic: str) -> None:
 
 
 def _audit_inputs(
-    snapshot: RegistrySnapshot, frozen_split: FrozenSplits, preregistration_receipt_sha256: str
+    snapshot: RegistrySnapshot,
+    frozen_split: OfflineSplitEvidence,
+    preregistration_receipt_sha256: str,
 ) -> None:
     catalog = snapshot.catalog
     manifest = catalog.manifest
@@ -94,7 +101,9 @@ def _audit_inputs(
     )
     _must(
         frozen_split.data_mode == "AUTHENTIC"
-        and frozen_split.sha256 == catalog.split_sha256 == snapshot.holdout.split_sha256
+        and offline_split_sha256(frozen_split)
+        == catalog.split_sha256
+        == snapshot.holdout.split_sha256
         and frozen_split.dataset_sha256 == manifest.data_sha256 == snapshot.holdout.dataset_sha256
         and snapshot.holdout.comparison_sha256 == manifest.sha256
         and snapshot.holdout.preregistration_sha256 == manifest.preregistration_sha256,
@@ -107,7 +116,7 @@ def audit_registry_sidecars(
     *,
     snapshot: RegistrySnapshot,
     preregistration_receipt_sha256: str,
-    frozen_split: FrozenSplits,
+    frozen_split: OfflineSplitEvidence,
     prospective: ProspectiveContent,
     trust: ReceiptTrust,
 ) -> RegistrySidecarAudit:
@@ -122,7 +131,7 @@ def audit_registry_sidecars(
     if (
         not isinstance(snapshot, RegistrySnapshot)
         or not isinstance(trust, ReceiptTrust)
-        or not isinstance(frozen_split, FrozenSplits)
+        or not isinstance(frozen_split, (FrozenSplits, FrozenSplitCommitment))
         or not isinstance(prospective, ProspectiveContent)
     ):
         raise RegistrySidecarsRefused(
@@ -144,7 +153,7 @@ def _audit(
     root: Path,
     snapshot: RegistrySnapshot,
     preregistration_receipt_sha256: str,
-    frozen_split: FrozenSplits,
+    frozen_split: OfflineSplitEvidence,
     prospective: ProspectiveContent,
     trust: ReceiptTrust,
 ) -> RegistrySidecarAudit:
