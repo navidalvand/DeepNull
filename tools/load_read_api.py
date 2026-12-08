@@ -14,17 +14,19 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
+from uuid import UUID
 
 import httpx
 
 ROUTES: Final = ("/v1/status", "/v1/market/latest", "/v1/forecast/latest")
 _MAX_BODY = 128 * 1024
 _URL = re.compile(r"http://(127\.0\.0\.1|localhost|\[::1\]):([0-9]{1,5})/?")
-_LIMITATION = "Read detail, history and export endpoints are not measured by this harness."
+_DETAIL: Final = "/v1/forecasts/{fixture_id}"
 _VALID_KEYS = {
     "/v1/status": "asset",
     "/v1/market/latest": "items",
     "/v1/forecast/latest": "current_state",
+    _DETAIL: "forecast",
 }
 
 
@@ -51,6 +53,7 @@ class Plan:
     warmup_seconds: int = 10
     timeout_seconds: int = 2
     data_mode: str = "FIXTURE"
+    detail_id: UUID | None = None
 
     def __post_init__(self) -> None:
         for value, lo, hi in (
@@ -66,6 +69,16 @@ class Plan:
                 )
         if self.data_mode not in {"FIXTURE", "AUTHENTIC"}:
             raise LoadError("explicit FIXTURE or AUTHENTIC mode required")
+        if self.detail_id is not None and (
+            self.data_mode != "FIXTURE"
+            or not isinstance(self.detail_id, UUID)
+            or self.detail_id.int == 0
+        ):
+            raise LoadError("detail replay requires an explicit synthetic fixture UUID")
+
+    @property
+    def routes(self) -> tuple[str, ...]:
+        return (*ROUTES, _DETAIL) if self.detail_id is not None else ROUTES
 
     @property
     def full_latest_workload(self) -> bool:
@@ -137,9 +150,14 @@ async def _sample(
         return Sample(route, "scheduler_missed", None, None)
     status = None
     try:
+        path = route
+        if route == _DETAIL:
+            if plan.detail_id is None:
+                raise LoadError("forecast detail requires a fixture UUID")
+            path = f"/v1/forecasts/{plan.detail_id}"
         async with (
             asyncio.timeout(plan.timeout_seconds),
-            client.stream("GET", route, headers={"Authorization": f"Bearer {token}"}) as response,
+            client.stream("GET", path, headers={"Authorization": f"Bearer {token}"}) as response,
         ):
             status = response.status_code
             body = await _body(response)
@@ -154,6 +172,14 @@ async def _sample(
                     or _VALID_KEYS[route] not in envelope
                 ):
                     raise LoadError("response does not match expected DeepNull read envelope")
+                if route == _DETAIL:
+                    detail = envelope.get("forecast")
+                    if (
+                        not isinstance(detail, dict)
+                        or detail.get("forecast_id") != str(plan.detail_id)
+                        or detail.get("status") != "NO_SIGNAL"
+                    ):
+                        raise LoadError("response is not the selected fixture forecast detail")
     except (httpx.TimeoutException, TimeoutError):
         outcome = "timeout"
     except httpx.RequestError:
@@ -174,6 +200,7 @@ async def _phase(client: httpx.AsyncClient, plan: Plan, token: str, seconds: int
     completed: list[Sample] = []
     pending: set[asyncio.Task[Sample]] = set()
     peak = 0
+    routes = plan.routes
 
     try:
         # Fixed, aggregate slots. Workers never multiply the requested req/s;
@@ -187,7 +214,7 @@ async def _phase(client: httpx.AsyncClient, plan: Plan, token: str, seconds: int
                 if item.done():
                     completed.append(item.result())
                     pending.remove(item)
-            route = ROUTES[slot % len(ROUTES)]
+            route = routes[slot % len(routes)]
             if loop.time() >= deadline + interval:
                 completed.append(Sample(route, "scheduler_missed", None, None))
             elif len(pending) >= plan.workers:
@@ -242,13 +269,13 @@ def _metrics(samples: Sequence[Sample]) -> dict[str, object]:
     }
 
 
-def _describe(phase: Phase) -> dict[str, object]:
+def _describe(phase: Phase, routes: tuple[str, ...] = ROUTES) -> dict[str, object]:
     return {
         "elapsed_seconds_with_drain": round(phase.elapsed_seconds, 6),
         "peak_in_flight": phase.peak_in_flight,
         "total": _metrics(phase.samples),
         "per_endpoint": {
-            route: _metrics([s for s in phase.samples if s.route == route]) for route in ROUTES
+            route: _metrics([s for s in phase.samples if s.route == route]) for route in routes
         },
     }
 
@@ -275,7 +302,7 @@ def _gate(plan: Plan, measured: Phase) -> tuple[str, str, int]:
                 if s.route == route and s.outcome == "success" and s.elapsed_ms is not None
             ]
         )["p95"]
-        for route in ROUTES
+        for route in plan.routes
     ]
     if (
         len(measured.samples) != n
@@ -284,7 +311,8 @@ def _gate(plan: Plan, measured: Phase) -> tuple[str, str, int]:
         or any(p95 is None or p95 >= 250 for p95 in per_route_p95)
     ):
         return "FAIL", "FAILED_MEASURED_SUBSET", 1
-    return "PASS_MEASURED_SUBSET", "BLOCKED_DETAIL_NOT_MEASURED", 0
+    status = "PASS_FIXTURE_LATEST_AND_DETAIL" if plan.detail_id else "BLOCKED_DETAIL_NOT_MEASURED"
+    return "PASS_MEASURED_SUBSET", status, 0
 
 
 async def run(origin: str, plan: Plan, token: str) -> tuple[dict[str, object], int]:
@@ -310,7 +338,7 @@ async def run(origin: str, plan: Plan, token: str) -> tuple[dict[str, object], i
         "result": result,
         "nfr02": gate,
         "limitations": [
-            _LIMITATION,
+            "History and export are not measured; detail is measured only with an explicit fixture ID.",
             "One configured read principal; the production rate limit is not bypassed.",
             "This run measures the chosen local instance, not proof of hardware equivalence or fully warmed storage.",
         ],
@@ -332,10 +360,10 @@ async def run(origin: str, plan: Plan, token: str) -> tuple[dict[str, object], i
             "warmup_seconds": plan.warmup_seconds,
             "timeout_seconds": plan.timeout_seconds,
             "excluded_preflight_requests": 2,
-            "routes": ROUTES,
+            "routes": plan.routes,
         },
-        "warmup": _describe(warmup),
-        "measurement": _describe(measured),
+        "warmup": _describe(warmup, plan.routes),
+        "measurement": _describe(measured, plan.routes),
     }, exit_code
 
 
@@ -350,6 +378,7 @@ def main(args: Sequence[str] | None = None) -> int:
     parser.add_argument("--warmup-seconds", type=int, default=10)
     parser.add_argument("--timeout-seconds", type=int, default=2)
     parser.add_argument("--data-mode", choices=("FIXTURE", "AUTHENTIC"), default="FIXTURE")
+    parser.add_argument("--fixture-detail-id", type=UUID, help="optional synthetic forecast ID")
     opts = parser.parse_args(args)
     try:
         plan = Plan(
@@ -359,6 +388,7 @@ def main(args: Sequence[str] | None = None) -> int:
             warmup_seconds=opts.warmup_seconds,
             timeout_seconds=opts.timeout_seconds,
             data_mode=opts.data_mode,
+            detail_id=opts.fixture_detail_id,
         )
         report, result = asyncio.run(
             run(opts.base_url, plan, os.environ.get("DEEPNULL_READ_TOKEN", ""))

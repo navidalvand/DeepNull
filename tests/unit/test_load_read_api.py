@@ -243,3 +243,45 @@ def test_cli_refuses_missing_token_without_disclosing_value(
     monkeypatch.delenv("DEEPNULL_READ_TOKEN", raising=False)
     assert main(["--base-url", _BASE, "--duration-seconds", "1"]) == 2
     assert "DEEPNULL_READ_TOKEN" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("data_mode", ["AUTHENTIC", "PUBLISHED"])
+def test_forecast_detail_load_is_fixture_only(data_mode: str) -> None:
+    from uuid import UUID
+
+    with pytest.raises(LoadError):
+        Plan(data_mode=data_mode, detail_id=UUID(int=42))
+
+
+def test_fixture_detail_uses_only_exact_relative_path_and_reports_no_record_id() -> None:
+    from uuid import UUID
+
+    from tools.load_read_api import _DETAIL
+
+    identifier = UUID(int=42)
+    plan = Plan(detail_id=identifier)
+    actual: list[str] = []
+
+    def transport(request: httpx.Request) -> httpx.Response:
+        actual.append(request.url.path)
+        return httpx.Response(
+            200,
+            json={
+                "schema_version": 1,
+                "mode": "COLLECT_ONLY",
+                "server_time": "2000-01-01T00:00:00Z",
+                "data_mode": "FIXTURE",
+                "forecast": {"forecast_id": str(identifier), "status": "NO_SIGNAL"},
+            },
+        )
+
+    async def verify() -> Sample:
+        async with httpx.AsyncClient(
+            base_url=_BASE, transport=httpx.MockTransport(transport)
+        ) as client:
+            return await _sample(client, _DETAIL, plan, _TOKEN)
+
+    sample = asyncio.run(verify())
+    assert sample.outcome == "success"
+    assert sample.route == _DETAIL and str(identifier) not in sample.route
+    assert actual == [f"/v1/forecasts/{identifier}"] and plan.routes[-1] == _DETAIL
