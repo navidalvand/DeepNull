@@ -84,7 +84,9 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, Any]], list[
                     {"limit": "20"},
                     {"limit": "20", "from": "2000-01-01T00:00:00Z", "to": "2000-01-01T06:00:00Z"},
                 )
-            elif path in {"/v1/news", "/v1/evaluation", "/v1/models"}:
+            elif path == "/v1/evaluation":
+                assert dict(request.url.params) in ({"limit": "10"}, _OLD_EVAL_QUERY)
+            elif path in {"/v1/news", "/v1/models"}:
                 assert dict(request.url.params) == {"limit": "20" if path == "/v1/news" else "10"}
             elif path == "/v1/market/series":
                 assert set(request.url.params) == {"asset", "from", "to", "grid", "limit"}
@@ -1388,3 +1390,88 @@ def test_old_fixture_archive_hides_an_unbound_secondary_response(
     assert any(
         "منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد" in msg for msg in _values(app, "warning")
     )
+
+
+_OLD_EVAL_QUERY = {
+    "limit": "10",
+    "cohort": "FIXTURE_QA",
+    "from": "2025-01-01T00:00:00Z",
+    "to": "2025-01-08T00:00:00Z",
+}
+
+
+def _old_evaluation_page() -> dict[str, Any]:
+    report = _completed().model_copy(
+        update={
+            "period_start": datetime(2025, 1, 2, 8, tzinfo=UTC),
+            "period_end": datetime(2025, 1, 7, 14, tzinfo=UTC),
+        }
+    )
+    old = _evaluation_page(report)
+    old["filters"]["from"], old["filters"]["to"] = _OLD_EVAL_QUERY["from"], _OLD_EVAL_QUERY["to"]
+    return old
+
+
+def test_fixture_evaluation_reads_old_scores_only_after_explicit_opt_in(
+    offline: Callable[..., Any],
+) -> None:
+    requests: list[dict[str, str]] = []
+
+    def fixture_evaluation(request: httpx.Request) -> dict[str, Any]:
+        params = dict(request.url.params)
+        requests.append(params)
+        return _old_evaluation_page() if "from" in params else _evaluation_page()
+
+    offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _EVAL: fixture_evaluation,
+        }
+    )
+    app = _select(_start(), "ارزیابی")
+    assert not app.exception and requests == [{"limit": "10"}]
+    assert not app.table and not app.toggle(key="evaluation_old_fixture").value
+    app.toggle(key="evaluation_old_fixture").set_value(True).run()
+    assert not app.exception and requests == [{"limit": "10"}, {"limit": "10"}, _OLD_EVAL_QUERY]
+    assert app.table[1].value["مقدار"].tolist()[:2] == ["1.25", "0.65"]
+    assert any("امتیازهای آزمایشی مصنوعی‌اند" in item for item in _values(app, "warning"))
+    assert any("تأیید عملکرد تولید" in item for item in _values(app, "info"))
+
+
+def test_fixture_evaluation_hides_bad_cohort_and_never_uses_dates_in_authentic_mode(
+    offline: Callable[..., Any],
+) -> None:
+    mismatched = _old_evaluation_page()
+    mismatched["data_mode"] = "AUTHENTIC"
+    requests: list[dict[str, str]] = []
+
+    def failing_evaluation(request: httpx.Request) -> dict[str, Any]:
+        params = dict(request.url.params)
+        requests.append(params)
+        if "from" in params:
+            return mismatched
+        return _evaluation_page(fixture=len(requests) < 4)
+
+    offline(
+        {
+            _STATUS: [
+                _status(fixture=True),
+                _status(fixture=True),
+                _status(fixture=True),
+                _status(),
+            ],
+            _MARKET: _market(fixture=True),
+            _EVAL: failing_evaluation,
+        }
+    )
+    app = _select(_start(), "ارزیابی")
+    app.toggle(key="evaluation_old_fixture").set_value(True).run()
+    assert not app.exception and not app.table
+    assert any(
+        "منشأ یا بازهٔ ارزیابی قدیمی آزمایشی تأیید نشد" in msg for msg in _values(app, "warning")
+    )
+    app.button[0].click().run()
+    assert not app.exception and not app.toggle and not app.table
+    assert requests == [{"limit": "10"}, {"limit": "10"}, _OLD_EVAL_QUERY, {"limit": "10"}]
+    assert "گروه ارزیابی: نمونهٔ توسعه" in _values(app, "text")

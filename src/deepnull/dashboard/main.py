@@ -682,6 +682,17 @@ def render() -> None:
                         EvaluationWire,
                         params={"limit": str(EVALUATION_LIMIT)},
                     ),
+                    load_old_fixture=lambda start, end: _read(
+                        client,
+                        "/v1/evaluation",
+                        EvaluationWire,
+                        params={
+                            "limit": str(EVALUATION_LIMIT),
+                            "cohort": "FIXTURE_QA",
+                            "from": utc_iso(start),
+                            "to": utc_iso(end),
+                        },
+                    ),
                 )
             elif view == MODELS_VIEW:
                 render_models(

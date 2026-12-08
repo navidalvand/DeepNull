@@ -2,8 +2,8 @@
 
 import re
 import unicodedata
-from collections.abc import Mapping
-from datetime import datetime, timedelta
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Final, cast
 from urllib.parse import unquote_to_bytes, urlsplit
 
@@ -14,13 +14,17 @@ from deepnull.api.evaluation_read import CompletedReport, EvaluationPage
 from deepnull.api.models_read import ModelPage
 from deepnull.api.news_read import NewsCard, NewsPage
 from deepnull.api.schemas import Envelope, MarketStatus
-from deepnull.dashboard.formatters import time_field
+from deepnull.dashboard.formatters import tehran, time_field
 
 NEWS_VIEW: Final = "اخبار"
 EVALUATION_VIEW: Final = "ارزیابی"
 MODELS_VIEW: Final = "مدل‌ها"
 NEWS_LIMIT: Final = 20
 EVALUATION_LIMIT: Final = 10
+_OLD_BENCHMARK_WINDOW: Final = (
+    datetime(2025, 1, 1, tzinfo=UTC),
+    datetime(2025, 1, 8, tzinfo=UTC),
+)
 MODELS_LIMIT: Final = 10
 _MISSING: Final = "ثبت نشده"
 _HOST_LABEL: Final = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
@@ -400,7 +404,12 @@ def _report(report: CompletedReport) -> None:
             )
 
 
-def render_evaluation(status: MarketStatus | None, page: EvaluationWire | None) -> None:
+def render_evaluation(
+    status: MarketStatus | None,
+    page: EvaluationWire | None,
+    *,
+    load_old_fixture: Callable[[datetime, datetime], EvaluationWire | None],
+) -> None:
     st.header(EVALUATION_VIEW)
     _qualify_fixtures(status, page)
     if page is None:
@@ -409,9 +418,30 @@ def render_evaluation(status: MarketStatus | None, page: EvaluationWire | None) 
     if not _evaluation_valid(status, page):
         st.warning("کوهورت، بازه یا شواهد ارزیابی تأیید نشد؛ گزارشی نمایش داده نمی‌شود.")
         return
-    st.text("گروه ارزیابی: " + _COHORT[page.filters.cohort])
     if page.data_mode == "FIXTURE":
         st.warning("امتیازهای آزمایشی مصنوعی‌اند؛ اعتبارسنجی بازار یا تولید نیستند.")
+        if st.toggle(
+            "نمایش ارزیابی قدیمی آزمایشی",
+            key="evaluation_old_fixture",
+            help="فقط بازهٔ ثابتِ آزمون نرم‌افزار با دادهٔ مصنوعی در ژانویهٔ ۲۰۲۵.",
+        ):
+            start, end = _OLD_BENCHMARK_WINDOW
+            old = load_old_fixture(start, end)
+            if old is None:
+                st.warning("ارزیابی قدیمی آزمایشی در دسترس نیست.")
+                return
+            if (
+                old.data_mode != "FIXTURE"
+                or old.generated_at < page.generated_at
+                or (old.filters.from_at, old.filters.to_at) != _OLD_BENCHMARK_WINDOW
+                or not _evaluation_valid(status, old)
+            ):
+                st.warning("منشأ یا بازهٔ ارزیابی قدیمی آزمایشی تأیید نشد.")
+                return
+            page = old
+            st.caption("این بازه فقط برای آزمون قدیمی نرم‌افزار است، نه ارزیابی بازار واقعی.")
+            st.code(f"{tehran(start)} → {tehran(end)}", language=None, wrap_lines=True)
+    st.text("گروه ارزیابی: " + _COHORT[page.filters.cohort])
     time_field("زمان پاسخ API به وقت تهران", page.generated_at)
     if not page.items:
         st.info("گزارش تکمیل‌شده‌ای برای این گروه و بازه ثبت نشده است؛ ارزیابی در انتظار شواهد است.")
