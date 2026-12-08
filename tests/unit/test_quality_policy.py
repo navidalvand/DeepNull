@@ -256,6 +256,12 @@ def test_fixture_can_be_research_but_not_shadow_or_published():
     assert decide(p, ctx, *candidate(p, ctx)).status is ForecastStatus.RESEARCH_ONLY
     for mode in PublicationMode.SHADOW, PublicationMode.PUBLISHED:
         assert decide(p, replace(ctx, mode=mode)).reasons == (Reason.NO_APPROVED_MODEL,)
+    # The causal observation boundary now rejects this relabeling before the
+    # policy sees it. A context-only relabel must also fail the quote gate.
+    for row in (ctx.gold, ctx.fx):
+        assert row is not None
+        with pytest.raises(ValueError, match="fixture source namespace"):
+            replace(row, origin=DataOrigin.OBSERVED)
     marked_observed = replace(
         ctx,
         mode=PublicationMode.PUBLISHED,
@@ -263,8 +269,6 @@ def test_fixture_can_be_research_but_not_shadow_or_published():
         calendar=calendar(),
         approved_calendar_sha256=calendar_revision_sha256(calendar().versions[0]),
         primary=bundle(p),
-        gold=replace(ctx.gold, origin=DataOrigin.OBSERVED),
-        fx=replace(ctx.fx, origin=DataOrigin.OBSERVED),
     )
     assert decide(p, marked_observed).reasons == (Reason.STALE_GOLD, Reason.STALE_FX)
 

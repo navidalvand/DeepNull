@@ -5,7 +5,7 @@ UV ?= uv
 RUN := $(UV) run --offline --no-sync
 PG_IMAGE := deepnull-local-postgres:16-alpine3.25
 FIXTURE := DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true DEEPNULL_API_PORT=18000 $(COMPOSE) -p deepnull-fixture
-CRITICAL := deepnull/domain/observations.py deepnull/domain/forecast.py deepnull/clock.py
+CRITICAL := deepnull/domain/observations.py deepnull/domain/forecast.py deepnull/clock.py deepnull/features/labels.py deepnull/policy/quality.py
 PYTEST_FLAGS := -o cache_dir=/tmp/pytest-deepnull --cov=deepnull --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=80
 # Enforce line coverage independently of pytest-cov's combined line/branch score.
 COVERAGE_GATE := import json,sys; c=json.load(sys.stdin); s=c["totals"]; files=c["files"]; names=sys.argv[1:]; match=lambda n:[v["summary"] for k,v in files.items() if k.endswith(n)]; ok=lambda v,p:v["num_statements"]>0 and 100*v["covered_lines"]>=p*v["num_statements"]; bad=[n for n in names if len(match(n))!=1 or not ok(match(n)[0],90)]; print("Critical line coverage (90% each):", "FAIL "+", ".join(bad) if bad else "PASS"); sys.exit(bool(bad) or not ok(s,80))
