@@ -304,6 +304,176 @@
         "title": "BarSeries",
         "type": "object"
       },
+      "ClassRecall": {
+        "additionalProperties": false,
+        "properties": {
+          "down": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "up",
+          "flat",
+          "down"
+        ],
+        "title": "ClassRecall",
+        "type": "object"
+      },
+      "Cohort": {
+        "enum": [
+          "DEVELOPMENT",
+          "LOCKED_HOLDOUT",
+          "PROSPECTIVE",
+          "FIXTURE_QA"
+        ],
+        "type": "string"
+      },
+      "CompletedReport": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Identifier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bundle_id": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "completed_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "eligible_coverage": {
+            "description": "Accepted divided by eligible; scored evidence proves this denominator positive.",
+            "readOnly": true,
+            "title": "Eligible Coverage",
+            "type": "number"
+          },
+          "methodology_version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/MeasuredMetrics"
+          },
+          "period_end": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "period_start": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "report_id": {
+            "format": "uuid",
+            "title": "Report Id",
+            "type": "string"
+          },
+          "report_version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "uncertainty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "report_id",
+          "bundle_id",
+          "report_version",
+          "methodology_version",
+          "period_start",
+          "period_end",
+          "completed_at",
+          "counts",
+          "metrics",
+          "eligible_coverage"
+        ],
+        "title": "CompletedReport",
+        "type": "object"
+      },
+      "Counts": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          "eligible": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          "issued": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          "non_overlapping_resolved": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          "resolved": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          "scheduled": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          "scored": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          "unresolved": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          }
+        },
+        "required": [
+          "scheduled",
+          "eligible",
+          "issued",
+          "accepted",
+          "resolved",
+          "unresolved",
+          "scored",
+          "non_overlapping_resolved",
+          "sessions"
+        ],
+        "title": "Counts",
+        "type": "object"
+      },
       "Degradation": {
         "enum": [
           "NOT_ADMITTED",
@@ -400,6 +570,107 @@
           "error"
         ],
         "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "EvaluationFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Identifier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cohort": {
+            "$ref": "#/components/schemas/Cohort"
+          },
+          "from": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "limit": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "to": {
+            "$ref": "#/components/schemas/UTCStamp"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "bundle_id",
+          "cohort",
+          "limit"
+        ],
+        "title": "EvaluationFilters",
+        "type": "object"
+      },
+      "EvaluationPage": {
+        "additionalProperties": false,
+        "properties": {
+          "data_mode": {
+            "enum": [
+              "FIXTURE",
+              "AUTHENTIC"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/EvaluationFilters"
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompletedReport"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "const": "COLLECT_ONLY",
+            "default": "COLLECT_ONLY",
+            "title": "Mode",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RESEARCH_ONLY",
+              "NO_COMPLETED_REPORT"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time",
+          "data_mode",
+          "generated_at",
+          "status",
+          "filters",
+          "items"
+        ],
+        "title": "EvaluationPage",
         "type": "object"
       },
       "EventType": {
@@ -902,6 +1173,53 @@
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
         "type": "string"
       },
+      "Interval": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence_level": {
+            "$ref": "#/components/schemas/deepnull__api__forecast_history__FiniteNumber__5",
+            "gt": 0,
+            "lt": 1
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/deepnull__api__forecast_history__FiniteNumber__1"
+          },
+          "lower": {
+            "$ref": "#/components/schemas/deepnull__api__forecast_history__FiniteNumber__1"
+          },
+          "method": {
+            "enum": [
+              "PAIRED_SESSION_BOOTSTRAP",
+              "PAIRED_DAY_BOOTSTRAP",
+              "PAIRED_TIME_BLOCK_BOOTSTRAP"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "metric": {
+            "const": "PAIRED_LOG_LOSS_DELTA",
+            "title": "Metric",
+            "type": "string"
+          },
+          "samples": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__2"
+          },
+          "upper": {
+            "$ref": "#/components/schemas/deepnull__api__forecast_history__FiniteNumber__1"
+          }
+        },
+        "required": [
+          "method",
+          "metric",
+          "estimate",
+          "lower",
+          "upper",
+          "confidence_level",
+          "samples"
+        ],
+        "title": "Interval",
+        "type": "object"
+      },
       "Language": {
         "enum": [
           "fa",
@@ -1137,6 +1455,72 @@
         "title": "Materiality",
         "type": "string"
       },
+      "MeasuredMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "balanced_accuracy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "brier": {
+            "$ref": "#/components/schemas/deepnull__api__forecast_history__FiniteNumber__4"
+          },
+          "class_recall": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassRecall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ece": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "log_loss": {
+            "$ref": "#/components/schemas/deepnull__api__forecast_history__FiniteNumber__3"
+          },
+          "macro_f1": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reliability": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReliabilityBin"
+            },
+            "maxItems": 20,
+            "title": "Reliability",
+            "type": "array"
+          }
+        },
+        "required": [
+          "log_loss",
+          "brier"
+        ],
+        "title": "MeasuredMetrics",
+        "type": "object"
+      },
       "MissingQuote": {
         "additionalProperties": false,
         "properties": {
@@ -1182,6 +1566,179 @@
           "unit"
         ],
         "title": "MissingQuote",
+        "type": "object"
+      },
+      "ModelCard": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "asset_id": {
+            "const": "GOLD_18K_IRR_PER_GRAM",
+            "default": "GOLD_18K_IRR_PER_GRAM",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "bundle_id": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "calibration_version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
+          },
+          "family": {
+            "enum": [
+              "CATBOOST",
+              "LOGISTIC",
+              "MARKET_PRIOR"
+            ],
+            "title": "Family",
+            "type": "string"
+          },
+          "feature_version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "grid_minutes": {
+            "enum": [
+              5,
+              10,
+              15,
+              30,
+              60
+            ],
+            "title": "Grid Minutes",
+            "type": "integer"
+          },
+          "horizon_minutes": {
+            "const": 60,
+            "default": 60,
+            "title": "Horizon Minutes",
+            "type": "integer"
+          },
+          "model_version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "policy_version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "status": {
+            "const": "APPROVED",
+            "default": "APPROVED",
+            "title": "Status",
+            "type": "string"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        },
+        "required": [
+          "card_id",
+          "bundle_id",
+          "model_version",
+          "family",
+          "grid_minutes",
+          "track",
+          "approved_at",
+          "feature_version",
+          "calibration_version",
+          "policy_version"
+        ],
+        "title": "ModelCard",
+        "type": "object"
+      },
+      "ModelFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "title": "ModelFilters",
+        "type": "object"
+      },
+      "ModelPage": {
+        "additionalProperties": false,
+        "properties": {
+          "data_mode": {
+            "enum": [
+              "FIXTURE",
+              "AUTHENTIC"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/ModelFilters"
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ModelCard"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "const": "COLLECT_ONLY",
+            "default": "COLLECT_ONLY",
+            "title": "Mode",
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "APPROVED_CARDS",
+              "NO_APPROVED_MODELS"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time",
+          "data_mode",
+          "generated_at",
+          "status",
+          "filters",
+          "items",
+          "next_cursor"
+        ],
+        "title": "ModelPage",
         "type": "object"
       },
       "Money": {
@@ -1658,6 +2215,11 @@
         ],
         "type": "string"
       },
+      "Ratio": {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+      },
       "Reason": {
         "enum": [
           "PAUSED",
@@ -1688,6 +2250,49 @@
         ],
         "title": "Relevance",
         "type": "string"
+      },
+      "ReliabilityBin": {
+        "additionalProperties": false,
+        "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          "lower": {
+            "$ref": "#/components/schemas/Ratio"
+          },
+          "mean_confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upper": {
+            "$ref": "#/components/schemas/Ratio"
+          }
+        },
+        "required": [
+          "lower",
+          "upper",
+          "count",
+          "mean_confidence",
+          "accuracy"
+        ],
+        "title": "ReliabilityBin",
+        "type": "object"
       },
       "ReportStatus": {
         "enum": [
@@ -2042,6 +2647,14 @@
         ],
         "type": "string"
       },
+      "Track": {
+        "enum": [
+          "MARKET_ONLY",
+          "AUGMENTED"
+        ],
+        "title": "Track",
+        "type": "string"
+      },
       "UTCQuery": {
         "format": "date-time",
         "type": "string"
@@ -2071,12 +2684,36 @@
         ],
         "type": "string"
       },
+      "deepnull__api__evaluation_read__Count__1": {
+        "maximum": 1000000000.0,
+        "minimum": 0.0,
+        "type": "integer"
+      },
+      "deepnull__api__evaluation_read__Count__2": {
+        "maximum": 1000000000.0,
+        "minimum": 2.0,
+        "type": "integer"
+      },
       "deepnull__api__forecast_history__FiniteNumber__1": {
         "type": "number"
       },
       "deepnull__api__forecast_history__FiniteNumber__2": {
         "maximum": 300.0,
         "minimum": -300.0,
+        "type": "number"
+      },
+      "deepnull__api__forecast_history__FiniteNumber__3": {
+        "minimum": 0.0,
+        "type": "number"
+      },
+      "deepnull__api__forecast_history__FiniteNumber__4": {
+        "maximum": 2.0,
+        "minimum": 0.0,
+        "type": "number"
+      },
+      "deepnull__api__forecast_history__FiniteNumber__5": {
+        "maximum": 1.0,
+        "minimum": 0.0,
         "type": "number"
       }
     },
@@ -2137,6 +2774,181 @@
           }
         },
         "summary": "Readiness"
+      }
+    },
+    "/v1/evaluation": {
+      "get": {
+        "operationId": "evaluation_reports_v1_evaluation_get",
+        "parameters": [
+          {
+            "description": "Inclusive UTC range start",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UTCQuery"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive UTC range start",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Exclusive UTC range end",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UTCQuery"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exclusive UTC range end",
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bundle_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Identifier"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bundle Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cohort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Cohort"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cohort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request-URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PrivateBearer": []
+          }
+        ],
+        "summary": "Evaluation Reports"
       }
     },
     "/v1/exports/forecasts.csv": {
@@ -2988,6 +3800,131 @@
           }
         ],
         "summary": "Series"
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "operationId": "model_cards_v1_models_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 768,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request-URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PrivateBearer": []
+          }
+        ],
+        "summary": "Model Cards"
       }
     },
     "/v1/news": {

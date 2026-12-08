@@ -20,6 +20,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from deepnull.api.access import Access
 from deepnull.api.cursor import CursorCodec
+from deepnull.api.evaluation_read import (
+    EvaluationPage,
+    EvaluationQuery,
+    EvaluationReadPort,
+    evaluation_page,
+)
 from deepnull.api.evidence_csv import (
     ExportQuery,
     ExportReadPort,
@@ -37,6 +43,7 @@ from deepnull.api.forecast_history import (
     forecast_page,
 )
 from deepnull.api.market import project
+from deepnull.api.models_read import ModelPage, ModelQuery, ModelReadPort, model_page
 from deepnull.api.news_read import NewsLinkPolicy, NewsPage, NewsQuery, NewsReadPort, news_page
 from deepnull.api.read_paging import ReadRefused
 from deepnull.api.schemas import (
@@ -110,6 +117,8 @@ def create_app(
     series_reader: SeriesReadPort | None = None,
     forecast_reader: ForecastReadPort | None = None,
     news_reader: NewsReadPort | None = None,
+    evaluation_reader: EvaluationReadPort | None = None,
+    model_reader: ModelReadPort | None = None,
     news_article_hosts: Mapping[str, frozenset[str]] | None = None,
     export_reader: ExportReadPort | None = None,
     cursor_codec: CursorCodec | None = None,
@@ -384,6 +393,36 @@ def create_app(
                 codec=cursor_codec,
                 policy=link_policy,
                 port=news_reader,
+            )
+        except ReadRefused:
+            raise
+        except Exception:
+            raise HTTPException(503) from None
+
+    @protected.get("/v1/evaluation")
+    def evaluation_reports(
+        request: Request, query: Annotated[EvaluationQuery, Query()]
+    ) -> EvaluationPage:
+        if len(request.query_params) != len(request.query_params.multi_items()):
+            raise HTTPException(422)
+        check_ready()
+        cut = now()
+        try:
+            return evaluation_page(query, cutoff=cut, data_mode=data_mode, port=evaluation_reader)
+        except ReadRefused:
+            raise
+        except Exception:
+            raise HTTPException(503) from None
+
+    @protected.get("/v1/models")
+    def model_cards(request: Request, query: Annotated[ModelQuery, Query()]) -> ModelPage:
+        if len(request.query_params) != len(request.query_params.multi_items()):
+            raise HTTPException(422)
+        check_ready()
+        cut = now()
+        try:
+            return model_page(
+                query, cutoff=cut, data_mode=data_mode, codec=cursor_codec, port=model_reader
             )
         except ReadRefused:
             raise
