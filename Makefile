@@ -66,7 +66,7 @@ check-container-db:
 	 $(COMPOSE) up --no-build --pull never --wait --wait-timeout 90 db; \
 	 $(COMPOSE) run --rm --no-deps --pull never db-roles; \
 	 $(COMPOSE) exec -T db createdb -U postgres -O deepnull_migrate deepnull_collectcheck_ci; \
-	 $(COMPOSE) exec -T db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "REVOKE ALL ON DATABASE deepnull_collectcheck_ci FROM PUBLIC" -c "GRANT CONNECT ON DATABASE deepnull_collectcheck_ci TO deepnull_worker"; \
+	 $(COMPOSE) exec -T db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "REVOKE ALL ON DATABASE deepnull_collectcheck_ci FROM PUBLIC" -c "GRANT CONNECT ON DATABASE deepnull_collectcheck_ci TO deepnull_worker, deepnull_api"; \
 	 $(COMPOSE) --profile checks run --rm --no-deps --pull never checks sh -ec \
 	   'cd /app; sha256sum --status -c /opt/checks-lock.sha256 || { echo "Lock changed; rebuild with make bootstrap-db" >&2; exit 2; }; python -m pytest $(PYTEST_FLAGS); coverage json -q -o /tmp/coverage.json; python -c "$$1" $(CRITICAL) < /tmp/coverage.json' sh '$(COVERAGE_GATE)'
 
