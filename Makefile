@@ -74,7 +74,7 @@ audit:
 	 $(RUN) pip-audit --disable-pip --require-hashes --progress-spinner off -r "$$d/requirements.txt"
 
 up: initialize-secrets
-	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) up --build --detach --wait --wait-timeout 150 db worker api
+	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) up --build --detach --wait --wait-timeout 150 db worker api-ingress
 
 migrate: initialize-secrets
 	$(COMPOSE) build migrate
@@ -86,11 +86,11 @@ down:
 	$(COMPOSE) --profile dashboard down --remove-orphans
 
 fixture-up: initialize-secrets
-	$(FIXTURE) up --build --detach --wait --wait-timeout 150 api
+	$(FIXTURE) up --build --detach --wait --wait-timeout 150 api-ingress
 	$(FIXTURE) run --rm --no-deps -e DEEPNULL_FIXTURE_MODE=true worker deepnull fixtures ingest
 
 fixture-down:
 	$(FIXTURE) down --remove-orphans
 
 dashboard-up: up
-	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) --profile dashboard up --build --detach dashboard
+	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) --profile dashboard up --build --detach --wait --wait-timeout 150 dashboard-ingress

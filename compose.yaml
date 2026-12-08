@@ -22,6 +22,43 @@ x-core: &core
   networks: [database]
   restart: "on-failure:3"
 
+# Docker does not publish ports for containers on internal-only bridges. The only
+# routable components are tiny fixed-destination TCP relays with NO app credentials
+# and no DB network. API, dashboard and worker retain default-deny external routing.
+x-ingress: &ingress
+  <<: *sandbox
+  image: haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61
+  user: "10001:10001"
+  networks: [ingress, api_clients]
+  restart: "on-failure:3"
+  cpus: 0.1
+  mem_limit: 64m
+  entrypoint: ["/bin/sh", "-ec"]
+  command:
+    - |
+      cat > /tmp/relay.cfg <<EOF_CFG
+      global
+        maxconn 64
+        nbthread 1
+      defaults
+        mode tcp
+        timeout connect 3s
+        timeout client 90s
+        timeout server 90s
+      resolvers docker
+        nameserver dns 127.0.0.11:53
+        hold valid 5s
+      listen local
+        bind :8080
+        server upstream $${UPSTREAM} resolvers docker init-addr libc,none
+      EOF_CFG
+      exec haproxy -W -db -f /tmp/relay.cfg
+  healthcheck:
+    test: ["CMD-SHELL", 'wget -qO /dev/null "http://127.0.0.1:8080$${READY_PATH}"']
+    interval: 3s
+    timeout: 2s
+    retries: 20
+
 x-migrator-env: &migrator-env
   DEEPNULL_DATABASE_URL: postgresql+psycopg://deepnull_migrate:${DEEPNULL_MIGRATE_PASSWORD:?run make bootstrap}@db:5432/${DEEPNULL_DB_NAME:-deepnull}
   DEEPNULL_PROFILE: ${DEEPNULL_PROFILE:-development}
@@ -181,7 +218,6 @@ services:
       DEEPNULL_READ_TOKEN: ${DEEPNULL_READ_TOKEN:?run make bootstrap}
       DEEPNULL_OPS_TOKEN: ${DEEPNULL_OPS_TOKEN:?run make bootstrap}
     command: [uvicorn, --factory, "deepnull.api.main:app_from_env", --host, "0.0.0.0", --port, "8000", --workers, "1", --no-access-log, --no-proxy-headers]
-    ports: ["127.0.0.1:${DEEPNULL_API_PORT:-8000}:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2).close()"]
       interval: 10s
@@ -190,6 +226,19 @@ services:
       start_period: 5s
     cpus: 0.75
     mem_limit: 512m
+
+  api-ingress:
+    <<: *ingress
+    depends_on: {api: {condition: service_healthy}}
+    environment: {UPSTREAM: "api:8000", READY_PATH: "/health/ready"}
+    ports: ["127.0.0.1:${DEEPNULL_API_PORT:-8000}:8080"]
+
+  dashboard-ingress:
+    <<: *ingress
+    profiles: [dashboard]
+    depends_on: {dashboard: {condition: service_started}}
+    environment: {UPSTREAM: "dashboard:8501", READY_PATH: "/_stcore/health"}
+    ports: ["127.0.0.1:${DEEPNULL_DASHBOARD_PORT:-8501}:8080"]
 
   dashboard:
     <<: *sandbox
@@ -204,7 +253,6 @@ services:
       DEEPNULL_API_URL: http://api:8000
       DEEPNULL_READ_TOKEN: ${DEEPNULL_READ_TOKEN:?run make bootstrap}
       STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
-    ports: ["127.0.0.1:${DEEPNULL_DASHBOARD_PORT:-8501}:8501"]
     restart: "on-failure:3"
     cpus: 0.5
     mem_limit: 768m
@@ -236,6 +284,7 @@ services:
     mem_limit: 1800m
 
 networks:
+  ingress: {driver: bridge}
   database: {internal: true}
   api_clients: {internal: true}
 
