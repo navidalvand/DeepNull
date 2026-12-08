@@ -206,10 +206,11 @@ def test_rejects_runtime_role_and_physically_authentic_database(
     try:
         with authentic.begin() as conn:
             assert conn.execute(
-                text("SELECT current_database()=:db AND NOT public.dn_fixture_db()"),
+                text("SELECT current_database()=:db"),
                 {"db": parsed.database},
             ).scalar_one()
             _migrate(conn)
+            assert conn.execute(text("SELECT public.dn_fixture_db()")).scalar_one() is False
         with pytest.raises(FixtureBoundaryError, match="dedicated fixture/test database"):
             demo.seed_fixture_archive(authentic)
         assert _counts(authentic) == (0,) * 9
