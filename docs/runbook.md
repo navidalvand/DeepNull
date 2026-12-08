@@ -21,3 +21,13 @@ Start with a disposable fixture environment, not a deployment database. Use the 
 4. Attest reader and migrated schema again on the restored target. Compare exact canonical quote rows, mode and negative privilege checks. A correct digest alone cannot verify the restored views, grants or data provenance.
 
 See [verification evidence](verification-report.md) for the executed database-only drill. Production artifact pairing, encryption, key recovery, point-in-time recovery, alert ownership and full RPO/RTO validation are not certified by that drill. No continuous data capture or performance SLO is certified by this runbook.
+
+## Local measured read workload
+
+The normal reader quota stays 60 requests per minute per authorized principal. For a deliberate localhost-only fixture measurement at 5 aggregate requests/sec you may set `DEEPNULL_API_REQUESTS_PER_MINUTE=360` on that disposable deployment; do not make a public deployment or lift authenticated bounds. The measured workload at 60/min was intentionally throttled by the configured policy, not hidden. Use `uv run --locked python tools/load_read_api.py --base-url http://127.0.0.1:18000 --data-mode FIXTURE` with the reader token in its environment, never a command-line URL. The measured subset covers latest status/market/forecast only, so it cannot pass the detail or whole deployment SLO.
+
+## Pinned fixture evaluation and calibration
+
+The repository's offline fixture benchmark writes real QA report bytes to stdout. Use their exact SHA-256 as `calibrate --run-id`, pass the original bytes with `--report`, and the same verified `--artifact-root`, `--dataset-id` and code revision. Add `--fixture --experiment E01` or `E02`. This evaluates only the disjoint fixture calibration block; it does not deploy the native model or score held-out labels.
+
+To display a completed synthetic benchmark, configure **only an explicitly isolated and migrated fixture API** with `DEEPNULL_FIXTURE_EVALUATION_REPORT` pointing to an operator-provided read-only local file, plus its exact `DEEPNULL_FIXTURE_EVALUATION_SHA256` and trusted UTC `DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT` captured at benchmark completion. In a container use a deliberate read-only mount of the one file. The default does not mount evidence. Use the dashboard's explicit old fixture-evaluation range (Jan 1–8, 2025). Authentic mode ignores fixture evaluation inputs. Native CatBoost container bytes include run metadata, so differing binary checksums across repetitions are not silently treated as identical; compare the separate semantic reproducibility digest.
