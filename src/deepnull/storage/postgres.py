@@ -14,7 +14,7 @@ from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
-SCHEMA_REVISION: Final = "p09_0009"
+SCHEMA_REVISION: Final = "p02_0010"
 FIXTURE_SOURCE: Final = "fixture:p01"
 
 # Deliberately ancient, synthetic QA points. They cannot represent today's market.
