@@ -71,9 +71,7 @@ def test_future_arrivals_never_revise_an_earlier_snapshot(
         )
 
     initial = make(1, 0, 100)
-    rows = [initial] + [
-        make(i + 2, delay, price) for i, (delay, price) in enumerate(future)
-    ]
+    rows = [initial] + [make(i + 2, delay, price) for i, (delay, price) in enumerate(future)]
     if reverse:
         rows.reverse()
     assert (
@@ -90,9 +88,7 @@ def test_future_arrivals_never_revise_an_earlier_snapshot(
 
 
 @given(st.integers(0, 10000), st.integers(0, 10000))
-def test_valid_probability_distribution_always_preserves_class_order(
-    a: int, b: int
-) -> None:
+def test_valid_probability_distribution_always_preserves_class_order(a: int, b: int) -> None:
     x, y = sorted((a, b))
     p = Probabilities(x / 10000, (y - x) / 10000, (10000 - y) / 10000)
     assert p.values() == (x / 10000, (y - x) / 10000, (10000 - y) / 10000)

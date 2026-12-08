@@ -82,13 +82,13 @@ def latest(
 
 def test_t01_exact_money_units_and_reference() -> None:
     assert canonical_unit(GOLD) is Unit.IRR_PER_GRAM
-    assert canonical_price(
-        Asset.USD_IRR_FREE, D("1.2345678901"), Unit.TMN_PER_USD
-    ) == D("12.345678901")
+    assert canonical_price(Asset.USD_IRR_FREE, D("1.2345678901"), Unit.TMN_PER_USD) == D(
+        "12.345678901"
+    )
     assert canonical_price(Asset.USDT_IRR, D("1.5"), Unit.TMN_PER_USDT) == 15
-    assert canonical_price(
-        Asset.XAUUSD_USD_PER_TROY_OZ, D("3000.1"), Unit.USD_PER_TROY_OZ
-    ) == D("3000.1")
+    assert canonical_price(Asset.XAUUSD_USD_PER_TROY_OZ, D("3000.1"), Unit.USD_PER_TROY_OZ) == D(
+        "3000.1"
+    )
     assert obs().price == D("12001")
     number = D("123456789012345678.1234567890")
     assert irr_to_toman(toman_to_irr(number)) == number
@@ -135,21 +135,13 @@ def test_t02_parse_explicit_calendar_zone_and_persian_digits() -> None:
     with pytest.raises(ValueError):
         parse_provider_time("2026-12-08 12:00", calendar="gregorian")
     with pytest.raises(ValueError):
-        parse_provider_time(
-            "1500-01-01 10:00:00", calendar="jalali", zone_name="Asia/Tehran"
-        )
+        parse_provider_time("1500-01-01 10:00:00", calendar="jalali", zone_name="Asia/Tehran")
     with pytest.raises(ValueError):
-        parse_provider_time(
-            "1404-12-30 10:00:00", calendar="jalali", zone_name="Asia/Tehran"
-        )
+        parse_provider_time("1404-12-30 10:00:00", calendar="jalali", zone_name="Asia/Tehran")
     with pytest.raises(ValueError):
-        parse_provider_time(
-            "2026-12-08 12:00Z", calendar="gregorian", zone_name="Asia/Tehran"
-        )
+        parse_provider_time("2026-12-08 12:00Z", calendar="gregorian", zone_name="Asia/Tehran")
     with pytest.raises(ValueError):
-        parse_provider_time(
-            "2026-12-08 12:00Z", calendar="gregorian", zone_name="Unknown/Zone"
-        )
+        parse_provider_time("2026-12-08 12:00Z", calendar="gregorian", zone_name="Unknown/Zone")
     with pytest.raises(ValueError):
         as_utc(T.replace(tzinfo=None))
 
@@ -159,12 +151,8 @@ def test_t02_dst_requires_unambiguous_event_and_uses_elapsed_horizon() -> None:
     for wall in ("2024-03-10 02:15", "2024-11-03 01:15"):
         with pytest.raises(ValueError):
             parse_provider_time(wall, calendar="gregorian", zone_name=zone)
-    first = parse_provider_time(
-        "2024-11-03 01:15-04:00", calendar="gregorian", zone_name=zone
-    )
-    second = parse_provider_time(
-        "2024-11-03 01:15-05:00", calendar="gregorian", zone_name=zone
-    )
+    first = parse_provider_time("2024-11-03 01:15-04:00", calendar="gregorian", zone_name=zone)
+    second = parse_provider_time("2024-11-03 01:15-05:00", calendar="gregorian", zone_name=zone)
     assert target_at(first.astimezone(ZoneInfo(zone))) == second
     assert FrozenClock(T).now() == T
     assert utc_iso(T.astimezone(ZoneInfo(zone))) == "2026-12-08T12:00:00Z"
@@ -187,9 +175,7 @@ def test_t03_log_classification_boundary() -> None:
     with pytest.raises(ValueError):
         classify_return(D(0), D("-0.002"))
     assert ForecastStatus.NO_SIGNAL.value not in {d.value for d in Direction}
-    assert (
-        next(iter(Reason)) is Reason.PAUSED and list(Reason)[-1] is Reason.MISSED_SLOT
-    )
+    assert next(iter(Reason)) is Reason.PAUSED and list(Reason)[-1] is Reason.MISSED_SLOT
 
 
 def test_t04_simplex_and_unique_argmax() -> None:
@@ -218,10 +204,7 @@ def test_availability_and_revision_no_resurrection() -> None:
     assert latest(base) == base
     assert latest(base, offset=300) == base
     assert latest(base, offset=301) is None
-    assert (
-        latest(replace(base, asset=Asset.USD_IRR_FREE, raw_unit=Unit.IRR_PER_USD))
-        is None
-    )
+    assert latest(replace(base, asset=Asset.USD_IRR_FREE, raw_unit=Unit.IRR_PER_USD)) is None
     assert latest(replace(base, source_id="other")) is None
     assert latest(replace(base, origin=DataOrigin.OBSERVED)) is None
     assert latest(replace(base, basis=AvailabilityBasis.CONSERVATIVE_ESTIMATE)) is None
@@ -232,10 +215,7 @@ def test_availability_and_revision_no_resurrection() -> None:
         )
         is not None
     )
-    assert (
-        latest(replace(base, basis=AvailabilityBasis.UNKNOWN), allow_estimates=True)
-        is None
-    )
+    assert latest(replace(base, basis=AvailabilityBasis.UNKNOWN), allow_estimates=True) is None
     revoked = replace(
         base,
         revision=2,
@@ -244,9 +224,7 @@ def test_availability_and_revision_no_resurrection() -> None:
     )
     assert latest(revoked, base) == base
     assert latest(revoked, base, offset=1) is None
-    assert (
-        latest(base, replace(base, revision=2, event_at=T + timedelta(days=1))) is None
-    )
+    assert latest(base, replace(base, revision=2, event_at=T + timedelta(days=1))) is None
     collision = replace(base, raw_value=D(5))
     with pytest.raises(ValueError):
         latest(base, collision)

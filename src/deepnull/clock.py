@@ -39,11 +39,7 @@ class FrozenClock:
 
 
 def as_utc(value: datetime) -> datetime:
-    if (
-        not isinstance(value, datetime)
-        or value.tzinfo is None
-        or value.utcoffset() is None
-    ):
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("timezone-aware datetime required")
     return value.astimezone(UTC)
 
@@ -68,9 +64,7 @@ def _localize(naive: datetime, zone: ZoneInfo) -> datetime:
         == naive
     }
     if len(candidates) != 1:
-        raise ValueError(
-            "ambiguous or nonexistent provider wall time; explicit offset required"
-        )
+        raise ValueError("ambiguous or nonexistent provider wall time; explicit offset required")
     return candidates.pop()
 
 
@@ -103,9 +97,7 @@ def parse_provider_time(
         raise ValueError("unknown provider timezone") from e
     if stamp.tzinfo is not None:
         instant = as_utc(stamp)
-        if zone and instant.astimezone(zone).replace(tzinfo=None) != stamp.replace(
-            tzinfo=None
-        ):
+        if zone and instant.astimezone(zone).replace(tzinfo=None) != stamp.replace(tzinfo=None):
             raise ValueError("provider offset conflicts with configured timezone")
         return instant
     if zone is None:

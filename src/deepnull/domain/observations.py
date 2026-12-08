@@ -70,10 +70,7 @@ class Observation:
         canonical_price(self.asset, self.raw_value, self.raw_unit)
         for key in ("event_at", "ingested_at", "available_at"):
             object.__setattr__(self, key, as_utc(getattr(self, key)))
-        if (
-            self.basis is AvailabilityBasis.LIVE_OBSERVED
-            and self.available_at < self.ingested_at
-        ):
+        if self.basis is AvailabilityBasis.LIVE_OBSERVED and self.available_at < self.ingested_at:
             raise ValueError("live availability cannot predate ingestion")
 
     @property

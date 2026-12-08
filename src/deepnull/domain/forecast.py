@@ -76,9 +76,7 @@ def classify_return(value: Decimal, delta: Decimal = DEFAULT_DELTA) -> Direction
     return Direction.FLAT
 
 
-def classify_prices(
-    base: Decimal, target: Decimal, delta: Decimal = DEFAULT_DELTA
-) -> Direction:
+def classify_prices(base: Decimal, target: Decimal, delta: Decimal = DEFAULT_DELTA) -> Direction:
     return classify_return(log_return(base, target), delta)
 
 
