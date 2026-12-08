@@ -233,6 +233,15 @@ def test_refuses_unpinned_inputs_and_unsupported_or_corrupt_fixture(source, monk
         _call(source)
 
 
+def test_core_calibration_rejects_new_news_variant_before_binding_or_dataset(source, monkeypatch):
+    for name in ("_read_report", "read_verified_dataset", "fit_catboost"):
+        monkeypatch.setattr(
+            harness, name, lambda *_, **__: pytest.fail("unsupported E03 reached core calibration")
+        )
+    with pytest.raises(FixtureCalibrationError, match="expected E01 or E02"):
+        _call(source, variant=CatBoostVariant.CROSS_MARKET_NEWS)
+
+
 def test_fails_closed_when_fixture_class_support_is_thin_or_native_bytes_disagree(
     source, monkeypatch
 ):

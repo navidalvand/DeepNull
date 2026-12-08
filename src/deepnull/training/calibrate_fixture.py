@@ -30,6 +30,7 @@ from deepnull.training.splits import FrozenSplits, SplitPolicy, freeze_splits
 _MAX_BENCHMARK_BYTES: Final = 512 * 1024
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 _MIN_FIXTURE_SUPPORT_PER_CLASS: Final = 3  # software fixture only, not a financial support floor
+_CORE_EXPERIMENTS: Final = (CatBoostVariant.GOLD_ONLY, CatBoostVariant.CROSS_MARKET)
 
 
 class FixtureCalibrationError(ValueError):
@@ -348,7 +349,12 @@ def _calibrate_fixture_native(
     code_commit: str,
 ) -> tuple[FixtureCalibrationResult, bytes]:
     """Private in-memory handoff; callers must preserve fixture and replay-only scope."""
-    if not isinstance(experiment, CatBoostVariant) or not bench._REV.fullmatch(code_commit):
+    if (
+        not isinstance(experiment, CatBoostVariant)
+        or experiment not in _CORE_EXPERIMENTS
+        or not isinstance(code_commit, str)
+        or not bench._REV.fullmatch(code_commit)
+    ):
         raise FixtureCalibrationError(
             "expected E01 or E02 and a pinned calibration code commit SHA"
         )

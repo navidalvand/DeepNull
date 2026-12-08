@@ -29,6 +29,7 @@ _MAX_NATIVE_BYTES = 64 * 1024 * 1024
 class CatBoostVariant(StrEnum):
     GOLD_ONLY = "E01"
     CROSS_MARKET = "E02"
+    CROSS_MARKET_NEWS = "E03"
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +73,21 @@ def _selection(schema: tuple[FeatureColumn, ...], variant: CatBoostVariant) -> _
             schema,
             frozenset({FeatureFamily.GOLD, FeatureFamily.CROSS_MARKET, FeatureFamily.ECONOMIC}),
             required=frozenset({FeatureFamily.GOLD, FeatureFamily.CROSS_MARKET}),
+        )
+    if variant is CatBoostVariant.CROSS_MARKET_NEWS:
+        return _Projection.select(
+            schema,
+            frozenset(
+                {
+                    FeatureFamily.GOLD,
+                    FeatureFamily.CROSS_MARKET,
+                    FeatureFamily.ECONOMIC,
+                    FeatureFamily.NEWS,
+                }
+            ),
+            required=frozenset(
+                {FeatureFamily.GOLD, FeatureFamily.CROSS_MARKET, FeatureFamily.NEWS}
+            ),
         )
     raise ValueError("unknown CatBoost variant")
 

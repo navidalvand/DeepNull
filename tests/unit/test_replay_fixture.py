@@ -18,6 +18,7 @@ from deepnull.features.labels import OutcomeStatus
 from deepnull.models.catboost import CatBoostVariant
 from deepnull.storage.manifests import canonical_json
 from deepnull.training import calibrate_fixture as calibration
+from deepnull.training import replay_fixture as replay_harness
 from deepnull.training.benchmark_fixture import run_fixture_benchmark
 from deepnull.training.replay_fixture import (
     FixtureReplayError,
@@ -55,7 +56,7 @@ def bundles(tmp_path_factory):
             experiment=variant,
             code_commit=_CODE,
         )
-        for variant in CatBoostVariant
+        for variant in (CatBoostVariant.GOLD_ONLY, CatBoostVariant.CROSS_MARKET)
     }
 
 
@@ -255,6 +256,27 @@ def test_tampered_receipt_never_becomes_a_real_model(bundles, key, value):
     b = bundles[CatBoostVariant.GOLD_ONLY]
     bad = _amend(b, lambda d: d.update({key: value}))
     with pytest.raises(FixtureReplayError, match="research-only fixture"):
+        _replay(bad)
+
+
+@pytest.mark.parametrize("experiment", ["E03", "E00", "e01", True])
+def test_non_core_receipt_refused_before_dependencies_model_binding_or_load(
+    bundles, monkeypatch, experiment
+):
+    b = bundles[CatBoostVariant.GOLD_ONLY]
+    bad = _amend(b, lambda doc: doc.update(experiment=experiment))
+    for name in ("load_native", "build_market_snapshot", "_digest_field"):
+        monkeypatch.setattr(
+            replay_harness,
+            name,
+            lambda *a, **k: pytest.fail("unsupported experiment reached replay"),
+        )
+    monkeypatch.setattr(
+        replay_harness.bench,
+        "_dependencies",
+        lambda: pytest.fail("unsupported receipt reached dependencies"),
+    )
+    with pytest.raises(FixtureReplayError, match="supports only E01 or E02 receipts"):
         _replay(bad)
 
 

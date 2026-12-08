@@ -190,10 +190,12 @@ def test_catboost_fixed_cpu_config_projection_determinism_and_native_roundtrip(
     estimator = fit_catboost(synthetic_training, variant)
     retrained = fit_catboost(synthetic_training, variant)
     fixture = FeatureMatrix(_COLUMNS, ((2.0, 1.0, 3.0, 10.0, None), (2.0, -1.0, None, None, 1.0)))
-    if variant is CatBoostVariant.GOLD_ONLY:
-        assert estimator.feature_names == (_GOLD.name,)
-    else:
-        assert estimator.feature_names == (_GOLD.name, _FX.name, _REF.name)
+    expected_columns = {
+        CatBoostVariant.GOLD_ONLY: (_GOLD.name,),
+        CatBoostVariant.CROSS_MARKET: (_GOLD.name, _FX.name, _REF.name),
+        CatBoostVariant.CROSS_MARKET_NEWS: (_GOLD.name, _FX.name, _REF.name, _NEWS.name),
+    }
+    assert estimator.feature_names == expected_columns[variant]
 
     before = estimator.predict_proba(fixture)
     logits = estimator.predict_logits(fixture)

@@ -227,6 +227,10 @@ def _read_binding(bundle: FixtureReplayBundle) -> _Binding:
         raise FixtureReplayError(
             "calibration receipt is missing, noncanonical or tampered"
         ) from exc
+    raw_experiment = report.get("experiment")
+    if not isinstance(raw_experiment, str) or raw_experiment not in calibration._CORE_EXPERIMENTS:
+        raise FixtureReplayError("fixture core replay supports only E01 or E02 receipts")
+    experiment = CatBoostVariant(raw_experiment)
     if (
         type(report.get("schema_version")) is not int
         or report["schema_version"] != 1
@@ -282,10 +286,6 @@ def _read_binding(bundle: FixtureReplayBundle) -> _Binding:
     tolerance = report.get("target_tolerance_seconds")
     fields = report.get("model_features")
     try:
-        raw_experiment = report.get("experiment")
-        if not isinstance(raw_experiment, str):
-            raise ValueError("unsupported fixture experiment")
-        experiment = CatBoostVariant(raw_experiment)
         if (
             type(inverse) not in (int, float)
             or type(tolerance) is not int
