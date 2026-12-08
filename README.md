@@ -58,4 +58,20 @@ uv run --locked --extra ml deepnull benchmark run --suite core --split dev --fix
   > "$WORK_DIR/benchmark.json"
 ```
 
+To verify calibration and issue a distinctly dated synthetic replay, keep using that same fixture directory and code revision:
+
+```sh
+RUN_ID=$(python3 -c 'from hashlib import sha256; import pathlib,sys; print(sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$WORK_DIR/benchmark.json")
+uv run --locked --extra ml deepnull calibrate --fixture --run-id "$RUN_ID" \
+  --report "$WORK_DIR/benchmark.json" --artifact-root "$WORK_DIR" \
+  --dataset-id "$DATASET_ID" --code-commit "$REVISION" > "$WORK_DIR/calibration.json"
+BUNDLE_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["reproducibility_sha256"])' "$WORK_DIR/calibration.json")
+uv run --locked --extra ml deepnull replay --fixture --bundle "$BUNDLE_ID" \
+  --synthetic-start 2025-01-15T08:00:00Z --run-id "$RUN_ID" \
+  --report "$WORK_DIR/benchmark.json" --artifact-root "$WORK_DIR" \
+  --dataset-id "$DATASET_ID" --code-commit "$REVISION" > "$WORK_DIR/replay.json"
+```
+
+The replay uses a later, separate synthetic cohort and records the matured synthetic outcome. It does not read holdout outcomes, install a serving bundle, change publication mode or measure market performance.
+
 Without `--fixture`, the core benchmark reports authentic-data admission blocked. The news and foundation benchmark commands report their verification gates rather than invent results. See [optional experiments](docs/optional-experiments.md).
