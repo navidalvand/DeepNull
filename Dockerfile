@@ -37,6 +37,9 @@ RUN sha256sum uv.lock > /opt/checks-lock.sha256
 
 FROM build AS dashboard-build
 RUN uv sync --locked --no-dev --extra dashboard --no-install-project --no-build
+# Streamlit 1.68 has no document-language setting. Localize only its static HTML
+# language tag for this Persian dashboard; fail closed if the pinned file drifts.
+RUN python -c 'from hashlib import sha256; from pathlib import Path; import streamlit; p=Path(streamlit.__file__).parent / "static/index.html"; b=p.read_bytes(); a=b"<html lang=\"en\">"; assert sha256(b).hexdigest()=="a24c5ac3c92bb555ffaad7351918ad29a9553e10a6daa775534be98bb9b4345a" and b.count(a)==1; p.write_bytes(b.replace(a, b"<html lang=\"fa\">", 1))'
 
 FROM build AS check-build
 RUN uv sync --locked --all-extras --group dev --no-install-project --no-build
