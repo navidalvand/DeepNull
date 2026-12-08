@@ -133,10 +133,11 @@ class ArchiveForecast(ReadDTO):
     def validate_evidence(self) -> Self:
         if (
             self.target_at - self.as_of != HORIZON
-            or not self.as_of <= self.issued_at < self.target_at
+            or self.issued_at < self.as_of
             or (self.reference_price_irr is None) != (self.reference_quote_at is None)
             or (self.reference_quote_at is not None and self.reference_quote_at > self.as_of)
-            or len(set(self.reason_codes)) != len(self.reason_codes)
+            or self.reason_codes
+            != tuple(reason for reason in Reason if reason in self.reason_codes)
         ):
             raise ValueError("Invalid archive forecast timing or evidence")
         if self.reference_price_irr is not None:
@@ -148,7 +149,8 @@ class ArchiveForecast(ReadDTO):
             raise ValueError("Invalid confidence or probability provenance")
         if self.status is ForecastStatus.SIGNAL:
             if (
-                p is None
+                self.issued_at >= self.target_at
+                or p is None
                 or self.direction is None
                 or self.direction is not p.unique_argmax
                 or self.reference_price_irr is None
@@ -157,6 +159,8 @@ class ArchiveForecast(ReadDTO):
                 raise ValueError("A historical signal requires complete approved evidence")
         elif self.direction is not None:
             raise ValueError("Only a recorded signal may expose a signal direction")
+        elif self.status is ForecastStatus.NO_SIGNAL and not self.reason_codes:
+            raise ValueError("Recorded abstention requires at least one reason")
         return self
 
 

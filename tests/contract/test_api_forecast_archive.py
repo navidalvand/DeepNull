@@ -424,3 +424,51 @@ def test_deployment_cursor_key_is_dedicated_and_invalid_config_stays_redacted(
     with TestClient(main.app_from_env()) as c:
         response = c.get(BASE, headers={"Authorization": f"Bearer {raw_token}"})
     assert response.status_code == 200 and response.json()["items"] == []
+
+
+def test_archived_late_abstention_visible_with_reason_but_late_signal_is_not() -> None:
+    abstention = row(15, status=ForecastStatus.NO_SIGNAL)
+    late = abstention.model_copy(
+        update={
+            "forecast": abstention.forecast.model_copy(
+                update={
+                    "issued_at": abstention.forecast.target_at + MIN,
+                    "reason_codes": (Reason.DEADLINE_EXCEEDED, Reason.MISSED_SLOT),
+                }
+            ),
+            "invalidations": (),
+        }
+    )
+    signal = row(16)
+    late_signal = signal.model_copy(
+        update={
+            "forecast": signal.forecast.model_copy(update={"issued_at": signal.forecast.target_at}),
+            "invalidations": (),
+        }
+    )
+    with _client(FakePort((late_signal, late))) as client:
+        abstained = client.get(f"{BASE}/{late.forecast.forecast_id}", headers=HEADERS)
+        invalid = client.get(f"{BASE}/{late_signal.forecast.forecast_id}", headers=HEADERS)
+    assert abstained.status_code == 200 and invalid.status_code == 503
+    f = abstained.json()["forecast"]
+    assert f["status"] == "NO_SIGNAL" and f["issued_at"] > f["target_at"]
+    assert f["direction"] is None and f["reason_codes"] == ["DEADLINE_EXCEEDED", "MISSED_SLOT"]
+
+
+@pytest.mark.parametrize(
+    "codes",
+    [
+        (),
+        (Reason.MISSED_SLOT, Reason.NO_APPROVED_MODEL),
+        (Reason.LOW_CONFIDENCE, Reason.LOW_CONFIDENCE),
+    ],
+)
+def test_archived_abstentions_require_unique_nonempty_canonical_reasons(
+    codes: tuple[Reason, ...],
+) -> None:
+    abstention = row(17, status=ForecastStatus.NO_SIGNAL)
+    altered = abstention.model_copy(
+        update={"forecast": abstention.forecast.model_copy(update={"reason_codes": codes})}
+    )
+    with _client(FakePort((altered,))) as client:
+        assert client.get(BASE, headers=HEADERS).status_code == 503
