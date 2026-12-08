@@ -60,7 +60,7 @@ CMD ["uvicorn", "--factory", "deepnull.api.main:app_from_env", "--host", "0.0.0.
 FROM app AS dashboard
 COPY --from=dashboard-build /opt/venv /opt/venv
 RUN python -c "import pyarrow, streamlit"
-CMD ["streamlit", "run", "src/deepnull/dashboard/main.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false"]
+CMD ["streamlit", "run", "src/deepnull/dashboard/main.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false", "--client.toolbarMode=viewer", "--client.showErrorDetails=none", "--client.disableDataExport=true"]
 
 FROM core AS checks
 COPY --from=check-build /opt/venv /opt/venv
