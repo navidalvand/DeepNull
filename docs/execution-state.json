@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Conclude exact post-lock receipt clock review and composed tests, then push verified dev checkpoint; keep genuine live writes disabled. Integrate independently verified default-off F01 display and protected PostgreSQL catalog/lifecycle snapshot read. Inspect p09_0009 fixture load after its actual END, separate 24h run still active.",
+  "next": "Finish exact ecf9990 integrated PG17/API suite and redacted history scan, push validated dev with a distinct hosted run while stable remains 64fce1b. Remaining executable work includes binding authorized original sidecars/immutable artifacts and documentation, not activating a live source or model. Retest load after actual END, keep 24h separate.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -64,9 +64,11 @@
     "Private source admission view and API projection integrated with no historical watermark-derived health. Full exact p09_0009 local PostgreSQL integration passed (1,456 tests, 0 skips).",
     "Offline protected candidate rehydration (157 focused passes) replays exact role/approval/maturity/immutable events without holding outcomes. Real evidence/store assembly and verified native artifacts/live health remain blocked; no transition invoked.",
     "Private fixed-role object loader validated with 137 focused independent security regressions. Real source/evidence, owner trust enrollment, dataset labels/approval and live rollback remains unauthenticated/disabled.",
-    "Private live receipt candidate integrated without runtime roles or live writes. Independent stale-snapshot reviews verified READ COMMITTED fences; 144 targeted actual PG tests passed. Actual rights, provider, credentials, lease and observation serving remain blocked."
+    "Private live receipt candidate integrated without runtime roles or live writes. Independent stale-snapshot reviews verified READ COMMITTED fences; 144 targeted actual PG tests passed. Actual rights, provider, credentials, lease and observation serving remain blocked.",
+    "Private live receipt mapping deadline validated after lock with a single exact stored DB timestamp; 146 focused PG/evidence checks passed, no live write role or provider path.",
+    "Protected PostgreSQL registry snapshot and in-memory observed quote path integrated default-off, independently reviewed; no genuine source, artifact authorization, active model or published forecast."
   ],
-  "local_checkpoint": "d320f4356ab09264ab38cad7242539baa3e26a31",
+  "local_checkpoint": "ecf9990b1d59ccbb71f406b3c39ca5eb224ab36b",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48181479119",
   "test_skips": 0,
@@ -80,7 +82,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
   "remote_dev": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
-  "last_progress_utc": "2026-12-08T23:01:12Z",
+  "last_progress_utc": "2026-12-08T23:02:15Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
