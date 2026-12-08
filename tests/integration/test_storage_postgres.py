@@ -59,9 +59,14 @@ def isolated(db: Engine) -> Iterator[Connection]:
 
 def test_g1_ready_and_rollback_at_last_write(db: Engine) -> None:
     assert is_ready(db)
-    with db.connect() as conn:
-        if conn.execute(text("SELECT count(*) FROM market_observations")).scalar_one():
-            pytest.skip("Rollback injection requires a pristine disposable database")
+    # The module fixture enforces a disposable database name before any DDL.
+    # Reset it through the real migration path so this test works in any suite order.
+    config = Config(str(ROOT / "alembic.ini"))
+    with db.begin() as conn:
+        config.attributes["connection"] = conn
+        command.downgrade(config, "base")
+        command.upgrade(config, "head")
+        assert conn.execute(text("SELECT count(*) FROM market_observations")).scalar_one() == 0
 
     def fail_commit(*args: object) -> None:
         raise RuntimeError("fixture-transaction-rollback-test")
