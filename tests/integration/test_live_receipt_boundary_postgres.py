@@ -203,8 +203,14 @@ def _refused(
 
 
 def test_private_acl_and_fixture_segregation(roles: Roles) -> None:
-    for engine in (roles.worker, roles.api):
+    for principal, engine in (("deepnull_worker", roles.worker), ("deepnull_api", roles.api)):
         with engine.connect() as conn:
+            # Exercise table ACLs themselves, even where the API's
+            # read-only transaction default would reject earlier. This
+            # affects only this disposable test transaction, not its login.
+            conn.exec_driver_sql("SET TRANSACTION READ WRITE")
+            assert conn.exec_driver_sql("SELECT session_user").scalar_one() == principal
+            assert conn.exec_driver_sql("SHOW transaction_read_only").scalar_one() == "off"
             for table in (_ADMISSIONS, _RECEIPTS):
                 _refused(conn, "42501", f"SELECT * FROM {table}")
                 _refused(conn, "42501", f"INSERT INTO {table} DEFAULT VALUES")
