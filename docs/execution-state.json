@@ -19,10 +19,13 @@
     "Integrated P01 role/error handling and CI/Compose evidence pending",
     "Source rights and authentic aligned historical availability not admitted"
   ],
-  "next": "Integrate the final storage and DevOps changes; run real DB/API/CLI tests and verify remote CI before G1 approval.",
+  "next": "Integrate Compose and pinned CI, run fresh-checkout quality and deployment checks, verify remote CI before recording G1. Preserve private COLLECT_ONLY operation.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "not_yet_verified",
-  "last_verified_push": "609b033"
+  "ci": "awaiting_integrated_workflow",
+  "last_verified_push": "609b033",
+  "last_integrated_test_commit": "54164fb",
+  "test_count": 108,
+  "local_fixture_integration": "PASS"
 }
