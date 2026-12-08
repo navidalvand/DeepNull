@@ -67,6 +67,24 @@ def _fixture_ingest() -> int:
     return 0
 
 
+def _fixture_archive_demo() -> int:
+    from deepnull.storage import make_engine
+    from deepnull.storage.fixture_archive import seed_fixture_archive
+    from deepnull.storage.forecast_ledger import FixtureLedgerError
+
+    deployment = load_deployment(os.environ)
+    if not deployment.fixture_mode or deployment.database_url is None:
+        raise ConfigError("archive demo requires an explicit fixture profile and migrator URL")
+    engine = make_engine(deployment.database_url.get_secret_value())
+    try:
+        print(json.dumps(seed_fixture_archive(engine), sort_keys=True))
+    except FixtureLedgerError:
+        raise ConfigError("archive demo requires the migrated synthetic fixture database") from None
+    finally:
+        engine.dispose()
+    return 0
+
+
 def _benchmark(opts: argparse.Namespace) -> int:
     unavailable = None
     if opts.split == "holdout":
@@ -123,7 +141,9 @@ def main(args: list[str] | None = None) -> int:
     )
     cfg.add_argument("--config", type=Path)
     fixture = commands.add_parser("fixtures", help="isolated fixture tools, never live market data")
-    fixture.add_subparsers(dest="fixture_command", required=True).add_parser("ingest")
+    fixture_commands = fixture.add_subparsers(dest="fixture_command", required=True)
+    fixture_commands.add_parser("ingest")
+    fixture_commands.add_parser("archive-demo", help="seed three expressly synthetic past outcomes")
     sources = commands.add_parser("sources", help="inspect market-source admission")
     probe = sources.add_subparsers(dest="source_command", required=True).add_parser(
         "probe", help="report bounded, pinned source-validation evidence without network access"
@@ -177,6 +197,8 @@ def main(args: list[str] | None = None) -> int:
             return 0
         if opts.command == "fixtures" and opts.fixture_command == "ingest":
             return _fixture_ingest()
+        if opts.command == "fixtures" and opts.fixture_command == "archive-demo":
+            return _fixture_archive_demo()
         if opts.command == "sources" and opts.source_command == "probe":
             load_config(opts.config)
             catalog = load_catalog(opts.registry)

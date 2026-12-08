@@ -125,3 +125,12 @@ def test_fixture_benchmark_output_is_canonical_json(
         == 0
     )
     assert capsys.readouterr().out == '{"data_mode":"FIXTURE","status":"RESEARCH_ONLY"}\n'
+
+
+def test_fixture_archive_demo_refuses_without_explicit_scope(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "false")
+    monkeypatch.delenv("DEEPNULL_DATABASE_URL", raising=False)
+    assert cli.main(["fixtures", "archive-demo"]) == 2
+    assert "explicit fixture profile" in capsys.readouterr().err

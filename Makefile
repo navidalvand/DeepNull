@@ -10,7 +10,7 @@ PYTEST_FLAGS := -o cache_dir=/tmp/pytest-deepnull --cov=deepnull --cov-branch --
 # Enforce line coverage independently of pytest-cov's combined line/branch score.
 COVERAGE_GATE := import json,sys; c=json.load(sys.stdin); s=c["totals"]; files=c["files"]; names=sys.argv[1:]; match=lambda n:[v["summary"] for k,v in files.items() if k.endswith(n)]; ok=lambda v,p:v["num_statements"]>0 and 100*v["covered_lines"]>=p*v["num_statements"]; bad=[n for n in names if len(match(n))!=1 or not ok(match(n)[0],90)]; print("Critical line coverage (90% each):", "FAIL "+", ".join(bad) if bad else "PASS"); sys.exit(bool(bad) or not ok(s,80))
 
-.PHONY: help bootstrap bootstrap-db initialize-secrets check check-static check-tests check-local-db check-container-db secrets audit up migrate down fixture-up fixture-down dashboard-up fixture-dashboard-up
+.PHONY: help bootstrap bootstrap-db initialize-secrets check check-static check-tests check-local-db check-container-db secrets audit up migrate down fixture-up fixture-down dashboard-up fixture-dashboard-up fixture-archive
 
 help:
 	@printf '%s\n' 'make bootstrap   Set up locked dependencies, local secrets and test image (requires uv, Python 3, Docker Engine 28+ with Compose v2).' \
@@ -21,6 +21,7 @@ help:
 	 'make down        Stop services, preserving data volumes.' \
 	 'make fixture-up  Start isolated test API at 127.0.0.1:18000 with labeled fixture rows.' \
 	 'make fixture-dashboard-up  Add its isolated Persian dashboard at 127.0.0.1:18501.' \
+	 'make fixture-archive  Seed the optional, distinctly dated QA archive only in fixture mode.' \
 	 'make dashboard-up  Add optional API-only dashboard at 127.0.0.1:8501.'
 
 # Only generate credentials on first setup; do not overwrite or echo an existing .env.
@@ -96,6 +97,9 @@ fixture-down:
 
 fixture-dashboard-up: fixture-up
 	$(FIXTURE) --profile dashboard up --build --detach --wait --wait-timeout 150 dashboard-ingress
+
+fixture-archive: fixture-up
+	$(FIXTURE) run --rm --no-deps -e DEEPNULL_FIXTURE_MODE=true migrate deepnull fixtures archive-demo
 
 dashboard-up: up
 	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) --profile dashboard up --build --detach --wait --wait-timeout 150 dashboard-ingress

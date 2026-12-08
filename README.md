@@ -24,10 +24,14 @@ Read service: `http://127.0.0.1:8000`. Health checks need no token; versioned re
 ```sh
 make fixture-up      # separate Compose project and database, at http://127.0.0.1:18000
 uv run --locked deepnull serve-check --url http://127.0.0.1:18000
+make fixture-dashboard-up  # separate Persian dashboard at http://127.0.0.1:18501
+make fixture-archive       # optional fixed-date synthetic archive; idempotent
 make fixture-down
 ```
 
 See `uv run --locked deepnull --help` for available engineering tools. This is not an approved release; additional CLI/API contracts are tracked in the ledger.
+
+The optional fixture archive is intentionally from January 1, 2000, not recent history. Use the UTC range `2000-01-01T00:00:00Z` through `2000-01-01T06:00:00Z` (exclusive) when retrieving it. Its three records deliberately distinguish pending, unresolved and resolved synthetic outcomes; none is a signal. New `.env` files include a dedicated cursor key. Existing installations can leave it unset or configure a separate 32-byte random key as 64 hex digits to enable continued pages. Never reuse read or operator tokens.
 
 ## Archive preflight (research development)
 
