@@ -1,0 +1,223 @@
+"""Private read API: liveness, DB readiness and the collect-only/fixture vertical slice."""
+
+import logging
+import os
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from time import monotonic
+from typing import Annotated, Any
+from urllib.parse import unquote_to_bytes
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from deepnull.api.access import Access
+from deepnull.api.market import project
+from deepnull.api.schemas import (
+    DataMode,
+    Error,
+    ErrorEnvelope,
+    Health,
+    LatestForecast,
+    LatestMarket,
+    MarketFilter,
+    MarketStatus,
+    TargetFilter,
+)
+
+logger = logging.getLogger(__name__)
+bearer = HTTPBearer(auto_error=False, scheme_name="PrivateBearer")
+_messages = {
+    400: ("INVALID_REQUEST", "Invalid request"),
+    401: ("UNAUTHENTICATED", "A valid bearer token is required"),
+    403: ("FORBIDDEN", "Insufficient permission"),
+    404: ("NOT_FOUND", "Resource not found"),
+    405: ("METHOD_NOT_ALLOWED", "Method not allowed"),
+    414: ("QUERY_TOO_LARGE", "Query exceeds the allowed size"),
+    422: ("INVALID_INPUT", "Request parameters are invalid"),
+    429: ("RATE_LIMITED", "Read request limit reached"),
+    500: ("INTERNAL_ERROR", "Request could not be completed"),
+    503: ("UNAVAILABLE", "Read service unavailable"),
+}
+
+
+def _error(request: Request, status: int, headers: Mapping[str, str] | None = None) -> JSONResponse:
+    code, message = _messages.get(status, ("HTTP_ERROR", "Request could not be completed"))
+    dto = ErrorEnvelope(
+        error=Error(code=code, message=message, request_id=request.state.request_id)
+    )
+    return JSONResponse(dto.model_dump(mode="json"), status_code=status, headers=headers)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def create_app(
+    *,
+    ready: Callable[[], bool],
+    fixture_reader: Callable[[], Sequence[Mapping[str, object]]] | None = None,
+    fixture_mode: bool = False,
+    read_token: str | None = None,
+    ops_token: str | None = None,
+    clock: Callable[[], datetime] = _utcnow,
+    shutdown: Callable[[], None] | None = None,
+    requests_per_minute: int = 60,
+    timer: Callable[[], float] = monotonic,
+) -> FastAPI:
+    """All external reads are injected. There is deliberately no publication/write port."""
+    access = Access(read_token, ops_token, requests_per_minute, timer)
+    data_mode: DataMode = "FIXTURE" if fixture_mode else "AUTHENTIC"
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            if shutdown is not None:
+                shutdown()
+
+    app = FastAPI(
+        title="DeepNull private read API",
+        version="1.0.0",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+    )
+
+    @app.middleware("http")
+    async def envelope(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        request.state.request_id = str(uuid4())
+        query: bytes = request.scope.get("query_string", b"")
+        response: Response
+        if len(query) > 2048:
+            response = _error(request, 414)
+        else:
+            try:
+                unquote_to_bytes(query).decode("utf-8", "strict")
+            except UnicodeDecodeError:
+                response = _error(request, 400)
+            else:
+                try:
+                    response = await call_next(request)
+                except Exception:
+                    # Do not let a request input/credential or a storage DSN enter logs.
+                    logger.error("Unhandled read error; request_id=%s", request.state.request_id)
+                    response = _error(request, 500)
+        response.headers["X-Request-ID"] = request.state.request_id
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        return _error(request, exc.status_code, exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request: Request, _: RequestValidationError) -> JSONResponse:
+        return _error(request, 422)
+
+    def authenticated(
+        request: Request,
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    ) -> None:
+        if len(request.headers.getlist("authorization")) != 1:
+            raise HTTPException(401, headers={"WWW-Authenticate": "Bearer"})
+        access.authorize(None if credentials is None else credentials.credentials)
+
+    def check_ready() -> None:
+        try:
+            healthy = ready()
+        except Exception:
+            healthy = False
+        if healthy is not True:
+            raise HTTPException(503)
+
+    def now() -> datetime:
+        result = clock()
+        if result.tzinfo is None or result.utcoffset() is None:
+            raise HTTPException(503)
+        return result.astimezone(UTC)
+
+    @app.get("/health/live")
+    def live() -> Health:
+        return Health(status="live")
+
+    @app.get("/health/ready", responses={503: {"model": ErrorEnvelope}})
+    def readiness() -> Health:
+        check_ready()
+        return Health(status="ready")
+
+    protected = APIRouter(
+        dependencies=[Depends(authenticated)],
+        responses={
+            status: {"model": ErrorEnvelope} for status in (400, 401, 414, 422, 429, 500, 503)
+        },
+    )
+
+    @protected.get("/openapi.json", include_in_schema=False)
+    def openapi() -> dict[str, Any]:
+        return app.openapi()
+
+    @protected.get("/v1/status")
+    def status(_: Annotated[TargetFilter, Query()]) -> MarketStatus:
+        check_ready()
+        return MarketStatus(
+            server_time=now(),
+            data_mode=data_mode,
+            source_degradation=["FIXTURE_ONLY" if fixture_mode else "NO_ADMITTED_SOURCE"],
+        )
+
+    @protected.get("/v1/forecast/latest")
+    def latest_forecast(_: Annotated[TargetFilter, Query()]) -> LatestForecast:
+        check_ready()
+        return LatestForecast(server_time=now(), data_mode=data_mode)
+
+    @protected.get("/v1/market/latest")
+    def latest_market(filters: Annotated[MarketFilter, Query()]) -> LatestMarket:
+        check_ready()
+        cutoff = now()
+        try:
+            rows: Sequence[Mapping[str, object]] = ()
+            if fixture_mode:
+                if fixture_reader is None:
+                    raise ValueError("fixture storage is unavailable")
+                rows = fixture_reader()
+            items = project(rows, filters.assets, cutoff)
+        except Exception:
+            raise HTTPException(503) from None
+        return LatestMarket(server_time=cutoff, data_mode=data_mode, items=items)
+
+    app.include_router(protected)
+    return app
+
+
+def app_from_env() -> FastAPI:
+    """Process composition root for uvicorn --factory deepnull.api.main:app_from_env."""
+    from deepnull.config import load_deployment
+    from deepnull.storage import is_ready, make_engine, read_fixture_latest
+
+    settings = load_deployment(os.environ)
+    read = settings.read_token.get_secret_value() if settings.read_token else None
+    ops = settings.ops_token.get_secret_value() if settings.ops_token else None
+    if settings.database_url is None:
+        return create_app(
+            ready=lambda: False, fixture_mode=settings.fixture_mode, read_token=read, ops_token=ops
+        )
+    engine = make_engine(settings.database_url.get_secret_value())
+    return create_app(
+        ready=lambda: is_ready(engine),
+        fixture_mode=settings.fixture_mode,
+        fixture_reader=(lambda: read_fixture_latest(engine)) if settings.fixture_mode else None,
+        read_token=read,
+        ops_token=ops,
+        shutdown=engine.dispose,
+    )
