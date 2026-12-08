@@ -13,7 +13,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from sqlalchemy import Connection, Engine, create_engine, make_url, text
 from sqlalchemy.exc import SQLAlchemyError
 
-SCHEMA_REVISION: Final = "p02_0002"
+SCHEMA_REVISION: Final = "p03_0003"
 FIXTURE_SOURCE: Final = "fixture:p01"
 
 # Deliberately ancient, synthetic QA points. They cannot represent today's market.
