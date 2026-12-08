@@ -20,7 +20,7 @@ from deepnull.domain.forecast import Direction, Probabilities
 from deepnull.models.baseline import CLASS_ORDER
 from deepnull.training.splits import FrozenSplits
 
-_SCHEMA: Final = "deepnull.temperature-scaling.v1"
+_SCHEMA: Final = "deepnull.temperature-scaling.v2"
 _MAX_CALIBRATION_ROWS: Final = 150_000
 _MAX_LOGIT: Final = 1_000_000
 _MIN_INVERSE_TEMPERATURE: Final = 0.05
@@ -125,6 +125,7 @@ class CalibrationFit:
     calibration_last: datetime
     latest_label_available_at: datetime
     holdout_start: datetime
+    embargo_minutes: int
     rows: int
     class_counts: tuple[int, int, int]
     min_per_class: int
@@ -149,6 +150,8 @@ class CalibrationFit:
                 "calibration_last": utc_iso(self.calibration_last),
                 "latest_label_available_at": utc_iso(self.latest_label_available_at),
                 "holdout_start_exclusive": utc_iso(self.holdout_start),
+                "embargo_minutes": self.embargo_minutes,
+                "label_availability_rule": "strictly-before-holdout-start-minus-embargo",
                 "rows": self.rows,
                 "class_counts": self.class_counts,
                 "min_per_class": self.min_per_class,
@@ -221,7 +224,7 @@ def fit_temperature(
     Every retained origin must be present; no choosing a subset based on labels
     or failure to predict. The final fit and calibration periods are distinct,
     both embargoed from their next partition, and all exact calibration outcome
-    revisions must mature and be available strictly before the holdout begins.
+    revisions must mature and leave a full embargo before the holdout begins.
     Holdout *calendar metadata* is accepted solely to enforce separation.
 
     `min_per_class` is a preregistered support floor, not a significance/admission
@@ -263,7 +266,7 @@ def fit_temperature(
             (i and row.as_of <= rows[i - 1].as_of)
             or holdout.first - row.as_of <= embargo
             or row.label_available_at - row.as_of < maturity
-            or row.label_available_at >= holdout.first
+            or holdout.first - row.label_available_at <= embargo
         ):
             raise ValueError("calibration revision timing violates chronology, maturity or embargo")
 
@@ -309,6 +312,7 @@ def fit_temperature(
         calibration_last=rows[-1].as_of,
         latest_label_available_at=latest_label,
         holdout_start=holdout.first,
+        embargo_minutes=splits.policy.embargo_minutes,
         rows=len(rows),
         class_counts=(counts[0], counts[1], counts[2]),
         min_per_class=min_per_class,

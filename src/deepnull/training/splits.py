@@ -78,7 +78,7 @@ class Partition:
     boundary: datetime  # first raw origin of the next chronological partition
     embargoed: int  # origin + embargo >= next boundary (includes target overlap)
     unresolved: int  # no known outcome revision availability
-    late: int  # frozen revision only became available at or after the boundary
+    late: int  # frozen revision available at or after boundary minus embargo
 
     def _record(self) -> dict[str, object]:
         return {
@@ -128,7 +128,8 @@ class FrozenSplits:
         """Versioned canonical bytes; store immutably with the pinned dataset, code and config."""
         return _canonical(
             {
-                "schema": "deepnull.temporal-split.v1",
+                "schema": "deepnull.temporal-split.v2",
+                "label_availability_rule": "strictly-before-next-boundary-minus-embargo",
                 "dataset_sha256": self.dataset_sha256,
                 "data_mode": self.data_mode,
                 "eligible_origins_sha256": self.origins_sha256,
@@ -174,7 +175,9 @@ def freeze_splits(
 
     Allocate each reserved percentage by rounding up; divide the remaining development indices
     into folds+1 chronological blocks. The first is a warm-up. No resampling, automatic boundary
-    shifts or fallback to another split if data are insufficient. Fit transforms on train only.
+    shifts or fallback to another split if data are insufficient. For each pre-holdout
+    partition the full embargo must follow the actual label-revision availability,
+    not just the origin. Fit transforms on train only.
     """
     if not re.fullmatch(r"[0-9a-f]{64}", dataset_sha256):
         raise ValueError("expected canonical dataset SHA-256")
@@ -210,7 +213,7 @@ def freeze_splits(
                 embargoed += 1
             elif origin not in known:
                 unresolved += 1
-            elif known[origin] >= boundary:
+            elif boundary - known[origin] <= embargo:
                 late += 1
             else:
                 kept.append(origin)

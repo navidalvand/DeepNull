@@ -33,23 +33,27 @@ def build(origins: list[datetime], metadata: Mapping[datetime, datetime], **kwar
 
 
 def test_five_folds_refit_calibration_and_sealed_tail():
-    ts = grid(200, 30)  # 130 dev, 30 calibration, 40 sealed; two trailing 30m rows purged
+    ts = grid(
+        200, 30
+    )  # 130 dev, 30 calibration, 40 sealed; two near origins and two late labels excluded
     plan = build(ts, resolved(ts))
     assert len(plan.folds) == 5
     assert plan.holdout.count == 40
     assert (plan.holdout.first, plan.holdout.last) == (ts[160], ts[199])
-    assert plan.calibration.origins == tuple(ts[130:158])
-    assert plan.calibration.embargoed == 2
-    assert plan.final_fit.origins == tuple(ts[:128])
-    assert plan.folds[0].train.origins == tuple(ts[:19])
-    assert plan.folds[0].validation.origins == tuple(ts[21:41])
+    assert plan.calibration.origins == tuple(ts[130:156])
+    assert (plan.calibration.embargoed, plan.calibration.late) == (2, 2)
+    assert plan.final_fit.origins == tuple(ts[:126])
+    assert plan.folds[0].train.origins == tuple(ts[:17])
+    assert plan.folds[0].validation.origins == tuple(ts[21:39])
     assert plan.folds[-1].validation.boundary == ts[130]
     manifest = json.loads(plan.manifest_bytes())
+    assert manifest["schema"] == "deepnull.temporal-split.v2"
+    assert manifest["label_availability_rule"] == "strictly-before-next-boundary-minus-embargo"
     assert manifest["class_order"] == ["UP", "FLAT", "DOWN"]
     assert manifest["data_mode"] == "FIXTURE"
     assert set(manifest["sealed_holdout"]) == {"count", "first", "last", "origins_sha256"}
     assert manifest["calibration"]["raw_count"] == 30
-    assert manifest["calibration"]["last_to_boundary_us"] == 90 * 60 * 1_000_000
+    assert manifest["calibration"]["last_to_boundary_us"] == 150 * 60 * 1_000_000
     assert plan.sha256 == hashlib.sha256(plan.manifest_bytes()).hexdigest()
     with pytest.raises(FrozenInstanceError):
         plan.holdout.count = 0
@@ -89,13 +93,37 @@ def test_equality_overlap_and_late_revisions_purged_not_moved_or_imputed():
     meta[ts[602]] = next_start + MINUTE
     del meta[ts[603]]
     p = build(ts, meta).final_fit
-    assert (p.late, p.unresolved, p.embargoed) == (2, 1, 13)
-    assert ts[636] == p.origins[-1]
+    assert (p.late, p.unresolved, p.embargoed) == (15, 1, 13)
+    assert ts[623] == p.origins[-1]
     assert not set(ts[601:604]) & set(p.origins)
     assert ts[637] not in p.origins
     # An entire dataset with an unresolved calibration block must fail, not shift the holdout.
     with pytest.raises(ValueError, match="empty chronological partition"):
         build(ts, {t: v for t, v in meta.items() if t < next_start})
+
+
+@pytest.mark.parametrize("boundary_index", [650, 800])
+def test_exact_release_embargo_excludes_equality_but_allows_one_microsecond_earlier(
+    boundary_index: int,
+):
+    ts = grid(1000, 5)
+    holdout = ts[800]
+    meta = resolved(ts[:800])
+    boundary = ts[boundary_index]
+    before, exact, after = ts[boundary_index - 61 : boundary_index - 58]
+    label_cutoff = boundary - 65 * MINUTE
+    one_us = timedelta(microseconds=1)
+    meta.update({before: label_cutoff - one_us, exact: label_cutoff, after: label_cutoff + one_us})
+    # Origin purge stays independent even if there is no label at that origin.
+    del meta[ts[boundary_index - 13]]
+    original = build(ts, GuardedMetadata(holdout, resolved(ts[:800])))
+    revised = build(ts, GuardedMetadata(holdout, meta))
+    field = "calibration" if boundary_index == 800 else "final_fit"
+    previous, actual = getattr(original, field), getattr(revised, field)
+    assert before in actual.origins and exact not in actual.origins and after not in actual.origins
+    assert actual.late == previous.late + 2
+    assert actual.embargoed == previous.embargoed and actual.unresolved == previous.unresolved
+    assert revised.holdout == original.holdout
 
 
 def test_conservative_late_correction_affects_only_usable_folds():
@@ -186,10 +214,10 @@ def test_irregular_grid_no_train_or_validation_dependency_crosses_its_boundary(
     ts = [BASE]
     for step in steps:
         ts.append(ts[-1] + step * MINUTE)
-    # Keep a punctual anchor every seventh origin so *every* generated block has a
+    # Keep a punctual anchor every sixth origin so *every* generated block has a
     # nonempty solution, even if all other revisions arrive several hours late.
     meta = {
-        t: t + (65 + (delays[i % len(delays)] if i % 7 else 0)) * MINUTE for i, t in enumerate(ts)
+        t: t + (65 + (delays[i % len(delays)] if i % 6 else 0)) * MINUTE for i, t in enumerate(ts)
     }
     policy = SplitPolicy(folds=3, embargo_minutes=embargo)
     plan = build(ts, meta, policy=policy)
@@ -213,7 +241,12 @@ def test_irregular_grid_no_train_or_validation_dependency_crosses_its_boundary(
         *(f.train for f in plan.folds),
         *(f.validation for f in plan.folds),
     ):
-        assert all(t + embargo * MINUTE < p.boundary and meta[t] < p.boundary for t in p.origins)
+        assert all(
+            p.boundary - meta[t] > embargo * MINUTE
+            and p.boundary - t > embargo * MINUTE
+            and meta[t] - t >= 65 * MINUTE
+            for t in p.origins
+        )
         assert tuple(sorted(set(p.origins))) == p.origins
 
 
@@ -239,3 +272,11 @@ def test_unbounded_input_is_stopped_before_any_label_lookup():
             data_mode="FIXTURE",
             label_available_at=GuardedMetadata(BASE, {}),
         )
+
+
+def test_early_calendar_large_embargo_does_not_underflow_timestamp():
+    start = datetime.min.replace(tzinfo=UTC)
+    ts = [start + 30 * MINUTE * i for i in range(200)]
+    maximum_embargo = timedelta.max // MINUTE
+    with pytest.raises(ValueError, match="empty chronological partition"):
+        build(ts, resolved(ts), policy=SplitPolicy(embargo_minutes=maximum_embargo))

@@ -28,7 +28,7 @@ _MATURITY = timedelta(minutes=65)
 @pytest.fixture
 def splits() -> FrozenSplits:
     start = datetime(2030, 1, 1, tzinfo=UTC)
-    origins = tuple(start + timedelta(hours=2 * i) for i in range(120))
+    origins = tuple(start + timedelta(hours=3 * i) for i in range(120))
     held_out = origins[-24:]
 
     class CalibrationAndDevelopmentOnly(dict[datetime, datetime]):
@@ -93,10 +93,13 @@ def test_reproducibility_provenance_and_canonical_manifest(splits: FrozenSplits)
     assert fitted.dataset_sha256 == _DATA_SHA and fitted.split_sha256 == splits.sha256
     assert fitted.model_sha256 == _MODEL_SHA and fitted.class_counts == (6, 6, 6)
     assert fitted.fit_last < fitted.calibration_start <= fitted.calibration_first
-    assert fitted.calibration_last <= fitted.latest_label_available_at < fitted.holdout_start
+    assert fitted.calibration_last <= fitted.latest_label_available_at
+    assert fitted.holdout_start - fitted.latest_label_available_at > _MATURITY
     assert fitted.latest_label_available_at == fitted.calibration_last + _MATURITY
     payload = json.loads(fitted.manifest_bytes())
-    assert payload["schema"] == "deepnull.temperature-scaling.v1"
+    assert payload["schema"] == "deepnull.temperature-scaling.v2"
+    assert payload["embargo_minutes"] == 65
+    assert payload["label_availability_rule"] == "strictly-before-holdout-start-minus-embargo"
     assert payload["class_order"] == ["UP", "FLAT", "DOWN"]
     assert payload["data_mode"] == "FIXTURE" and payload["rows"] == 18
     assert payload["at_search_bound"] is False
@@ -206,6 +209,17 @@ def test_refuses_label_availability_at_holdout_or_before_resolver_maturity(
         )
     with pytest.raises(ValueError, match="revision timing"):
         _fit(splits, (*rows[:-1], replace(rows[-1], label_available_at=splits.holdout.first)))
+
+
+def test_latest_calibration_revision_has_the_entire_holdout_embargo(splits: FrozenSplits):
+    rows = _rows(splits)
+    cutoff = splits.holdout.first - _MATURITY
+    one_us = timedelta(microseconds=1)
+    earlier = replace(rows[-1], label_available_at=cutoff - one_us)
+    assert _fit(splits, (*rows[:-1], earlier)).latest_label_available_at == cutoff - one_us
+    for late in (cutoff, cutoff + one_us):
+        with pytest.raises(ValueError, match="revision timing"):
+            _fit(splits, (*rows[:-1], replace(rows[-1], label_available_at=late)))
 
 
 def test_refuses_temporal_inconsistencies_in_claimed_frozen_partition(splits: FrozenSplits) -> None:
