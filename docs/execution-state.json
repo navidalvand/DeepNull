@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Local repeat four-route fixture load completed with 3,000/3,000 and p95 34.16ms. Wait for exact hosted ac54a6d before promoting. Integrate independently reviewed synthetic-only operator export and metadata-only split commitment. Separate 24h fixture run still not complete; no actual source coverage/rights.",
+  "next": "Local 1bbdb0b complete regression (incl configured fixture-operator CSV) running. Review metadata-only split commitment before merging. Wait for old exact ac54a6d hosted before promoting, then push vetted next dev. Separate 24-hour fixture soak still needs actual END.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -69,9 +69,10 @@
     "Protected PostgreSQL registry snapshot and in-memory observed quote path integrated default-off, independently reviewed; no genuine source, artifact authorization, active model or published forecast.",
     "Exact integrated ecf9990 source passed 1,592 local signed DB checks and actual 3-viewport keyboard/currency/provenance fixture smoke. Offline actual registered-source audit blocked for required canonical source admission and aligned point-in-time data; no network.",
     "Offline signed sidecar audit validated exact commitments before reading only the bounded aggregate summaries; no real approvals, health or activation.",
-    "Repeat p09_0009 local fixture load validated 3,000/3,000 HTTP success, 34.16ms aggregate p95; actual durable detail 39.30ms p95, narrow pattern at 360/min. No whole-deployment/finance/soak pass."
+    "Repeat p09_0009 local fixture load validated 3,000/3,000 HTTP success, 34.16ms aggregate p95; actual durable detail 39.30ms p95, narrow pattern at 360/min. No whole-deployment/finance/soak pass.",
+    "Strict fixture-only export now wired only for a physically separate fixture deployment and distinct ops token; specialist 68 related PG tests, exact factory/combined regression pending. No authentic exports."
   ],
-  "local_checkpoint": "97e6403c591fa04006578c9b69963bc9ebee9a40",
+  "local_checkpoint": "1bbdb0bfc27ff1740f204c14a894619ba9420ab3",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48181479119",
   "test_skips": 0,
@@ -85,7 +86,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
   "remote_dev": "ac54a6ded4c7f8a42615c4f3abf7a4cf86c4bb0c",
-  "last_progress_utc": "2026-12-08T23:06:18Z",
+  "last_progress_utc": "2026-12-08T23:07:36Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",

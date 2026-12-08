@@ -56,3 +56,9 @@ uv run --locked python tools/soak_fixture.py --url http://127.0.0.1:18000 \
 ```
 
 Select process roots visible in the sampling namespace; do not infer host visibility from container PID values. Read the final `END` and elapsed time. Missing final evidence, a stopped machine, partial process visibility or a gate failure is not a pass. The utility checks fixed fixture routes and samples visible process-tree RSS, not its inter-sample peak, whole-deployment memory, actual eligible market uptime, latency under load, or financial readiness.
+
+## Operator CSV in the isolated fixture preview
+
+After `make fixture-archive`, the physically separate fixture API can return the synthetic history summary at `GET /v1/exports/forecasts.csv?from=2000-01-01T00:00:00Z&to=2000-01-01T06:00:00Z`. The client must use **its fixture operator token** as an Authorization bearer header. The ordinary reader token is denied; never put the operator token in a URL, screenshot, command history or browser dashboard configuration. The default authentic API has no export reader and refuses export even when the caller can authenticate as an operator.
+
+The selected fixture window is bounded and returns all matching records or no CSV, with a maximum of 200 rows. The CSV's first columns explicitly identify synthetic mode/cohort. It includes immutable forecast/outcome state and revision only, not raw provider data or a market claim. Use UTC bounds and narrower windows if refused.
