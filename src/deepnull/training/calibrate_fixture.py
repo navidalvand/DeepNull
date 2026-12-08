@@ -239,7 +239,7 @@ def _execute(
     benchmark_sha256: str,
     experiment: CatBoostVariant,
     code_commit: str,
-) -> FixtureCalibrationResult:
+) -> tuple[FixtureCalibrationResult, bytes]:
     plan, rows, recipes = _partitions(artifact, records)
     expected = _expected_fields(artifact, recipes, plan)
     benchmark_commit = report_in.get("code_commit")
@@ -318,6 +318,8 @@ def _execute(
         "dependencies": expected["dependencies"],
         "dataset_id": artifact.dataset_id,
         "split_sha256": plan.sha256,
+        "sealed_holdout_last": utc_iso(plan.holdout.last),
+        "target_tolerance_seconds": artifact.manifest.provenance.target_tolerance_seconds,
         "fit": bench._fold_metadata(plan.final_fit, y_train),
         "calibration": {
             key: value for key, value in calibration_details.items() if key != "model_sha256"
@@ -333,10 +335,10 @@ def _execute(
         "native_byte_reproducibility": "NOT_GUARANTEED_CATBOOST_EMBEDS_RUN_METADATA",
         "reproducibility_sha256": replay_sha,
     }
-    return FixtureCalibrationResult(canonical_json(output), model_sha, replay_sha)
+    return FixtureCalibrationResult(canonical_json(output), model_sha, replay_sha), cbm
 
 
-def calibrate_fixture(
+def _calibrate_fixture_native(
     artifact_root: Path,
     dataset_id: str,
     *,
@@ -344,8 +346,8 @@ def calibrate_fixture(
     benchmark_sha256: str,
     experiment: CatBoostVariant,
     code_commit: str,
-) -> FixtureCalibrationResult:
-    """Calibrate only native E01/E02 fixture models from independently pinned input bytes."""
+) -> tuple[FixtureCalibrationResult, bytes]:
+    """Private in-memory handoff; callers must preserve fixture and replay-only scope."""
     if not isinstance(experiment, CatBoostVariant) or not bench._REV.fullmatch(code_commit):
         raise FixtureCalibrationError(
             "expected E01 or E02 and a pinned calibration code commit SHA"
@@ -367,3 +369,24 @@ def calibrate_fixture(
         raise FixtureCalibrationError(
             "cannot load verified fixture or native locked ml dependencies"
         ) from exc
+
+
+def calibrate_fixture(
+    artifact_root: Path,
+    dataset_id: str,
+    *,
+    benchmark_report: bytes,
+    benchmark_sha256: str,
+    experiment: CatBoostVariant,
+    code_commit: str,
+) -> FixtureCalibrationResult:
+    """Calibrate only native E01/E02 fixture models from independently pinned input bytes."""
+    result, _ = _calibrate_fixture_native(
+        artifact_root,
+        dataset_id,
+        benchmark_report=benchmark_report,
+        benchmark_sha256=benchmark_sha256,
+        experiment=experiment,
+        code_commit=code_commit,
+    )
+    return result
