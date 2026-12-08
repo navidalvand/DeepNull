@@ -173,19 +173,22 @@ def _state(error: pytest.ExceptionInfo[DBAPIError], expected: str) -> None:
 
 def test_sealed_calendars_have_point_in_time_version_and_exact_scope(fixture_db: Engine) -> None:
     with _rollback(fixture_db) as conn:
-        old = _version(conn, _T - timedelta(days=1))
-        later = _version(conn, _T + timedelta(minutes=30))
-        _session(conn, old)
-        _session(conn, old, start=_T + _H, end=_T + 2 * _H, state="UNKNOWN")
-        _session(conn, old, source=_FIXTURE, state="CLOSED")
-        _session(conn, later, state="CLOSED")
         query = text("""
             SELECT calendar_version FROM deepnull_private.market_calendar_versions
             WHERE sealed_at IS NOT NULL AND origin_kind='FIXTURE' AND known_at<=:at
             ORDER BY known_at DESC LIMIT 1
         """)
         cutoff = _T + timedelta(minutes=10)
-        assert not conn.execute(query, {"at": cutoff}).scalar_one_or_none()
+        previously_visible = conn.execute(query, {"at": cutoff}).scalar_one_or_none()
+        old = _version(conn, _T - timedelta(days=1))
+        later = _version(conn, _T + timedelta(minutes=30))
+        _session(conn, old)
+        _session(conn, old, start=_T + _H, end=_T + 2 * _H, state="UNKNOWN")
+        _session(conn, old, source=_FIXTURE, state="CLOSED")
+        _session(conn, later, state="CLOSED")
+        # Another fixture suite may already have sealed an older demo version.
+        # This version must not change point-in-time selection until it seals.
+        assert conn.execute(query, {"at": cutoff}).scalar_one_or_none() == previously_visible
         conn.execute(
             text("""
             UPDATE deepnull_private.market_calendar_versions SET sealed_at=clock_timestamp()
