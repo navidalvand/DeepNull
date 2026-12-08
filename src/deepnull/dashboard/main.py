@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 import httpx
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 
 from deepnull.api.forecast_history import (
     ArchivedOutcome,
@@ -231,7 +232,12 @@ def _cohorts_match(status: MarketStatus | None, response: Envelope | ForecastPag
 
 
 def _render_quote(
-    asset: Asset, quote: MissingQuote | FixtureQuote | None, market: LatestMarket, *, in_toman: bool
+    asset: Asset,
+    quote: MissingQuote | FixtureQuote | None,
+    market: LatestMarket,
+    *,
+    in_toman: bool,
+    primary: bool = False,
 ) -> None:
     with st.container(border=True):
         st.subheader(_ASSET[asset])
@@ -252,49 +258,68 @@ def _render_quote(
             return
         st.caption("قیمت نمونهٔ آزمایشی، نه قیمت بازار")
         st.code(formatted, language=None, wrap_lines=True)
-        st.caption("شناسهٔ منبع")
-        st.code(quote.source_id, language=None, wrap_lines=True)
-        _time_field("زمان مشاهده به وقت تهران", quote.event_at)
+        if primary:
+            st.caption("شناسهٔ منبع · زمان مشاهده به وقت تهران")
+            st.code(f"{quote.source_id}\n{_tehran(quote.event_at)}", language=None, wrap_lines=True)
+        else:
+            st.caption("شناسهٔ منبع")
+            st.code(quote.source_id, language=None, wrap_lines=True)
+            _time_field("زمان مشاهده به وقت تهران", quote.event_at)
         st.caption("عمر مشاهده نسبت به ساعت سرور")
         st.text(f"{quote.age_seconds:,} ثانیه")
 
 
-def _market(status: MarketStatus | None, market: LatestMarket | None) -> None:
-    st.header(_VIEW_MARKET)
-    _fixture_banner(status, market)
-    if status is None:
-        st.warning("وضعیت فعلی سامانه و جلسهٔ بازار در دسترس نیست.")
-    else:
-        st.info("حالت جمع‌آوری داده؛ سیگنال قابل انتشار در دسترس نیست.")
+def _remember_market_unit() -> None:
+    st.session_state["prefers_toman"] = st.session_state.get("market_display_unit") == "تومان"
+
+
+def _market(
+    status: MarketStatus | None, market: LatestMarket | None, *, primary: DeltaGenerator
+) -> None:
+    # The unit callback runs before each rerender. Thus gold and FX use the same
+    # preference even though the accessible selector follows the primary card.
+    in_toman = st.session_state.get("prefers_toman") is True
+    gold = Asset.GOLD_18K_IRR_PER_GRAM
+    with primary.container():
+        st.header(_VIEW_MARKET)
+        _fixture_banner(status, market)
+        if status is None:
+            st.warning("وضعیت فعلی سامانه و جلسهٔ بازار در دسترس نیست.")
+        else:
+            st.info("حالت جمع‌آوری داده؛ سیگنال قابل انتشار در دسترس نیست.")
+        if market is None:
+            st.subheader(_ASSET[gold])
+            st.warning("اطلاعات بازار در دسترس نیست. قیمتی نمایش داده نمی‌شود.")
+            return
+        if not _cohorts_match(status, market) or (
+            market.data_mode != "FIXTURE" and any(isinstance(i, FixtureQuote) for i in market.items)
+        ):
+            st.subheader(_ASSET[gold])
+            st.warning("منشأ دادهٔ بازار تأیید نشد؛ قیمت‌ها نمایش داده نمی‌شوند.")
+            return
+        by_asset = {item.asset_id: item for item in market.items}
+        if len(by_asset) != len(market.items):
+            st.subheader(_ASSET[gold])
+            st.warning("دادهٔ بازار برای یک دارایی تکراری است؛ قیمت‌ها نمایش داده نمی‌شوند.")
+            return
+        _render_quote(gold, by_asset.get(gold), market, in_toman=in_toman, primary=True)
+
+    if status is not None:
         st.caption("وضعیت جلسهٔ بازار: نامشخص")
-    if market is None:
-        st.warning("اطلاعات بازار در دسترس نیست. قیمتی نمایش داده نمی‌شود.")
-        return
-    if not _cohorts_match(status, market) or (
-        market.data_mode != "FIXTURE" and any(isinstance(i, FixtureQuote) for i in market.items)
-    ):
-        st.warning("منشأ دادهٔ بازار تأیید نشد؛ قیمت‌ها نمایش داده نمی‌شوند.")
-        return
-    by_asset = {item.asset_id: item for item in market.items}
-    if len(by_asset) != len(market.items):
-        st.warning("دادهٔ بازار برای یک دارایی تکراری است؛ قیمت‌ها نمایش داده نمی‌شوند.")
-        return
     _time_field("زمان پاسخ API به وقت تهران", market.server_time)
     if "market_display_unit" not in st.session_state:
-        st.session_state["market_display_unit"] = (
-            "تومان" if st.session_state.get("prefers_toman") is True else "ریال"
-        )
-    choice = st.radio(
+        st.session_state["market_display_unit"] = "تومان" if in_toman else "ریال"
+    st.radio(
         "واحد قیمت‌های ریالی",
         ("ریال", "تومان"),
         horizontal=True,
         key="market_display_unit",
+        on_change=_remember_market_unit,
         help="قیمت جهانی اونس همیشه به دلار آمریکا بر اونس تروا نمایش داده می‌شود.",
     )
-    in_toman = choice == "تومان"
-    st.session_state["prefers_toman"] = in_toman
     for asset in Asset:
-        _render_quote(asset, by_asset.get(asset), market, in_toman=in_toman)
+        if asset is not gold:
+            _render_quote(asset, by_asset.get(asset), market, in_toman=in_toman)
 
 
 def _valid_source_scope(source: SourceItem, *, fixture: bool) -> bool:
@@ -644,19 +669,24 @@ def render() -> None:
     st.set_page_config(page_title="DeepNull | نمای بازار", layout="wide")
     st.html(_STYLE)
     st.title("DeepNull")
-    view = st.radio(
-        "بخش داشبورد",
-        (
-            _VIEW_MARKET,
-            SERIES_VIEW,
-            _VIEW_HISTORY,
-            NEWS_VIEW,
-            EVALUATION_VIEW,
-            MODELS_VIEW,
-            _VIEW_SOURCES,
-            _VIEW_METHOD,
-        ),
-        key="dashboard_view",
+    # Reserve the first-view area without reading any market data on other tabs.
+    primary = st.empty()
+    view = (
+        st.selectbox(
+            "بخش داشبورد",
+            (
+                _VIEW_MARKET,
+                SERIES_VIEW,
+                _VIEW_HISTORY,
+                NEWS_VIEW,
+                EVALUATION_VIEW,
+                MODELS_VIEW,
+                _VIEW_SOURCES,
+                _VIEW_METHOD,
+            ),
+            key="dashboard_view",
+        )
+        or _VIEW_MARKET
     )
     if view == _VIEW_METHOD:
         _methodology()
@@ -702,9 +732,15 @@ def render() -> None:
             elif view == _VIEW_SOURCES:
                 _sources(status, _read(client, "/v1/sources", Sources))
             else:
-                _market(status, _read(client, "/v1/market/latest", LatestMarket))
+                _market(status, _read(client, "/v1/market/latest", LatestMarket), primary=primary)
     except (ValueError, httpx.InvalidURL):
-        st.error("اتصال خصوصی API تنظیم نشده است.")
+        if view == _VIEW_MARKET:
+            with primary.container():
+                st.header(_VIEW_MARKET)
+                st.subheader(_ASSET[Asset.GOLD_18K_IRR_PER_GRAM])
+                st.error("اتصال خصوصی API تنظیم نشده است.")
+        else:
+            st.error("اتصال خصوصی API تنظیم نشده است.")
 
 
 if __name__ == "__main__":

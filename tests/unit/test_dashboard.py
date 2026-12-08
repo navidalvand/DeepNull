@@ -167,7 +167,7 @@ def _market(*, fixture: bool = False, price: str = "101.0100000001") -> dict[str
 
 
 def _select(app: Any, label: str) -> Any:
-    return app.radio(key="dashboard_view").set_value(label).run()
+    return app.selectbox(key="dashboard_view").set_value(label).run()
 
 
 def _start() -> Any:
@@ -191,6 +191,13 @@ def test_overview_never_infers_open_market_or_fills_missing_observations(
     assert "pre, code { direction: ltr;" in style
     assert "وضعیت جلسهٔ بازار: نامشخص" in _values(app, "caption")
     assert _values(app, "caption").count("قیمتی ثبت نشده است.") == 4
+    elements = list(app)
+    assert elements.index(app.selectbox(key="dashboard_view")) > next(
+        i
+        for i, element in enumerate(elements)
+        if element.type == "caption" and element.value == "قیمتی ثبت نشده است."
+    )
+    assert _values(app, "subheader").count("طلای ۱۸ عیار / گرم") == 1
     assert not any("IRR_" in entry or "USD_PER_TROY_OZ" in entry for entry in _values(app, "code"))
     assert any("سیگنال قابل انتشار در دسترس نیست" in msg for msg in _values(app, "info"))
     assert not app.warning
@@ -203,7 +210,24 @@ def test_exact_fixture_presentation_switches_only_irr_and_keeps_real_zero_age(
     app = _start()
     assert not app.exception
     assert any("بازار واقعی مربوط نیست" in msg for msg in _values(app, "warning"))
-    assert "101.0100000001 IRR_PER_GRAM" in _values(app, "code")
+    elements = list(app)
+    gold = next(
+        i
+        for i, element in enumerate(elements)
+        if element.type == "code" and element.value == "101.0100000001 IRR_PER_GRAM"
+    )
+    assert elements.index(app.warning[0]) < elements.index(app.info[0]) < gold
+    assert gold < elements.index(app.selectbox(key="dashboard_view"))
+    assert gold < elements.index(app.radio(key="market_display_unit"))
+    assert _values(app, "subheader").count("طلای ۱۸ عیار / گرم") == 1
+    assert _values(app, "code").count("101.0100000001 IRR_PER_GRAM") == 1
+    provenance = next(
+        i
+        for i, element in enumerate(elements)
+        if element.type == "code"
+        and element.value == "fixture:p01\n2026-12-08 14:30:00.012000+03:30"
+    )
+    assert gold < provenance < elements.index(app.selectbox(key="dashboard_view"))
     assert "23.4567890000 USD_PER_TROY_OZ" in _values(app, "code")
     assert "2026-12-08 14:30:00.012000+03:30" in _values(app, "code")
     assert _values(app, "text").count("0 ثانیه") == 2
@@ -541,7 +565,7 @@ def test_history_empty_and_transport_unavailable_are_distinct(offline: Callable[
     app = _select(_start(), _HIST_VIEW)
     assert not app.exception
     assert calls[-2:] == [_STATUS, _HISTORY]
-    assert not app.selectbox
+    assert not any(box.key == "history_forecast_selection" for box in app.selectbox)
     assert any(
         "رکورد پیش‌بینی ثبت‌شده‌ای برای نمایش وجود ندارد" in msg for msg in _values(app, "info")
     )
@@ -550,7 +574,9 @@ def test_history_empty_and_transport_unavailable_are_distinct(offline: Callable[
     assert not app.exception
     assert calls[-3:] == [_STATUS, _HISTORY, _HISTORY]
     assert any("تاریخچه در دسترس نیست" in msg for msg in _values(app, "warning"))
-    assert not app.selectbox and not app.info
+    assert (
+        not any(box.key == "history_forecast_selection" for box in app.selectbox) and not app.info
+    )
 
 
 def test_history_explicit_abstention_and_pending_until_single_selected_uuid(
@@ -570,7 +596,10 @@ def test_history_explicit_abstention_and_pending_until_single_selected_uuid(
     assert app.selectbox(key="history_forecast_selection").value is None
     assert "opaque-not-used-or-rendered" not in repr(app)
     assert any("رکوردهای قدیمی‌تری" in msg for msg in _values(app, "caption"))
-    assert any("در انتظار نتیجهٔ ثبت‌شده" in option for option in app.selectbox[0].options)
+    assert any(
+        "در انتظار نتیجهٔ ثبت‌شده" in option
+        for option in app.selectbox(key="history_forecast_selection").options
+    )
     app = _pick_history(app)
     assert not app.exception and calls[-3:] == [_STATUS, _HISTORY, _SAMPLE_PATH]
     assert "خودداری از صدور سیگنال" in _values(app, "text")
@@ -678,7 +707,7 @@ def test_history_hides_cohort_mismatch_wrong_detail_and_malformed_archive_row(
         app.button[0].click().run()
         assert not app.exception and calls[-1] == _HISTORY
         assert any("منشأ یا ترتیب تاریخچه تأیید نشد" in msg for msg in _values(app, "warning"))
-        assert not app.selectbox
+        assert not any(box.key == "history_forecast_selection" for box in app.selectbox)
 
 
 def test_published_archive_record_cannot_be_confused_with_a_current_signal(
@@ -1358,7 +1387,7 @@ def test_old_fixture_archive_lookup_requires_explicit_fixture_only_selection(
     )
     app = _select(_start(), _HIST_VIEW)
     assert not app.exception and looked_up == [{"limit": "20"}]
-    assert not app.selectbox
+    assert not any(box.key == "history_forecast_selection" for box in app.selectbox)
     assert not app.toggle(key="history_old_fixture").value
     app.toggle(key="history_old_fixture").set_value(True).run()
     assert not app.exception
@@ -1367,7 +1396,9 @@ def test_old_fixture_archive_lookup_requires_explicit_fixture_only_selection(
         {"limit": "20", "from": "2000-01-01T00:00:00Z", "to": "2000-01-01T06:00:00Z"},
     ]
     assert any("نه تاریخچهٔ فعلی یا واقعی" in msg for msg in _values(app, "caption"))
-    assert any("2000-01-01" in option for option in app.selectbox[0].options)
+    assert any(
+        "2000-01-01" in option for option in app.selectbox(key="history_forecast_selection").options
+    )
     app.button[0].click().run()  # AUTHENTIC must not inherit the selected fixture state.
     assert not app.exception and looked_up[-1] == {"limit": "20"}
     assert len(looked_up) == 4 and not app.toggle
@@ -1386,7 +1417,7 @@ def test_old_fixture_archive_hides_an_unbound_secondary_response(
     app = _select(_start(), _HIST_VIEW)
     app.toggle(key="history_old_fixture").set_value(True).run()
     assert not app.exception and calls.count(_HISTORY) == 3
-    assert not app.selectbox
+    assert not any(box.key == "history_forecast_selection" for box in app.selectbox)
     assert any(
         "منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد" in msg for msg in _values(app, "warning")
     )
