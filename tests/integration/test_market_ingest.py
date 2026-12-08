@@ -385,11 +385,10 @@ def test_requires_mapping_and_fail_closed_when_availability_not_proven(case: Cas
         available_at=received_at,
         ingested_at=received_at,
     )
-    with pytest.raises(MarketIngestError, match="availability"):
-        ingest_market_batch(
-            case.worker,
-            case.batch(replace(unknown, observation=replace(unknown.observation, available_at=_T))),
-        )
+    # The domain constructor now independently rejects this malformed
+    # placeholder before it can reach the ingest port or a transaction.
+    with pytest.raises(ValueError, match=r"availability.*receipt"):
+        replace(unknown.observation, available_at=_T)
     for bad in (
         replace(unknown, provider_symbol="wrong"),
         replace(unknown, mapping_version="wrong"),

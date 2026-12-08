@@ -67,15 +67,47 @@ class Observation:
             or not isinstance(self.kind, QuoteKind)
         ):
             raise TypeError("undeclared observation semantics")
+        if self.origin is DataOrigin.OBSERVED and self.source_id.strip().casefold().startswith(
+            "fixture:"
+        ):
+            raise ValueError("observed quotes may not use the fixture source namespace")
         canonical_price(self.asset, self.raw_value, self.raw_unit)
         for key in ("event_at", "ingested_at", "available_at"):
             object.__setattr__(self, key, as_utc(getattr(self, key)))
         if self.basis is AvailabilityBasis.LIVE_OBSERVED and self.available_at < self.ingested_at:
             raise ValueError("live availability cannot predate ingestion")
+        if self.basis is AvailabilityBasis.UNKNOWN and self.available_at != self.ingested_at:
+            raise ValueError("unknown availability must equal the recorded receipt time")
 
     @property
     def price(self) -> Decimal:
         return canonical_price(self.asset, self.raw_value, self.raw_unit)
+
+
+class ObservationConflict(ValueError):
+    """Known latest revisions disagree within the requested source/time window."""
+
+    def __init__(self, rows: Iterable[Observation]) -> None:
+        self.observations = tuple(
+            sorted(
+                rows,
+                key=lambda row: (
+                    row.event_at,
+                    row.event_key,
+                    row.revision,
+                    row.available_at,
+                    row.payload_hash,
+                    row.price,
+                    row.raw_unit.value,
+                    row.raw_value,
+                    row.ingested_at,
+                    row.basis.value,
+                    row.quality.value,
+                    row.kind.value,
+                ),
+            )
+        )
+        super().__init__("conflicting observations in the eligible time window")
 
 
 def latest_asof(
@@ -99,8 +131,7 @@ def latest_asof(
         raise ValueError("nonnegative freshness and explicit source required")
     if not isinstance(asset, Asset) or not isinstance(origin, DataOrigin):
         raise TypeError("undeclared asset or provenance")
-    known: dict[str, Observation] = {}
-    conflicts: set[str] = set()
+    known: dict[str, set[Observation]] = {}
     for row in observations:
         if (
             row.source_id != source_id
@@ -109,29 +140,43 @@ def latest_asof(
             or row.available_at > t
         ):
             continue
-        prev = known.get(row.event_key)
-        if prev is None or row.revision > prev.revision:
-            known[row.event_key] = row
-            conflicts.discard(row.event_key)
-        elif prev.revision == row.revision and prev != row:
-            conflicts.add(row.event_key)
-    if conflicts:
-        raise ValueError("conflicting data for the same event revision")
-    allowed_basis = {
-        AvailabilityBasis.LIVE_OBSERVED,
-        AvailabilityBasis.PROVIDER_RELEASE,
-    }
+        peers = known.get(row.event_key)
+        highest = next(iter(peers)).revision if peers else 0
+        if row.revision > highest:
+            known[row.event_key] = {row}
+        elif peers is not None and row.revision == highest:
+            peers.add(row)
+
+    allowed_basis = {AvailabilityBasis.LIVE_OBSERVED, AvailabilityBasis.PROVIDER_RELEASE}
     if include_estimated:
         allowed_basis.add(AvailabilityBasis.CONSERVATIVE_ESTIMATE)
-    eligible = (
-        row
-        for row in known.values()
-        if row.quality is Quality.VALID
-        and row.basis in allowed_basis
-        and timedelta(0) <= t - row.event_at <= max_age
-    )
-    return max(
-        eligible,
-        key=lambda row: (row.event_at, row.revision, row.event_key),
-        default=None,
-    )
+    eligible: dict[datetime, list[Observation]] = {}
+    conflicted: set[Observation] = set()
+    for revisions in known.values():
+        # Revision is chosen by what was known at cutoff. Only then ask
+        # whether its corrected event time can actually enter this window.
+        relevant = {
+            row
+            for row in revisions
+            if row.event_at <= row.available_at and timedelta(0) <= t - row.event_at <= max_age
+        }
+        if not relevant:
+            continue
+        if len(revisions) > 1:
+            conflicted.update(relevant)
+            continue
+        row = next(iter(relevant))
+        if row.quality is Quality.CONFLICT:
+            conflicted.add(row)
+        elif row.quality is Quality.VALID and row.basis in allowed_basis:
+            eligible.setdefault(row.event_at, []).append(row)
+    for simultaneous in eligible.values():
+        if len({row.price for row in simultaneous}) > 1:
+            conflicted.update(simultaneous)
+    if conflicted:
+        raise ObservationConflict(conflicted)
+    if not eligible:
+        return None
+    # Distinct event keys can report the same exact canonical price. Pick a
+    # deterministic representative for provenance, never a conflicting price.
+    return max(eligible[max(eligible)], key=lambda row: (row.revision, row.event_key))

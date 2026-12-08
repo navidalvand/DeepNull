@@ -34,9 +34,9 @@ _INPUTS: Final = (
     (Asset.USD_IRR_FREE, "fixture:usd", Unit.IRR_PER_USD),
     (Asset.XAUUSD_USD_PER_TROY_OZ, "fixture:xau", Unit.USD_PER_TROY_OZ),
 )
-_CALENDAR_VERSION: Final = "fixture-calendar-v1"
+_CALENDAR_VERSION: Final = "fixture-calendar-v2"
 _LABEL_VERSION: Final = "fixture-label-v1"
-_CUTOFF: Final = "fixture-causal-cutoff-v1"
+_CUTOFF: Final = "fixture-causal-cutoff-v2"
 
 
 def _hash(value: str) -> str:
@@ -86,13 +86,14 @@ def write_fixture_dataset(root: Path, code_commit: str) -> DatasetArtifact:
     starts = tuple(_DAY0 + timedelta(days=d) for d in range(8))
     sessions = tuple(
         MarketSession(
-            asset=_GOLD,
-            source_id=None,
+            asset=asset,
+            source_id=source_id,
             starts_at=start,
             ends_at=start + 16 * _STEP,
             state=SessionState.OPEN,
         )
         for start in starts
+        for asset, source_id, _ in _INPUTS
     )
     calendar = MarketCalendar(
         versions=(
@@ -110,19 +111,20 @@ def write_fixture_dataset(root: Path, code_commit: str) -> DatasetArtifact:
     policy = LabelPolicy(
         source_id="fixture:gold",
         origin=DataOrigin.FIXTURE,
+        calendar_source_id="fixture:gold",
         version=_LABEL_VERSION,
         base_max_age=timedelta(minutes=1),
         lateness=timedelta(minutes=1),
     )
     records: list[FeatureRecord] = []
     all_rows: list[Observation] = []
-    for day, session in enumerate(sessions):
-        observations = _observations(session.starts_at, day)
+    for day, start in enumerate(starts):
+        observations = _observations(start, day)
         all_rows.extend(observations)
         # One-hour targets must land strictly before close. Initial histories
         # can legitimately be missing in this explicitly synthetic fixture.
         for slot in range(1, 14):
-            as_of = session.starts_at + slot * _STEP
+            as_of = start + slot * _STEP
             origin = decide_label_origin(
                 observations, as_of=as_of, calendar=calendar, policy=policy
             )
@@ -142,9 +144,7 @@ def write_fixture_dataset(root: Path, code_commit: str) -> DatasetArtifact:
                 observations,
                 requirements,
                 as_of=as_of,
-                session_start=origin.session.starts_at,
-                session_end=origin.session.ends_at,
-                calendar_version=_CALENDAR_VERSION,
+                calendar=calendar,
                 grid_minutes=30,
                 origin=DataOrigin.FIXTURE,
             )
@@ -188,7 +188,11 @@ def write_fixture_dataset(root: Path, code_commit: str) -> DatasetArtifact:
         ),
         calendar_version=_CALENDAR_VERSION,
         calendar_sha256=_hash(
-            "|".join(f"{s.starts_at.isoformat()}/{s.ends_at.isoformat()}" for s in sessions)
+            f"{_CALENDAR_VERSION}|{calendar.versions[0].known_at.isoformat()}|{DataOrigin.FIXTURE}"
+            + "|".join(
+                f"{s.asset}|{s.source_id}|{s.state}|{s.starts_at.isoformat()}/{s.ends_at.isoformat()}"
+                for s in calendar.versions[0].sessions
+            )
         ),
         feature_version="market-v1",
         feature_spec_sha256=_hash(
