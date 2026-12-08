@@ -216,3 +216,39 @@ def test_rejects_runtime_role_and_physically_authentic_database(
         assert _counts(authentic) == (0,) * 9
     finally:
         authentic.dispose()
+
+
+def test_synthetic_archive_prices_are_served_as_exact_fixture_points(
+    databases: tuple[Engine, Engine, Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from deepnull.api.main import app_from_env
+
+    admin, _worker, api = databases
+    seeded = demo.seed_fixture_archive(admin)
+    token = "fixture-test-series-token-with-32-chars"
+    monkeypatch.setenv("DEEPNULL_PROFILE", "test")
+    monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "true")
+    monkeypatch.setenv("DEEPNULL_DATABASE_URL", api.url.render_as_string(hide_password=False))
+    monkeypatch.setenv("DEEPNULL_READ_TOKEN", token)
+    headers = {"Authorization": "Bearer " + token}
+    query = {
+        "asset": "GOLD_18K_IRR_PER_GRAM",
+        "from": seeded["as_of_from"],
+        "to": seeded["as_of_to_exclusive"],
+    }
+
+    with TestClient(app_from_env()) as client:
+        assert client.get("/health/ready").status_code == 200
+        assert client.get("/v1/market/series", params=query).status_code == 401
+        result = client.get("/v1/market/series", params=query, headers=headers)
+        assert result.status_code == 200
+        chart = result.json()
+        assert chart["data_mode"] == "FIXTURE" and chart["source_id"] == seeded["source_id"]
+        assert chart["series_type"] == "POINTS" and chart["status"] == "AVAILABLE"
+        assert [x["price"] for x in chart["items"]] == ["100000.1250000000", "100405.5000000000"]
+        assert chart["gaps"] == [] and chart["sessions"] == []
+        bars = client.get("/v1/market/series", params={**query, "grid": "30"}, headers=headers)
+        assert bars.status_code == 200
+        assert not bars.json()["items"] and bars.json()["status"] == "GRID_UNAVAILABLE"

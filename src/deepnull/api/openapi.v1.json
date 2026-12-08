@@ -269,7 +269,7 @@
           "source_id": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SourceID"
+                "$ref": "#/components/schemas/deepnull__api__series__SourceID"
               },
               {
                 "type": "null"
@@ -1786,6 +1786,18 @@
                 "type": "null"
               }
             ]
+          },
+          "volume_unit": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_./-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Unit"
           }
         },
         "required": [
@@ -1897,7 +1909,7 @@
             ]
           },
           "source_id": {
-            "$ref": "#/components/schemas/SourceID"
+            "$ref": "#/components/schemas/deepnull__api__news_read__SourceID"
           },
           "title": {
             "maxLength": 400,
@@ -2167,7 +2179,7 @@
           "source_id": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SourceID"
+                "$ref": "#/components/schemas/deepnull__api__series__SourceID"
               },
               {
                 "type": "null"
@@ -2442,10 +2454,6 @@
         "title": "SeriesPoint",
         "type": "object"
       },
-      "SourceID": {
-        "pattern": "^(fixture:)?[a-z][a-z0-9-]{0,47}$",
-        "type": "string"
-      },
       "SourceId": {
         "pattern": "^(fixture:)?[a-z][a-z0-9-]{0,47}$",
         "type": "string"
@@ -2715,6 +2723,14 @@
         "maximum": 1.0,
         "minimum": 0.0,
         "type": "number"
+      },
+      "deepnull__api__news_read__SourceID": {
+        "pattern": "^(fixture:)?[a-z][a-z0-9-]{0,47}$",
+        "type": "string"
+      },
+      "deepnull__api__series__SourceID": {
+        "pattern": "^(?:(?:fixture:)?[a-z][a-z0-9-]{0,47}|fixture:archive-demo:v1)$",
+        "type": "string"
       }
     },
     "securitySchemes": {

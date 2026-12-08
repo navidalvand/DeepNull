@@ -483,6 +483,7 @@ def _load_fixture_evaluation(ready: Callable[[], bool]) -> EvaluationReadPort | 
 def app_from_env() -> FastAPI:
     """Process composition root for uvicorn --factory deepnull.api.main:app_from_env."""
     from deepnull.api.fixture_forecast_port import FixtureForecastReader
+    from deepnull.api.fixture_series_port import FixtureMarketSeriesReader
     from deepnull.config import load_deployment
     from deepnull.storage import is_api_ready, make_engine, read_fixture_latest
 
@@ -532,6 +533,7 @@ def app_from_env() -> FastAPI:
         cursor_codec=cursor_codec,
         fixture_reader=(lambda: read_fixture_latest(engine)) if settings.fixture_mode else None,
         forecast_reader=FixtureForecastReader(engine) if settings.fixture_mode else None,
+        series_reader=FixtureMarketSeriesReader(engine) if settings.fixture_mode else None,
         evaluation_reader=evaluation,
         read_token=read,
         ops_token=ops,

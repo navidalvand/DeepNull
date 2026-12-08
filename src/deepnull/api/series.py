@@ -21,7 +21,9 @@ type NominalMinutes = Literal[5, 10, 15, 30, 60]
 type State = Literal["AVAILABLE", "NO_ADMITTED_SOURCE", "NO_OBSERVATIONS", "GRID_UNAVAILABLE"]
 type SeriesErrorCode = Literal["INVALID_RANGE", "SERIES_LIMIT_EXCEEDED"]
 type SafeID = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$")]
-type SourceID = Annotated[str, Field(pattern=r"^(fixture:)?[a-z][a-z0-9-]{0,47}$")]
+type SourceID = Annotated[
+    str, Field(pattern=r"^(?:(?:fixture:)?[a-z][a-z0-9-]{0,47}|fixture:archive-demo:v1)$")
+]
 
 
 class SeriesRequestError(ValueError):
@@ -72,6 +74,7 @@ class NativeBar(PortDTO):
     low: Money
     close: Money
     volume: Money | None = None
+    volume_unit: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_./-]{0,63}$")] | None = None
 
     @model_validator(mode="after")
     def validates_bar(self) -> Self:
@@ -82,6 +85,7 @@ class NativeBar(PortDTO):
             not low <= min(opening, closing) <= max(opening, closing) <= high
             or self.ends_at - self.starts_at != timedelta(minutes=self.grid_minutes)
             or self.available_at < self.ends_at
+            or (self.volume_unit is not None and self.volume is None)
         ):
             raise ValueError("Invalid native bar bounds or provenance")
         return self
