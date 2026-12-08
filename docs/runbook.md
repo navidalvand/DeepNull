@@ -20,6 +20,8 @@ Start with a disposable fixture environment, not a deployment database. Use the 
 3. Check `pg_restore --list` before attempting a restore. Use an operator-created, empty, disjoint fixture target, owned by the same migrator, with `PUBLIC` connection rights revoked. Restore with `pg_restore --exit-on-error --single-transaction`. This drill never overwrites or drops a deployment database.
 4. Attest reader and migrated schema again on the restored target. Compare exact canonical quote rows, mode and negative privilege checks. A correct digest alone cannot verify the restored views, grants or data provenance.
 
+An additional isolated fixture drill safely stopped and restarted its own disposable PostgreSQL cluster while Uvicorn stayed up. Verify that liveness stays 200, readiness and restricted fixture forecast detail return 503 while the database is stopped, and both restore the exact historical forecast/outcome after the same database is restarted. Never run this drill against anything serving real users.
+
 See [verification evidence](verification-report.md) for the executed database-only drill. Production artifact pairing, encryption, key recovery, point-in-time recovery, alert ownership and full RPO/RTO validation are not certified by that drill. No continuous data capture or performance SLO is certified by this runbook.
 
 ## Local measured read workload
