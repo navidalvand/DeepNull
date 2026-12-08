@@ -80,7 +80,10 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, Any]], list[
             assert request.method == "GET"
             path = request.url.path
             if path == "/v1/forecasts":
-                assert dict(request.url.params) == {"limit": "20"}
+                assert dict(request.url.params) in (
+                    {"limit": "20"},
+                    {"limit": "20", "from": "2000-01-01T00:00:00Z", "to": "2000-01-01T06:00:00Z"},
+                )
             elif path in {"/v1/news", "/v1/evaluation", "/v1/models"}:
                 assert dict(request.url.params) == {"limit": "20" if path == "/v1/news" else "10"}
             elif path == "/v1/market/series":
@@ -804,8 +807,11 @@ def test_series_plots_only_returned_points_and_labels_closed_session_and_gap(
     assert _values(app, "header") == [_SERIES_VIEW]
     assert any("بازار واقعی مربوط نیست" in label for label in _values(app, "warning"))
     (chart,) = _chart_elements(app)
-    assert json.loads(chart.proto.spec)["mark"]["type"] == "circle"
-    with arrow_ipc.open_stream(chart.proto.datasets[0].data.data) as arrow:
+    spec = json.loads(chart.proto.spec)
+    assert spec["mark"]["type"] == "circle"
+    assert spec["encoding"]["x"]["scale"] == {"domain": [0.0, 360.0], "nice": False, "padding": 10}
+    encoded = chart.proto.datasets[0].data.data if chart.proto.datasets else chart.proto.data.data
+    with arrow_ipc.open_stream(encoded) as arrow:
         actual_points = arrow.read_all()
     assert actual_points.num_rows == 2
     assert actual_points["دقیقه از ابتدای بازه"].to_pylist() == [60.0, 300.0]
@@ -1304,3 +1310,81 @@ def test_models_are_metadata_only_and_approved_is_not_active_or_published(
     app.button[0].click().run()
     assert not app.exception
     assert any("کارت مدل تأییدشده‌ای برای نمایش ثبت نشده" in msg for msg in _values(app, "info"))
+
+
+def _old_fixture_page() -> dict[str, Any]:
+    start = datetime(2000, 1, 1, tzinfo=UTC)
+    row = _summary().model_copy(
+        update={
+            "as_of": start,
+            "issued_at": start + timedelta(seconds=2),
+            "target_at": start + timedelta(hours=1),
+            "reference_quote_at": start - timedelta(minutes=1),
+        }
+    )
+    page = _history(row)
+    page["filters"]["from"], page["filters"]["to"] = (
+        utc_iso(start),
+        utc_iso(start + timedelta(hours=6)),
+    )
+    return page
+
+
+def test_old_fixture_archive_lookup_requires_explicit_fixture_only_selection(
+    offline: Callable[..., Any],
+) -> None:
+    looked_up: list[dict[str, str]] = []
+
+    def fixture_archive(request: httpx.Request) -> dict[str, Any]:
+        params = dict(request.url.params)
+        looked_up.append(params)
+        if "from" in params:
+            return _old_fixture_page()
+        return _history(fixture=len(looked_up) < 4)
+
+    offline(
+        {
+            _STATUS: [
+                _status(fixture=True),
+                _status(fixture=True),
+                _status(fixture=True),
+                _status(),
+            ],
+            _MARKET: _market(fixture=True),
+            _HISTORY: fixture_archive,
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    assert not app.exception and looked_up == [{"limit": "20"}]
+    assert not app.selectbox
+    assert not app.toggle(key="history_old_fixture").value
+    app.toggle(key="history_old_fixture").set_value(True).run()
+    assert not app.exception
+    assert looked_up[-2:] == [
+        {"limit": "20"},
+        {"limit": "20", "from": "2000-01-01T00:00:00Z", "to": "2000-01-01T06:00:00Z"},
+    ]
+    assert any("نه تاریخچهٔ فعلی یا واقعی" in msg for msg in _values(app, "caption"))
+    assert any("2000-01-01" in option for option in app.selectbox[0].options)
+    app.button[0].click().run()  # AUTHENTIC must not inherit the selected fixture state.
+    assert not app.exception and looked_up[-1] == {"limit": "20"}
+    assert len(looked_up) == 4 and not app.toggle
+
+
+def test_old_fixture_archive_hides_an_unbound_secondary_response(
+    offline: Callable[..., Any],
+) -> None:
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: [_history(), _history(), _history(_summary())],
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    app.toggle(key="history_old_fixture").set_value(True).run()
+    assert not app.exception and calls.count(_HISTORY) == 3
+    assert not app.selectbox
+    assert any(
+        "منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد" in msg for msg in _values(app, "warning")
+    )

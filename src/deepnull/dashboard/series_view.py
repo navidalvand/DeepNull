@@ -151,7 +151,24 @@ def _scatter(series: Series, *, in_toman: bool) -> bool:
         y.append(numeric)
     x_title = "دقیقه از ابتدای بازه"
     y_title = f"قیمت ({unit.value})"
-    st.scatter_chart({x_title: x, y_title: y}, x=x_title, y=y_title)
+    duration = (series.to_at - series.from_at).total_seconds() / 60
+    # Allocate pixels for the circle radius even at either edge of the full
+    # request window. Scale padding changes no values and adds no data rows.
+    x_axis = {"field": x_title, "type": "quantitative", "title": x_title}
+    y_axis = {"field": y_title, "type": "quantitative", "title": y_title}
+    st.vega_lite_chart(
+        {x_title: x, y_title: y},
+        {
+            "mark": {"type": "circle", "size": 70},
+            "encoding": {
+                "x": {**x_axis, "scale": {"domain": [0.0, duration], "nice": False, "padding": 10}},
+                "y": {**y_axis, "scale": {"zero": False, "padding": 10}},
+                "tooltip": [x_axis, y_axis],
+            },
+        },
+        width="stretch",
+        alt="نمودار نقاط قیمت ثبت‌شده، بدون خط میان نقاط.",
+    )
     if isinstance(series, BarSeries):
         st.caption("هر نقطه قیمت پایانی یک کندل بومی است و در زمان پایان کندل نمایش داده می‌شود.")
     else:

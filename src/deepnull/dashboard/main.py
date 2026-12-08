@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Final
 from urllib.parse import urlsplit
 
@@ -27,6 +27,7 @@ from deepnull.api.schemas import (
     MissingQuote,
 )
 from deepnull.api.sources import SourceItem, Sources
+from deepnull.clock import utc_iso
 from deepnull.dashboard.formatters import amount as _amount
 from deepnull.dashboard.formatters import tehran as _tehran
 from deepnull.dashboard.formatters import time_field as _time_field
@@ -103,6 +104,10 @@ _VIEW_SOURCES: Final = "سلامت منابع"
 _VIEW_METHOD: Final = "روش‌شناسی"
 _VIEW_HISTORY: Final = "تاریخچهٔ پیش‌بینی"
 _HISTORY_LIMIT: Final = 20
+_OLD_FIXTURE_WINDOW: Final = (
+    datetime(2000, 1, 1, 0, tzinfo=UTC),
+    datetime(2000, 1, 1, 6, tzinfo=UTC),
+)
 _DESCRIPTION: Mapping[ForecastStatus, str] = {
     ForecastStatus.SIGNAL: "سیگنال ثبت‌شده در گذشته",
     ForecastStatus.RESEARCH_ONLY: "صرفاً پژوهشی؛ بدون سیگنال قابل انتشار",
@@ -539,11 +544,43 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
     if not _history_consistent(page, status):
         st.warning("منشأ یا ترتیب تاریخچه تأیید نشد؛ رکوردها نمایش داده نمی‌شوند.")
         return
+    show_old_fixture = page.data_mode == "FIXTURE" and st.toggle(
+        "نمایش نمونهٔ قدیمی آزمایشی",
+        key="history_old_fixture",
+        help="فقط رکورد آزمایشی قدیمی از ۱ ژانویهٔ ۲۰۰۰، نه پیش‌بینی جدید یا قیمت بازار.",
+    )
+    if show_old_fixture:
+        start, end = _OLD_FIXTURE_WINDOW
+        sample = _read(
+            client,
+            "/v1/forecasts",
+            ForecastPage,
+            params={"limit": str(_HISTORY_LIMIT), "from": utc_iso(start), "to": utc_iso(end)},
+        )
+        if sample is None:
+            st.warning("نمونهٔ قدیمی آزمایشی در دسترس نیست.")
+            return
+        if (
+            sample.data_mode != "FIXTURE"
+            or sample.generated_at < page.generated_at
+            or sample.filters.from_at != start
+            or sample.filters.to_at != end
+            or not _history_consistent(sample, status)
+        ):
+            st.warning("منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد.")
+            return
+        page = sample
+        st.caption("این بازه نمونهٔ قدیمی آزمایشی است، نه تاریخچهٔ فعلی یا واقعی.")
+        st.code(f"{_tehran(start)} → {_tehran(end)}", language=None, wrap_lines=True)
     _time_field("زمان پاسخ API به وقت تهران", page.generated_at)
     if not page.items:
         st.info("در بازهٔ تاریخچه، رکورد پیش‌بینی ثبت‌شده‌ای برای نمایش وجود ندارد.")
         return
-    st.caption("حداکثر ۲۰ رکورد از بازهٔ پیش‌فرض API، از تازه‌ترین به قدیمی‌ترین.")
+    st.caption(
+        "حداکثر ۲۰ رکورد آزمایشی از این بازه، از تازه‌ترین به قدیمی‌ترین."
+        if show_old_fixture
+        else "حداکثر ۲۰ رکورد از بازهٔ پیش‌فرض API، از تازه‌ترین به قدیمی‌ترین."
+    )
     if page.next_cursor is not None:
         st.caption("رکوردهای قدیمی‌تری وجود دارد که در این نما نمایش داده نمی‌شوند.")
     index = {str(record.forecast_id): record for record in page.items}
