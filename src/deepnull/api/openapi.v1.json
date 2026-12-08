@@ -10,6 +10,166 @@
         ],
         "type": "string"
       },
+      "ArchiveEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "available_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "evidence_id": {
+            "format": "uuid",
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "OBSERVATION",
+              "NEWS_EVENT",
+              "QUALITY_POLICY"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "evidence_id",
+          "available_at"
+        ],
+        "title": "ArchiveEvidence",
+        "type": "object"
+      },
+      "ArchiveInvalidation": {
+        "additionalProperties": false,
+        "properties": {
+          "invalidated_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "reason": {
+            "enum": [
+              "SOURCE_CONFLICT",
+              "DATA_STALE",
+              "MODE_CHANGED",
+              "MODEL_REVOKED"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invalidated_at",
+          "reason"
+        ],
+        "title": "ArchiveInvalidation",
+        "type": "object"
+      },
+      "ArchivedOutcome": {
+        "additionalProperties": false,
+        "properties": {
+          "actual_base_price_irr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actual_base_quote_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UTCStamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actual_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Direction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actual_log_return": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/deepnull__api__forecast_history__FiniteNumber__1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actual_target_price_irr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actual_target_quote_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UTCStamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "horizon_error_seconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/deepnull__api__forecast_history__FiniteNumber__2"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason_codes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OutcomeReason"
+            },
+            "maxItems": 5,
+            "title": "Reason Codes",
+            "type": "array"
+          },
+          "resolved_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "RESOLVED",
+              "UNRESOLVED"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "revision",
+          "resolved_at"
+        ],
+        "title": "ArchivedOutcome",
+        "type": "object"
+      },
       "Asset": {
         "enum": [
           "GOLD_18K_IRR_PER_GRAM",
@@ -38,6 +198,15 @@
           "SOURCE_UNAVAILABLE",
           "FIXTURE_ONLY"
         ],
+        "type": "string"
+      },
+      "Direction": {
+        "enum": [
+          "UP",
+          "FLAT",
+          "DOWN"
+        ],
+        "title": "Direction",
         "type": "string"
       },
       "Error": {
@@ -176,6 +345,398 @@
         "title": "FixtureQuote",
         "type": "object"
       },
+      "ForecastDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "data_mode": {
+            "enum": [
+              "FIXTURE",
+              "AUTHENTIC"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveEvidence"
+            },
+            "maxItems": 32,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/ForecastSummary"
+          },
+          "invalidations": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveInvalidation"
+            },
+            "maxItems": 25,
+            "title": "Invalidations",
+            "type": "array"
+          },
+          "mode": {
+            "const": "COLLECT_ONLY",
+            "default": "COLLECT_ONLY",
+            "title": "Mode",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchivedOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time",
+          "data_mode",
+          "forecast",
+          "outcome",
+          "evidence",
+          "invalidations"
+        ],
+        "title": "ForecastDetail",
+        "type": "object"
+      },
+      "ForecastFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Identifier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "limit": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "resolved_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResolutionState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "$ref": "#/components/schemas/UTCStamp"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "status",
+          "bundle",
+          "resolved_state",
+          "limit"
+        ],
+        "title": "ForecastFilters",
+        "type": "object"
+      },
+      "ForecastPage": {
+        "additionalProperties": false,
+        "properties": {
+          "data_mode": {
+            "enum": [
+              "FIXTURE",
+              "AUTHENTIC"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/ForecastFilters"
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastSummary"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "const": "COLLECT_ONLY",
+            "default": "COLLECT_ONLY",
+            "title": "Mode",
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "generated_at",
+          "data_mode",
+          "items",
+          "next_cursor",
+          "filters"
+        ],
+        "title": "ForecastPage",
+        "type": "object"
+      },
+      "ForecastProbabilities": {
+        "additionalProperties": false,
+        "properties": {
+          "down": {
+            "$ref": "#/components/schemas/ProbabilityNumber"
+          },
+          "flat": {
+            "$ref": "#/components/schemas/ProbabilityNumber"
+          },
+          "up": {
+            "$ref": "#/components/schemas/ProbabilityNumber"
+          }
+        },
+        "required": [
+          "up",
+          "flat",
+          "down"
+        ],
+        "title": "ForecastProbabilities",
+        "type": "object"
+      },
+      "ForecastStatus": {
+        "enum": [
+          "RESEARCH_ONLY",
+          "SIGNAL",
+          "NO_SIGNAL"
+        ],
+        "title": "ForecastStatus",
+        "type": "string"
+      },
+      "ForecastSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_cohort": {
+            "$ref": "#/components/schemas/VisibleCohort"
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "asset_id": {
+            "const": "GOLD_18K_IRR_PER_GRAM",
+            "default": "GOLD_18K_IRR_PER_GRAM",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "calibration_version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Identifier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProbabilityNumber"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "const": "IRR",
+            "default": "IRR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Direction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feature_version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Identifier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flat_threshold_log_return": {
+            "default": 0.002,
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Flat Threshold Log Return",
+            "type": "number"
+          },
+          "forecast_id": {
+            "format": "uuid",
+            "title": "Forecast Id",
+            "type": "string"
+          },
+          "grid_minutes": {
+            "enum": [
+              5,
+              10,
+              15,
+              30,
+              60
+            ],
+            "title": "Grid Minutes",
+            "type": "integer"
+          },
+          "horizon_minutes": {
+            "const": 60,
+            "default": 60,
+            "title": "Horizon Minutes",
+            "type": "integer"
+          },
+          "issued_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "model_bundle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Identifier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome_state": {
+            "$ref": "#/components/schemas/ResolutionState"
+          },
+          "policy_version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "probabilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastProbabilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason_codes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "maxItems": 16,
+            "title": "Reason Codes",
+            "type": "array"
+          },
+          "reference_price_irr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reference_quote_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UTCStamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ForecastStatus"
+          },
+          "target_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "unit": {
+            "const": "IRR_PER_GRAM",
+            "default": "IRR_PER_GRAM",
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "forecast_id",
+          "as_of",
+          "issued_at",
+          "target_at",
+          "grid_minutes",
+          "status",
+          "reference_price_irr",
+          "reference_quote_at",
+          "policy_version",
+          "archive_cohort",
+          "outcome_state"
+        ],
+        "title": "ForecastSummary",
+        "type": "object"
+      },
       "Health": {
         "additionalProperties": false,
         "properties": {
@@ -193,6 +754,10 @@
         ],
         "title": "Health",
         "type": "object"
+      },
+      "Identifier": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+        "type": "string"
       },
       "LatestForecast": {
         "additionalProperties": false,
@@ -440,6 +1005,25 @@
         "title": "MissingQuote",
         "type": "object"
       },
+      "Money": {
+        "pattern": "^[0-9]{1,20}(\\.[0-9]{1,10})?$",
+        "type": "string"
+      },
+      "OutcomeReason": {
+        "enum": [
+          "SESSION_UNKNOWN",
+          "MARKET_CLOSED",
+          "BASE_UNAVAILABLE",
+          "TARGET_UNAVAILABLE",
+          "SOURCE_CONFLICT"
+        ],
+        "type": "string"
+      },
+      "ProbabilityNumber": {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+      },
       "QuotaStatus": {
         "enum": [
           "AVAILABLE",
@@ -448,11 +1032,41 @@
         ],
         "type": "string"
       },
+      "Reason": {
+        "enum": [
+          "PAUSED",
+          "MARKET_CLOSED",
+          "SESSION_UNKNOWN",
+          "NO_APPROVED_MODEL",
+          "STALE_GOLD",
+          "STALE_FX",
+          "SOURCE_CONFLICT",
+          "UNIT_MISMATCH",
+          "FEATURE_SCHEMA_MISMATCH",
+          "MODEL_INVALID",
+          "NEWS_UNAVAILABLE",
+          "LOW_CONFIDENCE",
+          "LOW_MARGIN",
+          "DRIFT",
+          "DEADLINE_EXCEEDED",
+          "MISSED_SLOT"
+        ],
+        "title": "Reason",
+        "type": "string"
+      },
       "ReportedHealth": {
         "enum": [
           "HEALTHY",
           "DEGRADED",
           "UNAVAILABLE"
+        ],
+        "type": "string"
+      },
+      "ResolutionState": {
+        "enum": [
+          "PENDING",
+          "RESOLVED",
+          "UNRESOLVED"
         ],
         "type": "string"
       },
@@ -667,6 +1281,14 @@
         "title": "Sources",
         "type": "object"
       },
+      "UTCQuery": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "UTCStamp": {
+        "format": "date-time",
+        "type": "string"
+      },
       "Unit": {
         "enum": [
           "IRR_PER_GRAM",
@@ -679,6 +1301,22 @@
         ],
         "title": "Unit",
         "type": "string"
+      },
+      "VisibleCohort": {
+        "enum": [
+          "PUBLISHED",
+          "RESEARCH",
+          "FIXTURE"
+        ],
+        "type": "string"
+      },
+      "deepnull__api__forecast_history__FiniteNumber__1": {
+        "type": "number"
+      },
+      "deepnull__api__forecast_history__FiniteNumber__2": {
+        "maximum": 300.0,
+        "minimum": -300.0,
+        "type": "number"
       }
     },
     "securitySchemes": {
@@ -844,6 +1482,331 @@
           }
         ],
         "summary": "Latest Forecast"
+      }
+    },
+    "/v1/forecasts": {
+      "get": {
+        "operationId": "archive_list_v1_forecasts_get",
+        "parameters": [
+          {
+            "description": "Inclusive UTC timestamp; repeat on continuation",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UTCQuery"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive UTC timestamp; repeat on continuation",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Exclusive UTC timestamp; repeat on continuation",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UTCQuery"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exclusive UTC timestamp; repeat on continuation",
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ForecastStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bundle",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Identifier"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bundle"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ResolutionState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resolved State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "Repeat the previous from, to, limit and all non-null filters",
+                  "maxLength": 768,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request-URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PrivateBearer": []
+          }
+        ],
+        "summary": "Archive List"
+      }
+    },
+    "/v1/forecasts/{forecast_id}": {
+      "get": {
+        "operationId": "archive_detail_v1_forecasts__forecast_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "forecast_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Forecast Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request-URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PrivateBearer": []
+          }
+        ],
+        "summary": "Archive Detail"
       }
     },
     "/v1/market/latest": {

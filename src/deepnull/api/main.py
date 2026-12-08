@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -9,7 +10,7 @@ from pathlib import Path
 from time import monotonic
 from typing import Annotated, Any
 from urllib.parse import unquote_to_bytes
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -18,6 +19,16 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from deepnull.api.access import Access
+from deepnull.api.cursor import CursorCodec
+from deepnull.api.forecast_history import (
+    ForecastDetail,
+    ForecastPage,
+    ForecastQuery,
+    ForecastReadPort,
+    HistoryRequestError,
+    forecast_details,
+    forecast_page,
+)
 from deepnull.api.market import project
 from deepnull.api.schemas import (
     DataMode,
@@ -54,8 +65,16 @@ _messages = {
 }
 
 
-def _error(request: Request, status: int, headers: Mapping[str, str] | None = None) -> JSONResponse:
-    code, message = _messages.get(status, ("HTTP_ERROR", "Request could not be completed"))
+def _error(
+    request: Request,
+    status: int,
+    headers: Mapping[str, str] | None = None,
+    *,
+    override: tuple[str, str] | None = None,
+) -> JSONResponse:
+    code, message = override or _messages.get(
+        status, ("HTTP_ERROR", "Request could not be completed")
+    )
     dto = ErrorEnvelope(
         error=Error(code=code, message=message, request_id=request.state.request_id)
     )
@@ -72,6 +91,8 @@ def create_app(
     fixture_reader: Callable[[], Sequence[Mapping[str, object]]] | None = None,
     fixture_mode: bool = False,
     source_reader: SourceReadPort | None = None,
+    forecast_reader: ForecastReadPort | None = None,
+    cursor_codec: CursorCodec | None = None,
     read_token: str | None = None,
     ops_token: str | None = None,
     clock: Callable[[], datetime] = _utcnow,
@@ -133,6 +154,15 @@ def create_app(
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, _: RequestValidationError) -> JSONResponse:
         return _error(request, 422)
+
+    @app.exception_handler(HistoryRequestError)
+    async def invalid_history(request: Request, exc: HistoryRequestError) -> JSONResponse:
+        message = (
+            "Requested UTC range must be increasing, at most 90 days, and not in the future"
+            if exc.code == "INVALID_RANGE"
+            else "Invalid or expired cursor; repeat the previous response filters"
+        )
+        return _error(request, 400, override=(exc.code, message))
 
     def authenticated(
         request: Request,
@@ -220,6 +250,37 @@ def create_app(
         except Exception:
             raise HTTPException(503) from None
 
+    @protected.get("/v1/forecasts")
+    def archive_list(request: Request, query: Annotated[ForecastQuery, Query()]) -> ForecastPage:
+        if len(request.query_params) != len(request.query_params.multi_items()):
+            raise HTTPException(422)
+        check_ready()
+        cut = now()
+        try:
+            return forecast_page(
+                query, cutoff=cut, data_mode=data_mode, codec=cursor_codec, port=forecast_reader
+            )
+        except HistoryRequestError:
+            raise
+        except Exception:
+            raise HTTPException(503) from None
+
+    @protected.get("/v1/forecasts/{forecast_id}", responses={404: {"model": ErrorEnvelope}})
+    def archive_detail(forecast_id: UUID, request: Request) -> ForecastDetail:
+        if request.query_params:
+            raise HTTPException(422)
+        check_ready()
+        cut = now()
+        try:
+            result = forecast_details(
+                forecast_id, cutoff=cut, data_mode=data_mode, port=forecast_reader
+            )
+        except Exception:
+            raise HTTPException(503) from None
+        if result is None:
+            raise HTTPException(404)
+        return result
+
     app.include_router(protected)
     return app
 
@@ -236,6 +297,20 @@ def app_from_env() -> FastAPI:
         return create_app(
             ready=lambda: False, fixture_mode=settings.fixture_mode, read_token=read, ops_token=ops
         )
+    cursor_key = os.environ.get("DEEPNULL_CURSOR_KEY")
+    cursor_codec = None
+    if cursor_key is not None:
+        key_error = "A dedicated 32-byte forecast cursor key in hex is required"
+        if not re.fullmatch(r"[a-fA-F0-9]{64}", cursor_key):
+            raise ValueError(key_error)
+        decoded_key = bytes.fromhex(cursor_key)
+        if any(
+            token is not None
+            and (token.casefold() == cursor_key.casefold() or token.encode() == decoded_key)
+            for token in (read, ops)
+        ):
+            raise ValueError(key_error)
+        cursor_codec = CursorCodec(key=decoded_key)
     registry = os.environ.get("DEEPNULL_SOURCE_REGISTRY")
     source_reader = (
         load_source_port(Path(registry)) if registry and not settings.fixture_mode else None
@@ -245,6 +320,7 @@ def app_from_env() -> FastAPI:
         ready=lambda: is_api_ready(engine, fixture_mode=settings.fixture_mode),
         fixture_mode=settings.fixture_mode,
         source_reader=source_reader,
+        cursor_codec=cursor_codec,
         fixture_reader=(lambda: read_fixture_latest(engine)) if settings.fixture_mode else None,
         read_token=read,
         ops_token=ops,
