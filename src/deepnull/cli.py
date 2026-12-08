@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -206,6 +207,83 @@ def _pause_registry(opts: argparse.Namespace) -> int:
     return 0
 
 
+def _replay_fixture_cli(opts: argparse.Namespace) -> int:
+    if not opts.fixture:
+        print(json.dumps({"status": "BLOCKED", "reason": "NO_APPROVED_REPLAY_BUNDLE"}))
+        return 2
+    if any(
+        v is None
+        for v in (
+            opts.report,
+            opts.run_id,
+            opts.artifact_root,
+            opts.dataset_id,
+            opts.code_commit,
+            opts.synthetic_start,
+        )
+    ):
+        raise ConfigError(
+            "fixture replay requires pinned report/dataset inputs and --synthetic-start"
+        )
+    from deepnull.clock import utc_iso
+    from deepnull.models import CatBoostVariant
+    from deepnull.storage.local_evidence import read_pinned_report
+    from deepnull.training.replay_fixture import (
+        prepare_fixture_replay_bundle,
+        replay_fixture,
+        resolve_fixture_replay,
+        synthetic_replay_cohort,
+    )
+
+    try:
+        if not re.fullmatch(r"[a-f0-9]{64}", opts.bundle):
+            raise ValueError
+        start = datetime.fromisoformat(opts.synthetic_start)
+        cohort = synthetic_replay_cohort(start)
+        bundle = prepare_fixture_replay_bundle(
+            opts.artifact_root,
+            opts.dataset_id,
+            benchmark_report=read_pinned_report(opts.report, opts.run_id),
+            benchmark_sha256=opts.run_id,
+            experiment=CatBoostVariant(opts.experiment),
+            code_commit=opts.code_commit,
+        )
+        semantic_bundle = json.loads(bundle.calibration_report_bytes)["reproducibility_sha256"]
+        if semantic_bundle != opts.bundle:
+            raise ValueError
+        forecast = replay_fixture(
+            bundle, cohort, as_of=start + timedelta(hours=2), code_commit=opts.code_commit
+        )
+        result = resolve_fixture_replay(forecast, cohort, checked_at=forecast.origin.matures_at)
+    except (ValueError, KeyError, OverflowError):
+        raise ConfigError(
+            "fixture replay refused: verify the semantic bundle, report and separate date"
+        ) from None
+    print(
+        json.dumps(
+            {
+                "status": "FIXTURE_REPLAY_ONLY",
+                "publication_mode": "COLLECT_ONLY",
+                "semantic_fixture_bundle_sha256": opts.bundle,
+                "frozen_forecast_receipt_sha256": forecast.sha256,
+                "forecast": json.loads(forecast.report_bytes),
+                "outcome": {
+                    "checked_at": utc_iso(result.checked_at),
+                    "status": result.status.value,
+                    "actual_direction": result.direction.value if result.direction else None,
+                    "actual_log_return": str(result.log_return)
+                    if result.log_return is not None
+                    else None,
+                    "reason": result.reason.value if result.reason else None,
+                },
+            },
+            allow_nan=False,
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
 def main(args: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="deepnull", description="DeepNull private research runtime"
@@ -280,6 +358,20 @@ def main(args: list[str] | None = None) -> int:
     pause.add_argument("--track", choices=["MARKET_ONLY", "AUGMENTED"], default="MARKET_ONLY")
     pause.add_argument("--expect-generation", required=True, type=int)
     pause.add_argument("--confirm", action="store_true", help="explicit operator confirmation")
+    replay = commands.add_parser("replay", help="reproduce a separate dated synthetic replay")
+    replay.add_argument(
+        "--bundle", required=True, help="fixture calibration reproducibility SHA-256"
+    )
+    replay.add_argument("--fixture", action="store_true", help="explicit synthetic software check")
+    replay.add_argument(
+        "--synthetic-start", help="explicit UTC start strictly after sealed holdout"
+    )
+    replay.add_argument("--run-id", help="exact SHA-256 of the fixture benchmark report")
+    replay.add_argument("--report", type=Path)
+    replay.add_argument("--artifact-root", type=Path)
+    replay.add_argument("--dataset-id")
+    replay.add_argument("--code-commit")
+    replay.add_argument("--experiment", choices=["E01", "E02"], default="E01")
     opts = parser.parse_args(args)
     try:
         if opts.command == "benchmark" and opts.benchmark_command == "run":
@@ -288,6 +380,8 @@ def main(args: list[str] | None = None) -> int:
             return _calibrate(opts)
         if opts.command == "ops" and opts.ops_command == "pause":
             return _pause_registry(opts)
+        if opts.command == "replay":
+            return _replay_fixture_cli(opts)
         if opts.command == "serve-check":
             return _serve_check(opts.url)
         if opts.command == "config-check":

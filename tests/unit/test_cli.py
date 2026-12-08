@@ -178,3 +178,13 @@ def test_registry_pause_requires_explicit_confirmation_before_db(
     assert cli.main(args) == 2 and "--confirm" in capsys.readouterr().err
     assert cli.main([*args, "--confirm"]) == 2
     assert "private migrator" in capsys.readouterr().err
+
+
+def test_replay_does_not_read_an_unapproved_authentic_bundle(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert cli.main(["replay", "--bundle", "unknown", "--report", "/missing"]) == 2
+    assert json.loads(capsys.readouterr().out) == {
+        "status": "BLOCKED",
+        "reason": "NO_APPROVED_REPLAY_BUNDLE",
+    }
