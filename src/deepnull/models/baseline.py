@@ -144,13 +144,17 @@ def _training_classes(training: TrainingMatrix) -> list[int]:
     return [_CLASS_INDEX[label] for label in training.labels]
 
 
-def _probabilities(
-    classes: Iterable[int], rows: Iterable[Iterable[float]], count: int
-) -> RawPredictions:
+def _class_axis(classes: Iterable[int]) -> tuple[int, int, int]:
     order = tuple(classes)
     if len(order) != 3 or set(order) != {0, 1, 2}:
         raise ValueError("model has invalid class axis")
-    up, flat, down = (order.index(i) for i in range(3))
+    return order.index(0), order.index(1), order.index(2)
+
+
+def _probabilities(
+    classes: Iterable[int], rows: Iterable[Iterable[float]], count: int
+) -> RawPredictions:
+    up, flat, down = _class_axis(classes)
     output: list[RawDistribution] = []
     for row in rows:
         values = tuple(float(value) for value in row)

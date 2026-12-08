@@ -27,6 +27,7 @@ from deepnull.models import (
     load_native,
 )
 from deepnull.models.baseline import _probabilities
+from deepnull.models.calibration import TemperatureScaler
 
 _GOLD = FeatureColumn("gold_return", FeatureFamily.GOLD)
 _FX = FeatureColumn("usd_return", FeatureFamily.CROSS_MARKET)
@@ -195,12 +196,16 @@ def test_catboost_fixed_cpu_config_projection_determinism_and_native_roundtrip(
         assert estimator.feature_names == (_GOLD.name, _FX.name, _REF.name)
 
     before = estimator.predict_proba(fixture)
+    logits = estimator.predict_logits(fixture)
     _assert_raw(before, 2)
+    for probabilities, raw in zip(before, logits, strict=True):
+        assert TemperatureScaler(1.0).apply(raw).values() == pytest.approx(probabilities, abs=1e-15)
     if variant is CatBoostVariant.GOLD_ONLY:
         assert before[0] == pytest.approx(before[1])
     for expected, result in zip(before, retrained.predict_proba(fixture), strict=True):
         assert result == pytest.approx(expected, abs=1e-15)
     assert estimator.predict_proba(FeatureMatrix(_COLUMNS, ())) == ()
+    assert estimator.predict_logits(FeatureMatrix(_COLUMNS, ())) == ()
     with pytest.raises(ValueError, match="schema or order"):
         estimator.predict_proba(FeatureMatrix(tuple(reversed(_COLUMNS)), fixture.rows))
 
@@ -208,6 +213,7 @@ def test_catboost_fixed_cpu_config_projection_determinism_and_native_roundtrip(
     kwargs = {"expected_sha256": hashlib.sha256(cbm).hexdigest(), "variant": variant}
     loaded = load_native(cbm, schema=_COLUMNS, **kwargs)
     assert loaded.predict_proba(fixture) == before
+    assert loaded.predict_logits(fixture) == logits
     with pytest.raises(ValueError, match="checksum"):
         load_native(cbm + b"bad", schema=_COLUMNS, **kwargs)
     with pytest.raises(ValueError, match="invalid size"):

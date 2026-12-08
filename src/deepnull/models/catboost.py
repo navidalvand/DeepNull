@@ -16,10 +16,12 @@ from deepnull.models.baseline import (
     FeatureMatrix,
     RawPredictions,
     TrainingMatrix,
+    _class_axis,
     _probabilities,
     _Projection,
     _training_classes,
 )
+from deepnull.models.calibration import Logits
 
 _MAX_NATIVE_BYTES = 64 * 1024 * 1024
 
@@ -81,6 +83,9 @@ class _NativeClassifier(Protocol):
     def classes_(self) -> Iterable[int]: ...
     def fit(self, data: object) -> object: ...
     def predict_proba(self, data: object, *, thread_count: int) -> Iterable[Iterable[float]]: ...
+    def predict(
+        self, data: object, *, prediction_type: str, thread_count: int
+    ) -> Iterable[Iterable[float]]: ...
     def save_model(self, path: str, *, format: str) -> object: ...
     def load_model(self, path: str, *, format: str) -> object: ...
 
@@ -102,6 +107,25 @@ class CatBoostEstimator:
             return ()
         rows = self._model.predict_proba(matrix, thread_count=self._threads)
         return _probabilities(self._model.classes_, rows, len(matrix))
+
+    def predict_logits(self, features: FeatureMatrix) -> tuple[Logits, ...]:
+        """Use native raw class logits for explicit offline temperature scaling."""
+        matrix = self._projection.convert(features)
+        if not matrix:
+            return ()
+        up, flat, down = _class_axis(self._model.classes_)
+        direct = self._model.predict(
+            matrix, prediction_type="RawFormulaVal", thread_count=self._threads
+        )
+        result: list[Logits] = []
+        for row in direct:
+            values = tuple(float(value) for value in row)
+            if len(values) != 3:
+                raise ValueError("model returned an invalid logit axis")
+            result.append(Logits(up=values[up], flat=values[flat], down=values[down]))
+        if len(result) != len(matrix):
+            raise ValueError("model returned a wrong number of raw logit rows")
+        return tuple(result)
 
     def native_bytes(self) -> bytes:
         """Return bounded native CBM bytes, not a pickle or a serving bundle."""
