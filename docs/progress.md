@@ -18,4 +18,4 @@ The open fixture history can now be seeded explicitly, and authentic history rem
 
 The native fixture-only replay uses pinned inputs and a distinct later synthetic cohort. It did not open holdout outcomes or create an active bundle. The local integration and newest hosted stages are recorded separately in the [verification report](verification-report.md).
 
-The stable snapshot includes bounded source admission, an optional offline receipt verifier and the above-fold gold quote fix. Newer local work adds offline signed lifecycle replay and private receipt/revocation constraints; exact hosted verification of those changes remains open.
+The stable snapshot includes bounded source admission, an optional offline receipt verifier and the above-fold gold quote fix. Newer [dev ac54a6d](https://github.com/navidalvand/DeepNull/commit/ac54a6ded4c7f8a42615c4f3abf7a4cf86c4bb0c) adds offline signed lifecycle replay, private receipt/revocation constraints and default-off quote handling; its [exact hosted verification](https://github.com/navidalvand/DeepNull/actions/runs/48183174686) is running.

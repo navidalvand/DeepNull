@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Push vetted latest dev checkpoint and wait for exact hosted CI; stable 64fce1b stays until that succeeds. Integrate independently reviewed offline sidecar authorization assembly and bounded fixture-only operator export. Read current p09_0009 load's actual final report after 23:06 UTC; do not infer 24h completion. Authentic consent, data and serving artifacts remain blocked.",
+  "next": "Wait for exact hosted ac54a6d before promoting. Validate bounded synthetic-only export and metadata-only split commitment before integration; continue lawful source/provenance and genuine data barriers. Same-schema fixture load has no completed output yet, expected after 23:06 UTC; 24h soak separate.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main/dev 64fce1b passed exact hosted PostgreSQL 16, Docker, dependency audit and runtime scans. Newer local b4e797a complete 1498 tests, and d320f43 focused migrations/evidence pass; their hosted checks have not run.",
-  "last_verified_push": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
+  "ci": "Private main 64fce1b passed exact hosted checks. Dev ac54a6d (exact code ecf9990) passed 1592 local tests + real fixture keyboard checks; its own hosted run 48183174686 is running. Local sidecar audit c46265a has focused verification only.",
+  "last_verified_push": "ac54a6ded4c7f8a42615c4f3abf7a4cf86c4bb0c",
   "last_integrated_test_commit": "ecf9990b1d59ccbb71f406b3c39ca5eb224ab36b",
   "test_count": 1592,
   "local_fixture_integration": "PASS",
@@ -67,9 +67,10 @@
     "Private live receipt candidate integrated without runtime roles or live writes. Independent stale-snapshot reviews verified READ COMMITTED fences; 144 targeted actual PG tests passed. Actual rights, provider, credentials, lease and observation serving remain blocked.",
     "Private live receipt mapping deadline validated after lock with a single exact stored DB timestamp; 146 focused PG/evidence checks passed, no live write role or provider path.",
     "Protected PostgreSQL registry snapshot and in-memory observed quote path integrated default-off, independently reviewed; no genuine source, artifact authorization, active model or published forecast.",
-    "Exact integrated ecf9990 source passed 1,592 local signed DB checks and actual 3-viewport keyboard/currency/provenance fixture smoke. Offline actual registered-source audit blocked for required canonical source admission and aligned point-in-time data; no network."
+    "Exact integrated ecf9990 source passed 1,592 local signed DB checks and actual 3-viewport keyboard/currency/provenance fixture smoke. Offline actual registered-source audit blocked for required canonical source admission and aligned point-in-time data; no network.",
+    "Offline signed sidecar audit validated exact commitments before reading only the bounded aggregate summaries; no real approvals, health or activation."
   ],
-  "local_checkpoint": "03f8886a3d64dbb22bcc811a983ab8c3ecf39e91",
+  "local_checkpoint": "c46265a496effd2721a8f95d5ad84428f60a696c",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48181479119",
   "test_skips": 0,
@@ -82,8 +83,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
-  "remote_dev": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
-  "last_progress_utc": "2026-12-08T23:04:58Z",
+  "remote_dev": "ac54a6ded4c7f8a42615c4f3abf7a4cf86c4bb0c",
+  "last_progress_utc": "2026-12-08T23:05:43Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -91,5 +92,6 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "64fce1b0a2e944663c816c189916f71e2bbe08e1"
+  "remote_checkpoint": "ac54a6ded4c7f8a42615c4f3abf7a4cf86c4bb0c",
+  "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48183174686"
 }
