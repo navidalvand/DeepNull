@@ -44,3 +44,22 @@ Every row points to normative acceptance, execution ticket(s), and the verificat
 - V3 §§8–12: untrusted news, API/UX and security → DN-017–022, DN-030–035; T24–T49.
 - V3 §§13–17: release budgets, ops and evidence → DN-001, DN-035–038; T45–T55.
 - V3 §§1–2: publication gates, research mode, business and pilot acceptance → DN-028–038; no owner approval or pilot evidence yet.
+
+
+## Gate evidence matrix
+
+A slice can demonstrate an invariant without closing an entire verification contract. P01 does not certify training, production forecasts, provider responses, or operational SLAs.
+
+| Verification contracts | P01 evidence location | Remaining verification |
+|---|---|---|
+| T01–T04 | `tests/unit/test_domain_contracts.py`, `tests/property/test_domain_invariants.py` | Re-check integrated release artifacts after future schema changes |
+| T05–T09 | `tests/property/test_domain_invariants.py` proves future observation mutation/revision behavior in the foundation | Causal feature/news joins, target windows, offline/online parity and split tests P03–P05 |
+| T10–T13 | None yet (external providers disabled) | Source contract/security, bounded transport and adapter failures |
+| T14–T19 | `tests/integration/test_storage_postgres.py` and `tests/e2e/test_fixture_vertical.py` verify real PG migration, immutable observation ledger, idempotency, rollback, access and profile segregation | Verify scheduler fencing, full slot/registry CAS and later migrations |
+| T20–T31 | Probability/threshold boundary only in `tests/unit/test_domain_contracts.py` | ML, calibration, evaluation, abstention, resolver, and replay tests |
+| T32–T36 | `tests/contract/test_api_*`, real fixture end-to-end | Extended filters and signed pagination, exports, shadow/replay access |
+| T37–T40 | No authenticated or paid news providers active | Safe fetch, provenance, Jev schema/caps/circuit break, and temporal news parity |
+| T41–T44 | `tests/unit/test_dashboard.py` verifies fixture labeling on partial API failure | Full UX view matrix, accessibility, responsive browser evidence |
+| T45–T49 | `tests/e2e/test_fixture_vertical.py` tests fixture CLI → real PG → read API; repeat ingest and wrong role/profile fail | Real provider/forecast/outcome path, restart/outage/rollback and backup restore |
+| T50–T52 | Not measured | Load, soak, worker resource and SLO evidence |
+| T53–T55 | [Source catalog](data-catalog.md) contains genuine bounded research; not a data-readiness pass | Source admission and reproducible aligned labels, locked holdout and prospective evidence |
