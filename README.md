@@ -2,7 +2,7 @@
 
 CPU-first probabilistic intelligence and forecasting platform for the Iranian gold market, combining causal market data, machine learning, news intelligence, calibrated predictions, and auditable evaluation.
 
-**Engineering preview, not a financial signal.** This foundation runs in `COLLECT_ONLY` mode. No provider, trained model, or signal is approved. The offline fixture profile is explicitly synthetic and isolated; authentic mode does not silently substitute fixture quotes.
+**Engineering preview, not a financial signal.** The default deployment runs in `COLLECT_ONLY` mode. No provider, trained model, or signal is approved. The offline fixture profile is explicitly synthetic and isolated; authentic mode does not silently substitute fixture quotes.
 
 The [V3 specification](docs/specifications/DeepNull_Master_Product_Engineering_Specification_v3.md) is authoritative; the [V2 roadmap](docs/specifications/DeepNull_Final_Engineering_Roadmap_v2.md) supplements it. See [task ledger](docs/task-ledger.md), [verification](docs/verification-report.md) and [blockers](docs/blockers.md).
 
@@ -13,7 +13,7 @@ Requirements: Python 3.12, uv, Docker Engine 28+ with Compose v2, and Make. Neve
 ```sh
 make bootstrap       # generates local secrets; installs locked packages and test image
 make check           # offline static checks, coverage and disposable real PostgreSQL tests
-make up              # authentic collect-only; no source is activated by P01
+make up              # authentic collect-only; no live source is currently admitted
 uv run --locked deepnull serve-check
 make dashboard-up    # optional, at http://127.0.0.1:8501
 make down            # retains volumes
@@ -27,7 +27,7 @@ uv run --locked deepnull serve-check --url http://127.0.0.1:18000
 make fixture-down
 ```
 
-Developer CLI commands available now: `deepnull --help`, `deepnull config-check`, `deepnull serve-check`, and `deepnull fixtures ingest`. This is not a finished product or approved release; additional CLI/API contracts are tracked in the ledger.
+See `uv run --locked deepnull --help` for available engineering tools. This is not an approved release; additional CLI/API contracts are tracked in the ledger.
 
 ## Archive preflight (research development)
 
@@ -38,3 +38,20 @@ uv run --locked deepnull data backfill --source pricedb --input ./permitted-hist
 ```
 
 These workflows report rights, provenance, coverage and input checks without writing market observations or starting background collection. The archive validator reads a user-supplied local file, reports metadata only, and does not establish historical first availability. The optional `sources probe --source standard-bullion --live` performs one bounded public check; it is not ingestion or source admission. It may fail closed when a deployment network does not allow access.
+
+## Offline fixture benchmark
+
+This verifies the software on a synthetic fixture only. It never writes a serving model or scores the locked holdout. Use a clean checkout and keep both output files private.
+
+```sh
+WORK_DIR=$(mktemp -d)
+REVISION=$(git rev-parse HEAD)
+uv run --locked --extra ml deepnull features build --grid verified --fixture \
+  --artifact-root "$WORK_DIR" --code-commit "$REVISION" > "$WORK_DIR/dataset.json"
+DATASET_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dataset_id"])' "$WORK_DIR/dataset.json")
+uv run --locked --extra ml deepnull benchmark run --suite core --split dev --fixture \
+  --artifact-root "$WORK_DIR" --dataset-id "$DATASET_ID" --code-commit "$REVISION" \
+  > "$WORK_DIR/benchmark.json"
+```
+
+Without `--fixture`, the core benchmark reports authentic-data admission blocked. The news and foundation benchmark commands report their verification gates rather than invent results. See [optional experiments](docs/optional-experiments.md).

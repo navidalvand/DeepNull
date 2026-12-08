@@ -1,0 +1,20 @@
+# Optional model evidence and admission
+
+Observed vendor documentation on 2026-12-08 UTC. These are research prerequisites, not installed models, inferred prices, or permission to spend.
+
+## DN-020 to DN-022: Jev
+
+- [TypeSafe model catalog](https://docs.typesafe.ai/models) lists `jev-1.14.0` with Choice, Score and Noul (Box is not needed). The [public OpenAPI document](https://api.typesafe.ai/openapi.json) specifies bearer-authenticated `POST /v1/systemone`: pinned model, state and named questions; matching named answers and token usage. No external API request with content or credentials was made.
+- The [vendor pricing page](https://typesafe.ai/pricing) lists USD 0.042 per million input tokens; output is not billed. That is not an entitlement to make calls. DeepNull's authorized spend remains **USD 0**.
+- The [Master Customer Agreement](https://typesafe.ai/legal/mca) includes input-rights, model imitation/distillation, and export/location representations. Production account eligibility, news-text sharing rights and the planned downstream evaluation must be verified before sending any text. Do not use relays or alternative accounts to bypass restrictions.
+- Keep the local rules path fully functional. Require a reviewed allowable request schema, actual response/schema tests, verified token metering, bounded queue and circuit breaker, consent/rights checks, a positive owner-approved cap, and demonstrable improvement over E03 before considering E04. Even an approved response remains a semantic annotation, not a quoted fact or a price probability.
+
+## DN-023 to DN-025: foundation candidates
+
+| Model | Primary evidence | Current decision |
+|---|---|---|
+| Chronos-2 | [Amazon model card](https://huggingface.co/amazon/chronos-2) labels it Apache-2.0 and CPU-capable, 120M parameters, supporting multivariate quantiles and known future covariates. [Provider weight pointer](https://huggingface.co/amazon/chronos-2/blob/main/model.safetensors): approximately 478 MB, SHA-256 `ddcda3c7508bf2528087723e98a20707cc04b7f370ae275a9fd88078ddba4f42`, pointer commit prefix `95a9710`. | E05 disabled. Start only with genuine regular past context; future calendar must be defensibly known at as-of. Quantiles are candidate features, not class probabilities. |
+| Kronos-mini | [Model card](https://huggingface.co/NeoQuasar/Kronos-mini) is MIT; [publisher reference](https://github.com/shiyu-coder/Kronos) pairs mini with Tokenizer-2k and requires real OHLC. [Weight pointer](https://huggingface.co/NeoQuasar/Kronos-mini/blob/main/model.safetensors): ~16.4 MB, SHA-256 `a7d5f37e2e9fbd9891f7d7d4f72574512dd1f704fee14223e0a8cd0fbf54197c`, pointer commit prefix `7fdcc62`. [Matching tokenizer pointer](https://huggingface.co/NeoQuasar/Kronos-Tokenizer-2k/blob/main/model.safetensors): ~15.8 MB, SHA-256 `b97ec46b3b72160509e289183eaf7bdf5f0dac5bb9b49522f6d46638a99a8717`, prefix `b22fb9c`. | E06 disabled; no qualifying domestic OHLC tape. An OHLC-only vendor example does not license fabricated volume or bars. Review implementation before use; skip unsupported missing-volume modes. |
+| Kronos-small | [Publisher model tree](https://huggingface.co/NeoQuasar/Kronos-small/tree/main) | Not selected. Mini has no incremental evidence that would justify the larger model. |
+
+Pointer metadata is **vendor-reported**, not a hash of locally downloaded bytes. Do not approve releases using abbreviated or mutable revisions. Before any run, pin full vendor repo/code/weights revisions, verify local bytes against source SHA, and independently review exact license and safe loader (no implicit remote execution or pickle). Do not rely on vendor pretraining transparency as proof that no benchmark overlap exists. Vendor reports mixing broad historical real/synthetic corpora; isolate dates if provenance supports it and prioritize prospective evaluation. We did not download checkpoints, install optional neural runtimes, benchmark latency/memory, or compute an accuracy gain. Authentic matched benchmark cohorts and provider rights remain unavailable.
