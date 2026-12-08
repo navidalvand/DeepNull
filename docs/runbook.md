@@ -102,3 +102,15 @@ uv run --locked --extra ml deepnull benchmark run --suite news --split dev --fix
 ```
 
 This runs E02 (market-only) and E03 (same market features plus deterministic synthetic rule features) on exactly matched development cohorts. The verifier validates the full synthetic input file including synthetic tail rows; neither tail nor authentic holdout data are used by the fitting, news or scoring steps. Output is `FIXTURE`, `RESEARCH_ONLY` and `COLLECT_ONLY`, not evidence of improvement on real news. Deliberate partial and unavailable windows are encoded separately from observed zero counts. E03 cannot be calibrated/replayed through the market-only commands or activated. An authentic news benchmark still requires admitted, timely, lawfully retained inputs.
+
+## Separate fixture history and CSV load
+
+Do not run this against the authentic profile or a mounted deployment port. Start a physically disjoint localhost fixture stack and seed the exact archive demo (`make fixture-archive`). Use the `FIXTURE` forecast ID from the seed output. Put the **distinct fixture-only** read and operator tokens in `DEEPNULL_FIXTURE_LOAD_READ_TOKEN` and `DEEPNULL_FIXTURE_LOAD_OPS_TOKEN` respectively; never put tokens in URLs or arguments. Allow the explicit test-only 360/min quota on that disposable fixture API for the full run, not on production.
+
+```sh
+uv run --locked python tools/load_fixture_history_export.py \
+  --base-url http://127.0.0.1:18000 --fixture-id FIXTURE_FORECAST_UUID \
+  --duration-seconds 600 --rps 5 --workers 10 --warmup-seconds 10
+```
+
+The protected preflight checks fixture profile, known scope, anonymous/reader CSV denial and exact operator response. This separate workload alternates bounded archive and export requests; malformed responses or provenance mismatch stop the run and must not pass even in the final slot. A smoke, halted/short run or unmeasured timeout is not a full pass. A pass here claims only this history/export fixture subset, not authentic API/forecast latency or a deployment SLO.

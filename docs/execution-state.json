@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Verify exact 56e844a hosted conclusion before updating main. Independently re-review corrected local history/CSV workload gate and default-off Jev circuit before merging; separate exact 600s fixture history/CSV measurement should finish after 23:52:46 UTC, verify no halt, exact elapsed, zero failures, both 1,500 routes and exit rather than early summary. Do not duplicate or restart still-running 24h fixture soak. Continue private independent P0 work, no authentic collection or publication.",
+  "next": "Continue existing full local exact e0219a4 signed-PG17 default-read-only run; no source changes during it. Dev exact 56e844a hosted 48189486582 running separately; retain stable ed5b2ce until success. Independent fixture CSV/history 600s proof should finish after 23:52:46 UTC, verify no halt, exact elapsed, zero failures, both 1,500 routes and exit rather than early summary. Do not duplicate 24h fixture soak. Continue private independent P0 work, no authentic collection or publication.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -87,9 +87,10 @@
     "Newer independently reviewed 5e0287d adds corrected match-only E03 synthetic news benchmark/explicit CLI, fixture calibration and replay reject E03 early, plus pure prospective schedule counts. Actual isolated synthetic CLI report twice identical, 39 native matched dev; no authentic/held labels scored or financial evidence. Full exact local run started.",
     "Exact ed5b2ce hosted green and observed on private stable main under GitHub account navidalvand. User notified; no further GitHub action requested.",
     "Exact 5e0287d full signed integration: 1939 tests, 0 skips, 91.72%; static and critical checks, actual authentic TCP all pass. Includes unwired worker output, fixture news CLI, read-only disk diagnostic, and prospective counts, no real publication.",
-    "Separate isolated fixture history/export 600-second experiment started 2026-12-08T23:42:36.700692Z at 049c2d2, with 10s warmup; no full result yet. Reviewed a final-slot halt reporting flaw in its not-yet-integrated QA tool; require zero failures, no halt, exact elapsed, and fix before integrating. Leave separate 24h run untouched."
+    "Separate isolated fixture history/export 600-second experiment started 2026-12-08T23:42:36.700692Z at 049c2d2, with 10s warmup; no full result yet. Reviewed a final-slot halt reporting flaw in its not-yet-integrated QA tool; require zero failures, no halt, exact elapsed, and fix before integrating. Leave separate 24h run untouched.",
+    "Locally integrated independently re-reviewed QA final-slot halt/elapsed correction and default-inactive Jev concurrency/circuit primitive. Corrected harness 67 focused, Jev 57 focused, exact checks Compose config quiet passed. Complete e0219a4 signed integration underway; independent older history/CSV experiment remains isolated and explicitly unfinished."
   ],
-  "local_checkpoint": "5e0287db454c5bcae35ac445b649c9382d55bb84",
+  "local_checkpoint": "e0219a47c15f8374afc33c60dcce2d0a2c099586",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48189486582",
   "test_skips": 0,
@@ -103,7 +104,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "ed5b2ceb18968903ab8ab01d82bbaf5fb344cbde",
   "remote_dev": "56e844ae5bc7f03e2c16b8c525beca5525390d5f",
-  "last_progress_utc": "2026-12-08T23:44:33Z",
+  "last_progress_utc": "2026-12-08T23:45:01Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
