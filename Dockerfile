@@ -1,14 +1,24 @@
 # Named production stages never contain test fixtures, development tools or Git history.
 # Manifest-list digests verified against Docker Hub / GHCR. Refresh only after CI.
 FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS python-base
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS python-base
+# Noble's patched system CPython keeps wheel ABI compatibility with CPython 3.12.
+# Pull current Ubuntu security fixes at build time; keep dpkg's full inventory for
+# the unfiltered HIGH/CRITICAL scan. uv creates the venv without pip or ensurepip.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      ca-certificates libstdc++6 python3.12 tzdata \
+ && ln -s /usr/bin/python3.12 /usr/local/bin/python \
+ && python -c "import sqlite3, ssl, zlib, zoneinfo; zoneinfo.ZoneInfo('Asia/Tehran')" \
+ && rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/opt/venv/bin:${PATH}" \
     PYTHONPATH=/app/src HOME=/tmp LANG=C.UTF-8 TZ=UTC
 WORKDIR /app
 
 FROM python-base AS build
 COPY --from=uv /uv /usr/local/bin/uv
-ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy UV_NO_CACHE=1
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy UV_NO_CACHE=1 UV_PYTHON=/usr/bin/python3.12
 COPY pyproject.toml uv.lock ./
 # Only locked third-party wheels: no network-dependent project build backend.
 RUN uv sync --locked --no-dev --no-install-project --no-build
@@ -26,7 +36,7 @@ RUN groupadd -g 10001 deepnull && useradd --no-log-init -u 10001 -g deepnull -M 
  && install -d -m 0750 -o 10001 -g 10001 /var/lib/deepnull/data /var/lib/deepnull/artifacts \
  && printf '%s\n' '#!/bin/sh' 'exec python -m deepnull.cli "$@"' > /usr/local/bin/deepnull \
  && chmod 0755 /usr/local/bin/deepnull
-COPY configs/defaults.yaml /app/configs/defaults.yaml
+COPY configs/ /app/configs/
 COPY src/ /app/src/
 USER 10001:10001
 
@@ -34,10 +44,12 @@ FROM app AS core
 COPY --from=build /opt/venv /opt/venv
 COPY alembic.ini /app/alembic.ini
 COPY migrations/ /app/migrations/
+RUN python -c "import fastapi, sqlalchemy; import psycopg.pq; assert psycopg.pq.__impl__ == 'binary'"
 CMD ["uvicorn", "--factory", "deepnull.api.main:app_from_env", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
 
 FROM app AS dashboard
 COPY --from=dashboard-build /opt/venv /opt/venv
+RUN python -c "import pyarrow, streamlit"
 CMD ["streamlit", "run", "src/deepnull/dashboard/main.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false"]
 
 FROM core AS checks
@@ -47,6 +59,7 @@ COPY tests/ /app/tests/
 COPY pyproject.toml /app/pyproject.toml
 COPY Makefile /app/Makefile
 ENV COVERAGE_FILE=/tmp/.coverage HYPOTHESIS_STORAGE_DIRECTORY=/tmp/hypothesis
+RUN python -c "import catboost, polars, sklearn"
 # Use identical pytest and critical-coverage commands to the host without installing make in prod.
 # `checks` is never started by make up; DB schema is disposable.
 CMD ["python", "-m", "pytest", "-o", "cache_dir=/tmp/pytest-cache", "--cov=deepnull", "--cov-branch", "--cov-report=term-missing:skip-covered", "--cov-fail-under=80"]
