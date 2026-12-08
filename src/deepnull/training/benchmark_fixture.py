@@ -1,0 +1,408 @@
+"""Offline-only P04 wiring check: synthetic observations, no holdout scoring or activation."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections import Counter
+from collections.abc import Iterator, Mapping
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta
+from importlib.metadata import PackageNotFoundError, version
+from importlib.resources import files
+from pathlib import Path
+from typing import Final, Protocol
+
+from deepnull.clock import utc_iso
+from deepnull.domain.forecast import Direction, ForecastStatus, Probabilities
+from deepnull.evaluation.metrics import Eligibility, EvaluationSlot, Resolution, Scorecard, evaluate
+from deepnull.models import (
+    CatBoostConfig,
+    CatBoostVariant,
+    Estimator,
+    FeatureColumn,
+    FeatureFamily,
+    FeatureMatrix,
+    TrainingMatrix,
+    fit_catboost,
+    fit_economic_reference,
+    fit_logistic,
+    fit_persistence,
+    fit_prior,
+)
+from deepnull.storage.manifests import ArtifactError, DataMode, canonical_json
+from deepnull.storage.parquet import DatasetArtifact, FeatureRecord, read_verified_dataset
+from deepnull.training.splits import Partition, SplitPolicy, freeze_splits
+
+SEED: Final = 1337
+_MAX_FIXTURE_ROWS: Final = 2_000
+_REV = re.compile(r"(?:[a-f0-9]{40}|[a-f0-9]{64})")
+_CLASS_ORDER: Final = tuple(Direction)
+_WINDOWS: Final = (15, 30, 60, 120, 240)
+_MARKETS: Final = ("gold", "usd", "xau")
+_REQUIRED_V1: Final = frozenset(
+    {
+        *(f"{market}_{item}" for market in _MARKETS for item in ("price", "age_seconds")),
+        *(f"{market}_return_{w}m" for market in _MARKETS for w in _WINDOWS),
+        "economic_reference_18k",
+        "premium_log",
+        "session_elapsed_seconds",
+        "session_remaining_seconds",
+    }
+)
+_OPTIONAL_USDT: Final = frozenset(
+    {"usdt_price", "usdt_age_seconds", *(f"usdt_return_{w}m" for w in _WINDOWS)}
+)
+_ECONOMIC_FIELDS: Final = frozenset({"economic_reference_18k", "premium_log"})
+Matrix = tuple[tuple[float | None, ...], ...]
+
+
+class FixtureBenchmarkError(ValueError):
+    """Refused rather than reporting any unverifiable benchmark."""
+
+
+@dataclass(frozen=True, slots=True)
+class Recipe:
+    key: str
+    experiment: str
+    fields: tuple[str, ...]
+
+
+class Predictor(Protocol):
+    def __call__(self, x: Matrix, /) -> tuple[Probabilities, ...]: ...
+
+
+class Trainer(Protocol):
+    def __call__(
+        self, recipe: Recipe, x: Matrix, y: tuple[Direction, ...], *, seed: int
+    ) -> Predictor: ...
+
+
+class _LabelTimes(Mapping[datetime, datetime]):
+    """Expose revision availability lazily; splitter never requests holdout labels."""
+
+    def __init__(self, records: Mapping[datetime, FeatureRecord]) -> None:
+        self._records = records
+
+    def __getitem__(self, key: datetime) -> datetime:
+        label = self._records[key].label
+        if label is None:
+            raise KeyError(key)
+        return label.label_available_at
+
+    def __len__(self) -> int:
+        return len(self._records)
+
+    def __iter__(self) -> Iterator[datetime]:
+        for origin, record in self._records.items():
+            if record.label is not None:
+                yield origin
+
+
+def _recipes(fields: tuple[str, ...]) -> tuple[Recipe, ...]:
+    actual = frozenset(fields)
+    if actual not in (_REQUIRED_V1, _REQUIRED_V1 | _OPTIONAL_USDT):
+        raise FixtureBenchmarkError("Benchmark requires the known fixture market-v1 feature schema")
+    gold = tuple(x for x in fields if x.startswith("gold_"))
+    cross = tuple(x for x in fields if not x.startswith("session_"))
+    economic = tuple(x for x in fields if x in _ECONOMIC_FIELDS)
+    return (
+        Recipe("prior", "E00", ()),
+        Recipe("persistence", "E00", ()),
+        Recipe("logistic", "E00", fields),
+        Recipe("economic_reference", "E00", economic),
+        Recipe("catboost_gold", "E01", gold),
+        Recipe("catboost_cross", "E02", cross),
+    )
+
+
+def _family(field: str) -> FeatureFamily:
+    if field.startswith("gold_"):
+        return FeatureFamily.GOLD
+    if field in _ECONOMIC_FIELDS:
+        return FeatureFamily.ECONOMIC
+    if field.startswith(("usd_", "xau_", "usdt_")):
+        return FeatureFamily.CROSS_MARKET
+    return FeatureFamily.CONTEXT
+
+
+def _fit(recipe: Recipe, x: Matrix, y: tuple[Direction, ...], *, seed: int) -> Predictor:
+    columns = tuple(FeatureColumn(name, _family(name)) for name in recipe.fields)
+    # The backend requires a nonempty schema even for feature-free controls.
+    # This shape-only column is always null and never comes from the artifact.
+    constant = not columns
+    if constant:
+        columns = (FeatureColumn("unused_for_constant_control", FeatureFamily.CONTEXT),)
+
+    def matrix(rows: Matrix) -> FeatureMatrix:
+        return FeatureMatrix(columns, tuple((None,) for _ in rows) if constant else rows)
+
+    training = TrainingMatrix(matrix(x), y)
+    model: Estimator
+    if recipe.key == "prior":
+        model = fit_prior(training)
+    elif recipe.key == "persistence":
+        model = fit_persistence(training)
+    elif recipe.key == "logistic":
+        model = fit_logistic(training)
+    elif recipe.key == "economic_reference":
+        model = fit_economic_reference(training)
+    elif recipe.key in {"catboost_gold", "catboost_cross"}:
+        variant = (
+            CatBoostVariant.GOLD_ONLY
+            if recipe.key == "catboost_gold"
+            else CatBoostVariant.CROSS_MARKET
+        )
+        model = fit_catboost(training, variant, config=CatBoostConfig(seed=seed))
+    else:
+        raise FixtureBenchmarkError("Unknown frozen model recipe")
+
+    def predict(rows: Matrix, /) -> tuple[Probabilities, ...]:
+        return tuple(Probabilities(*values) for values in model.predict_proba(matrix(rows)))
+
+    return predict
+
+
+def _score(slots: tuple[EvaluationSlot, ...]) -> dict[str, object]:
+    score: Scorecard = evaluate(slots, confidence_thresholds=(0.5, 0.65))
+    result = asdict(score)
+    # Research-only records are not accepted policy decisions. Confidence
+    # thresholds remain explicitly uncalibrated software test diagnostics.
+    result["threshold_sensitivity"] = [
+        {
+            **asdict(point),
+            "coverage": point.coverage,
+            "accuracy": point.accuracy,
+            "risk": point.risk,
+        }
+        for point in score.threshold_sensitivity
+    ]
+    return result
+
+
+def _fields(features: tuple[str, ...], rows: tuple[FeatureRecord, ...]) -> Matrix:
+    return tuple(tuple(row.features[field] for field in features) for row in rows)
+
+
+def _classes(rows: tuple[FeatureRecord, ...]) -> tuple[Direction, ...]:
+    result: list[Direction] = []
+    for row in rows:
+        if row.label is None:
+            raise FixtureBenchmarkError("Frozen cohort includes an unresolved fixture label")
+        result.append(row.label.direction)
+    return tuple(result)
+
+
+def _subset(
+    part: Partition, records: Mapping[datetime, FeatureRecord]
+) -> tuple[FeatureRecord, ...]:
+    return tuple(records[origin] for origin in part.origins)
+
+
+def _fold_metadata(part: Partition, labels: tuple[Direction, ...]) -> dict[str, object]:
+    counts = Counter(labels)
+    return {
+        "from": utc_iso(part.origins[0]),
+        "through": utc_iso(part.origins[-1]),
+        "next_boundary": utc_iso(part.boundary),
+        "row_count": len(part.origins),
+        "class_counts": {d.value: counts[d] for d in _CLASS_ORDER},
+        "embargoed": part.embargoed,
+        "unresolved": part.unresolved,
+        "late": part.late,
+        "origins_sha256": _digest([utc_iso(origin) for origin in part.origins]),
+    }
+
+
+def _digest(obj: object) -> str:
+    return hashlib.sha256(canonical_json(obj)).hexdigest()
+
+
+def _dependencies() -> dict[str, str]:
+    try:
+        return {pkg: version(pkg) for pkg in ("polars", "scikit-learn", "catboost")}
+    except PackageNotFoundError as e:
+        raise FixtureBenchmarkError(
+            "Install the optional ml extra to run the fixture benchmark"
+        ) from e
+
+
+def _execute(
+    artifact: DatasetArtifact,
+    records: tuple[FeatureRecord, ...],
+    *,
+    code_commit: str,
+    trainer: Trainer,
+    dependencies: Mapping[str, str],
+) -> dict[str, object]:
+    manifest = artifact.manifest
+    p = manifest.provenance
+    if not _REV.fullmatch(code_commit):
+        raise FixtureBenchmarkError("Expected the benchmark code Git commit SHA")
+    if (
+        p.mode is not DataMode.FIXTURE
+        or p.availability_policy != "FIXTURE"
+        or any(record.mode is not DataMode.FIXTURE for record in records)
+    ):
+        raise FixtureBenchmarkError("Only verified fixture artifacts are supported")
+    if (
+        artifact.dataset_id != manifest.dataset_id
+        or p.feature_version != "market-v1"
+        or p.label_version != "fixture-label-v1"
+        or p.grid_minutes != 30
+        or manifest.label_file is None
+        or not 1 <= manifest.feature_file.rows == len(records) <= _MAX_FIXTURE_ROWS
+        or p.target_tolerance_seconds % 60
+    ):
+        raise FixtureBenchmarkError(
+            "Missing or unsupported fixture data, feature schema or threshold"
+        )
+    if manifest.splits:
+        # Do not silently substitute a new plan for an artifact's declared split.
+        raise FixtureBenchmarkError(
+            "Fixture benchmark does not replace an artifact's declared split"
+        )
+    recipes = _recipes(tuple(field.name for field in manifest.features))
+    rows = {record.origin_utc: record for record in records}
+    if len(rows) != len(records):
+        raise FixtureBenchmarkError("Duplicate fixture origin")
+    policy = SplitPolicy(
+        tolerance_minutes=p.target_tolerance_seconds // 60,
+        embargo_minutes=60 + p.target_tolerance_seconds // 60,
+    )
+    plan = freeze_splits(
+        rows,
+        dataset_sha256=artifact.dataset_id,
+        data_mode="FIXTURE",
+        label_available_at=_LabelTimes(rows),
+        policy=policy,
+    )
+    folds: list[dict[str, object]] = []
+    all_slots: dict[str, list[EvaluationSlot]] = {recipe.key: [] for recipe in recipes}
+    used: set[datetime] = set()
+    for number, fold in enumerate(plan.folds, start=1):
+        train = _subset(fold.train, rows)
+        validation = _subset(fold.validation, rows)
+        if used.intersection(fold.validation.origins):
+            raise FixtureBenchmarkError("Development validation origins overlap")
+        used.update(fold.validation.origins)
+        targets, expected = _classes(train), _classes(validation)
+        if set(targets) != set(_CLASS_ORDER):
+            raise FixtureBenchmarkError("Each development training fold requires all three classes")
+        scores: dict[str, object] = {}
+        for recipe in recipes:
+            model = trainer(recipe, _fields(recipe.fields, train), targets, seed=SEED)
+            predictions = model(_fields(recipe.fields, validation))
+            if len(predictions) != len(validation):
+                raise FixtureBenchmarkError(
+                    "Candidates must score the identical development origins"
+                )
+            slots = tuple(
+                EvaluationSlot(
+                    origin_id=utc_iso(row.origin_utc),
+                    eligibility=Eligibility.ELIGIBLE,
+                    resolution=Resolution.RESOLVED,
+                    actual=actual,
+                    status=ForecastStatus.RESEARCH_ONLY,
+                    probabilities=prediction,
+                )
+                for row, actual, prediction in zip(validation, expected, predictions, strict=True)
+            )
+            if any(slot.probabilities is None for slot in slots):
+                raise FixtureBenchmarkError("Incomplete fixture candidate probabilities")
+            all_slots[recipe.key].extend(slots)
+            scores[recipe.key] = _score(slots)
+        folds.append(
+            {
+                "fold": number,
+                "train": _fold_metadata(fold.train, targets),
+                "validation": _fold_metadata(fold.validation, expected),
+                "scores": scores,
+            }
+        )
+    retained_nonoverlap: set[str] = set()
+    expires = None
+    for origin in sorted(used):
+        if expires is None or origin > expires:
+            retained_nonoverlap.add(utc_iso(origin))
+            expires = origin + timedelta(minutes=60, seconds=p.target_tolerance_seconds)
+    suite = [
+        {"key": recipe.key, "experiment": recipe.experiment, "features": list(recipe.fields)}
+        for recipe in recipes
+    ]
+    model_code = {
+        file: hashlib.sha256(files("deepnull.models").joinpath(file).read_bytes()).hexdigest()
+        for file in ("baseline.py", "catboost.py")
+    }
+    catboost_config = asdict(CatBoostConfig(seed=SEED))
+    fit_spec = {
+        "seed": SEED,
+        "catboost": catboost_config,
+        "model_source_sha256": model_code,
+        "models": suite,
+    }
+    benchmark_code_hash = hashlib.sha256(
+        files("deepnull.training").joinpath("benchmark_fixture.py").read_bytes()
+    ).hexdigest()
+    split_manifest = json.loads(plan.manifest_bytes())
+    return {
+        "schema_version": 1,
+        "data_mode": "FIXTURE",
+        "publication_mode": "COLLECT_ONLY",
+        "status": "RESEARCH_ONLY",
+        "purpose": "SYNTHETIC_SOFTWARE_VERIFICATION_ONLY",
+        "suite": "core",
+        "split": "dev",
+        "primary_metric": "multiclass_log_loss",
+        "uncalibrated": True,
+        "calibration_scored": False,
+        "holdout_scored": False,
+        "market_claim_permitted": False,
+        "model_artifact_written": False,
+        "admitted": False,
+        "dataset_id": artifact.dataset_id,
+        "dataset_code_commit": p.code_commit,
+        "code_commit": code_commit,
+        "orchestration_sha256": benchmark_code_hash,
+        "features_sha256": manifest.feature_file.sha256,
+        "labels_sha256": manifest.label_file.sha256,
+        "feature_spec_sha256": p.feature_spec_sha256,
+        "label_spec_sha256": p.label_spec_sha256,
+        "split_sha256": plan.sha256,
+        "split_manifest": split_manifest,
+        "class_order": [d.value for d in _CLASS_ORDER],
+        "recipe_sha256": _digest(fit_spec),
+        "model_source_sha256": model_code,
+        "catboost_parameters": catboost_config,
+        "seed": SEED,
+        "dependencies": dict(dependencies),
+        "candidates": suite,
+        "folds": folds,
+        "development_oof": {key: _score(tuple(slots)) for key, slots in all_slots.items()},
+        "non_overlapping_development_oof": {
+            key: _score(tuple(slot for slot in slots if slot.origin_id in retained_nonoverlap))
+            for key, slots in all_slots.items()
+        },
+    }
+
+
+def run_fixture_benchmark(
+    artifact_root: Path, dataset_id: str, *, code_commit: str, trainer: Trainer = _fit
+) -> dict[str, object]:
+    """Only checksum-pinned fixture namespaces can reach model fit or scoring."""
+    try:
+        artifact, records = read_verified_dataset(
+            artifact_root, mode=DataMode.FIXTURE, dataset_id=dataset_id
+        )
+        return _execute(
+            artifact,
+            records,
+            code_commit=code_commit,
+            trainer=trainer,
+            dependencies=_dependencies(),
+        )
+    except (ArtifactError, ImportError) as e:
+        raise FixtureBenchmarkError(
+            "Cannot load a verified fixture with the optional ml extra"
+        ) from e
