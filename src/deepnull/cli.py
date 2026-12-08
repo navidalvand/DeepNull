@@ -9,6 +9,7 @@ import stat
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, cast
@@ -81,6 +82,16 @@ def _fixture_ingest() -> int:
     finally:
         engine.dispose()
     return 0
+
+
+def _disk_budget(artifact_root: Path) -> int:
+    from deepnull.operations.disk_budget import DiskPressure, probe_artifact_volume
+
+    result = probe_artifact_volume(artifact_root)
+    print(json.dumps({"scope": "LOCAL_ARTIFACT_VOLUME_ONLY", **asdict(result)}, sort_keys=True))
+    if result.pressure is DiskPressure.UNKNOWN:
+        return 2
+    return 0 if result.pressure is DiskPressure.NORMAL else 1
 
 
 def _fixture_archive_demo() -> int:
@@ -706,7 +717,8 @@ def main(args: list[str] | None = None) -> int:
     cal.add_argument("--code-commit")
     cal.add_argument("--experiment", choices=["E01", "E02"], default="E01")
     ops = commands.add_parser("ops", help="private operator controls, never public writes")
-    pause = ops.add_subparsers(dest="ops_command", required=True).add_parser(
+    ops_commands = ops.add_subparsers(dest="ops_command", required=True)
+    pause = ops_commands.add_parser(
         "pause", help="latch a scoped registry pointer with an exact generation and audit reason"
     )
     pause.add_argument("--reason", required=True, help="incident ID, not private notes")
@@ -714,6 +726,12 @@ def main(args: list[str] | None = None) -> int:
     pause.add_argument("--track", choices=["MARKET_ONLY", "AUGMENTED"], default="MARKET_ONLY")
     pause.add_argument("--expect-generation", required=True, type=int)
     pause.add_argument("--confirm", action="store_true", help="explicit operator confirmation")
+    disk = ops_commands.add_parser(
+        "disk-budget", help="read capacity of one approved local artifact volume only"
+    )
+    disk.add_argument(
+        "--artifact-root", type=Path, required=True, help="existing absolute non-linked directory"
+    )
     registry = commands.add_parser("registry", help="private offline registry operations")
     registry_commands = registry.add_subparsers(dest="registry_command", required=True)
     preview = registry_commands.add_parser(
@@ -757,6 +775,8 @@ def main(args: list[str] | None = None) -> int:
             return _calibrate(opts)
         if opts.command == "ops" and opts.ops_command == "pause":
             return _pause_registry(opts)
+        if opts.command == "ops" and opts.ops_command == "disk-budget":
+            return _disk_budget(opts.artifact_root)
         if opts.command == "registry" and opts.registry_command == "rollback-preflight":
             return _rollback_preflight(opts)
         if opts.command == "registry" and opts.registry_command == "audit-sidecars":
