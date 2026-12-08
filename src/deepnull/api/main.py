@@ -45,6 +45,7 @@ from deepnull.api.forecast_history import (
 from deepnull.api.market import project
 from deepnull.api.models_read import ModelPage, ModelQuery, ModelReadPort, model_page
 from deepnull.api.news_read import NewsLinkPolicy, NewsPage, NewsQuery, NewsReadPort, news_page
+from deepnull.api.ops_metrics import PROMETHEUS_MEDIA_TYPE, ApiMetrics
 from deepnull.api.read_paging import ReadRefused
 from deepnull.api.schemas import (
     DataMode,
@@ -131,6 +132,7 @@ def create_app(
 ) -> FastAPI:
     """All external reads are injected. There is deliberately no publication/write port."""
     access = Access(read_token, ops_token, requests_per_minute, timer)
+    metrics = ApiMetrics(timer=timer)
     data_mode: DataMode = "FIXTURE" if fixture_mode else "AUTHENTIC"
     link_policy = NewsLinkPolicy(news_article_hosts)
 
@@ -175,6 +177,7 @@ def create_app(
         response.headers["X-Request-ID"] = request.state.request_id
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        metrics.record_response(response.status_code)
         return response
 
     @app.exception_handler(StarletteHTTPException)
@@ -221,13 +224,14 @@ def create_app(
         return access.authorize(None if credentials is None else credentials.credentials)
 
     def check_ready() -> None:
-        if fixture_mode and fixture_reader is None:
-            raise HTTPException(503)
-        try:
-            healthy = ready()
-        except Exception:
-            healthy = False
-        if healthy is not True:
+        healthy = False
+        if not fixture_mode or fixture_reader is not None:
+            try:
+                healthy = ready() is True
+            except Exception:
+                healthy = False
+        metrics.record_readiness(healthy)
+        if not healthy:
             raise HTTPException(503)
 
     def now() -> datetime:
@@ -428,6 +432,27 @@ def create_app(
             raise
         except Exception:
             raise HTTPException(503) from None
+
+    @protected.get(
+        "/internal/metrics",
+        response_class=Response,
+        responses={
+            200: {
+                "description": "Process-local Prometheus metrics; readiness may be unobserved",
+                "content": {"text/plain": {"schema": {"type": "string"}}},
+            },
+            403: {"model": ErrorEnvelope},
+        },
+    )
+    def operator_metrics(
+        request: Request,
+        scope: Annotated[Literal["read", "ops"], Depends(authenticated)],
+    ) -> Response:
+        if scope != "ops":
+            raise HTTPException(403)
+        if request.scope.get("query_string", b""):
+            raise HTTPException(422)
+        return Response(metrics.exposition(), media_type=PROMETHEUS_MEDIA_TYPE)
 
     app.include_router(protected)
     return app
