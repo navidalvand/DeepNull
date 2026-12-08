@@ -21,11 +21,11 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Finish exact hosted ac54a6d and local 01bd775 composed tests; promote only exact green and push clean newer dev. Build only authorized offline trust/sidecar diagnostic and no registry mutation until genuine health/data/owner evidence. Read persistent 24h fixture END when due; latest ten-minute fixture load completed.",
+  "next": "Finish exact local integrated 3ef5be5 (and recheck 6e10469 configuration), push corrected private dev and require exact hosted success before main. Continue independently executable offline audit and real-source contracts. Separate fixture soak still running; no production launch.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Stable main 64fce1b passed exact Actions. Newer dev ac54a6d (ecf9990 source, 1592 local PASS) hosted run in progress. Locally after that, 1619 exact export/sidecar tests passed, with 01bd775 adding focused parser/trust validation.",
+  "ci": "Stable main 64fce1b passed exact Actions and stays unchanged. Dev ac54a6d hosted 48183174686 failed two test-only assertions due to Compose's real reader-only default, not an ACL grant; fail-closed code remains. Local correction 6e10469 passed all 12 receipt tests under the exact reader default and enforces 42501 for every underlying operation; next hosted verification needed.",
   "last_verified_push": "ac54a6ded4c7f8a42615c4f3abf7a4cf86c4bb0c",
   "last_integrated_test_commit": "1bbdb0bfc27ff1740f204c14a894619ba9420ab3",
   "test_count": 1619,
@@ -73,7 +73,7 @@
     "Strict fixture-only export now wired only for a physically separate fixture deployment and distinct ops token; specialist 68 related PG tests, actual default factory and 1,619 combined tests passed. No authentic exports.",
     "Strict metadata-only frozen split and current operator-pinned public signer enrollment are independently tested. No unapproved access or real signer enrollment; holdout writers still require original concrete inputs."
   ],
-  "local_checkpoint": "01bd7759500b2739aa1f6ed228345b5e184e39fc",
+  "local_checkpoint": "6e104698bcd6deea21aa63e948204f004ef2ac45",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48181479119",
   "test_skips": 0,
@@ -87,7 +87,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
   "remote_dev": "ac54a6ded4c7f8a42615c4f3abf7a4cf86c4bb0c",
-  "last_progress_utc": "2026-12-08T23:10:18Z",
+  "last_progress_utc": "2026-12-08T23:12:16Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
