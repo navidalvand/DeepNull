@@ -25,9 +25,12 @@ class ScoredOrigin:
         if type(self.actual) is not int or self.actual not in (0, 1, 2):
             raise ValueError("actual must be an eligible three-class label")
         p = self.probabilities
-        if not isinstance(p, tuple) or len(p) != 3 or any(
-            type(x) not in (int, float) or not math.isfinite(x) or not 0 <= x <= 1
-            for x in p
+        if (
+            not isinstance(p, tuple)
+            or len(p) != 3
+            or any(
+                type(x) not in (int, float) or not math.isfinite(x) or not 0 <= x <= 1 for x in p
+            )
         ):
             raise ValueError("three finite probabilities required")
         with localcontext(Context(prec=350)):
@@ -124,9 +127,7 @@ def score(rows: Sequence[ScoredOrigin], *, bins: int = 10) -> ScoreReport:
         log_loss=math.fsum(-math.log(max(EPSILON, row.probabilities[row.actual])) for row in rows)
         / n,
         brier=math.fsum(
-            (p - int(i == row.actual)) ** 2
-            for row in rows
-            for i, p in enumerate(row.probabilities)
+            (p - int(i == row.actual)) ** 2 for row in rows for i, p in enumerate(row.probabilities)
         )
         / n,
         accuracy=sum(matrix[i][i] for i in range(3)) / n,
