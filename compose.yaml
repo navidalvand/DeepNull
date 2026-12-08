@@ -161,7 +161,7 @@ services:
                 AND (a.grantee=0 OR r.rolname IN ('deepnull_api','deepnull_worker'))
                 AND NOT (NOT a.is_grantable AND n.nspname='public' AND (
                   (r.rolname='deepnull_api' AND c.relkind='v' AND a.privilege_type='SELECT'
-                    AND c.relname IN ('api_fixture_latest','api_schema_status'))
+                    AND c.relname IN ('api_fixture_latest','api_schema_status','api_fixture_forecast_ledger'))
                   OR (r.rolname='deepnull_worker' AND (
                     (a.privilege_type='SELECT' AND c.relname IN ('assets','sources','source_groups',
                       'source_symbols','market_observations','ingest_runs','source_watermarks',

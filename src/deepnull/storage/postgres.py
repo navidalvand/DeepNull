@@ -14,7 +14,7 @@ from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
-SCHEMA_REVISION: Final = "p08_0005"
+SCHEMA_REVISION: Final = "p09_0006"
 FIXTURE_SOURCE: Final = "fixture:p01"
 
 # Deliberately ancient, synthetic QA points. They cannot represent today's market.
@@ -93,8 +93,8 @@ def is_ready(engine: Engine) -> bool:
     return True
 
 
-def is_api_ready(engine: Engine, *, fixture_mode: bool) -> bool:
-    """One bounded round trip. A migrated DB is not necessarily a safe API connection.
+def _is_api_connection_ready(conn: Connection, *, fixture_mode: bool) -> bool:
+    """Attest the specific connection that will read private fixture views.
 
     Check both the authenticated and effective role: switching to a reader from a
     privileged session would allow the session to restore those privileges. Treat
@@ -109,13 +109,14 @@ def is_api_ready(engine: Engine, *, fixture_mode: bool) -> bool:
         AND NOT has_database_privilege(current_user,current_database(),'CREATE')
         AND (SELECT array_agg(version_num::text) FROM public.api_schema_status)=ARRAY[CAST(:revision AS text)]
         AND NOT EXISTS (SELECT asset_id,price FROM public.api_fixture_latest WHERE false)
+        AND NOT EXISTS (SELECT slot_id,forecast_status FROM public.api_fixture_forecast_ledger WHERE false)
         AND NOT EXISTS (
           SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
           WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f','S')
             AND (c.relowner=r.oid OR
               CASE WHEN c.relkind='S' THEN
                 has_sequence_privilege(current_user,c.oid,'USAGE,SELECT,UPDATE')
-              WHEN c.relname IN ('api_fixture_latest','api_schema_status') THEN
+              WHEN c.relname IN ('api_fixture_latest','api_schema_status','api_fixture_forecast_ledger') THEN
                 has_table_privilege(current_user,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                 OR has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')
                 OR has_table_privilege(current_user,c.oid,'SELECT WITH GRANT OPTION')
@@ -124,19 +125,24 @@ def is_api_ready(engine: Engine, *, fixture_mode: bool) -> bool:
               END))
       FROM pg_catalog.pg_roles r WHERE r.rolname=current_user
     """)
+    return (
+        conn.execute(
+            stmt,
+            {
+                "db": conn.engine.url.database,
+                "fixture_mode": fixture_mode,
+                "revision": SCHEMA_REVISION,
+            },
+        ).scalar_one()
+        is True
+    )
+
+
+def is_api_ready(engine: Engine, *, fixture_mode: bool) -> bool:
+    """A migrated database is not necessarily a safe API connection."""
     try:
         with engine.connect() as conn:
-            return (
-                conn.execute(
-                    stmt,
-                    {
-                        "db": engine.url.database,
-                        "fixture_mode": fixture_mode,
-                        "revision": SCHEMA_REVISION,
-                    },
-                ).scalar_one()
-                is True
-            )
+            return _is_api_connection_ready(conn, fixture_mode=fixture_mode)
     except SQLAlchemyError:
         return False
 
