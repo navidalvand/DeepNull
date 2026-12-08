@@ -213,12 +213,13 @@ def test_db_revision_filter_does_not_resurrect_invalid_quote(db: Engine) -> None
     [
         "UPDATE market_observations SET revision=revision WHERE false",
         "DELETE FROM ingest_runs WHERE false",
-        "TRUNCATE market_observations",
+        "TRUNCATE market_observations CASCADE",
     ],
 )
 def test_db_immutable_ledgers(db: Engine, statement: str) -> None:
-    with isolated(db) as conn, pytest.raises(DBAPIError, match="immutable ledger"):
+    with isolated(db) as conn, pytest.raises(DBAPIError, match="immutable ledger") as error:
         conn.execute(text(statement))
+    assert getattr(error.value.orig, "sqlstate", None) == "55000"
 
 
 def test_fixture_db_rejects_authentic_source(db: Engine) -> None:

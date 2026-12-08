@@ -573,7 +573,7 @@ def test_fixture_ledger_through_composed_private_api(
     from deepnull.clock import utc_iso
 
     admin, _worker, api = databases
-    origin = _T + timedelta(days=10)
+    origin = _T + timedelta(days=12)
     _, older = _forecast(admin, origin)
     _, newer = _forecast(admin, origin + _H)
     with admin.begin() as conn:
@@ -611,3 +611,30 @@ def test_fixture_ledger_through_composed_private_api(
         assert detail.json()["forecast"]["status"] == "NO_SIGNAL"
         assert detail.json()["outcome"]["reason_codes"] == ["BASE_UNAVAILABLE"]
         assert detail.json()["outcome"]["actual_direction"] is None
+
+
+def test_fixture_label_keeps_decimal_precision_at_the_flat_boundary(
+    databases: tuple[Engine, Engine, Engine],
+) -> None:
+    admin, _worker, api = databases
+    # Adjacent NUMERIC(30,10) ticks straddle ln(target / base)=0.002
+    # by about 10^-30. A double may report both returns as 0.002 but
+    # their class must be derived before that lossy display conversion.
+    for day, price, expected in (
+        (10, "50100100066700013337.7790479365", Direction.FLAT),
+        (11, "50100100066700013337.7790479366", Direction.UP),
+    ):
+        origin = _T + timedelta(days=day)
+        with admin.begin() as conn:
+            session = _sealed_calendar(conn, origin)
+            run = _fixture_run(conn, origin)
+            base = _quote(conn, run, origin, "50000000000000000000.0000000000")
+            target = _quote(conn, run, origin + _H, price)
+            slot = schedule_fixture_slot(conn, origin, grid_minutes=60)
+            fence = claim_fixture_slot(conn, slot, uuid4(), lease_seconds=10)
+            assert fence
+            forecast = finalize_fixture_no_signal(
+                conn, fence, reference_quote_id=base, session_id=session
+            )
+            append_fixture_outcome(conn, forecast, revision=1, target_quote_id=target)
+        assert read_fixture_forecast_ledger(api, forecast_id=forecast)[0].label is expected

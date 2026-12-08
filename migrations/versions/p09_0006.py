@@ -256,7 +256,10 @@ def upgrade() -> None:
                 USING ERRCODE='23514';
             END IF;
             SELECT * INTO observed FROM public.market_observations WHERE observation_id=NEW.target_quote_id;
-            result := ln(observed.price/base.price);
+            -- NUMERIC division uses input scale when choosing output precision.
+            -- Keep the class decision exact around delta before converting to
+            -- Float64 for the read model; adjacent valid ticks can differ by 1e-30.
+            result := ln(observed.price::numeric(100,70)/base.price::numeric(100,70));
             NEW.actual_return := result::double precision;
             NEW.label := CASE WHEN result>0.002 THEN 'UP' WHEN result< -0.002 THEN 'DOWN' ELSE 'FLAT' END;
             NEW.horizon_error_us := (extract(epoch FROM observed.event_at-f.target_at)*1000000)::bigint;
