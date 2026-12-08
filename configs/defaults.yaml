@@ -1,0 +1,33 @@
+# Initial hypotheses. Do not equate proposed cadence with verified data.
+asset: GOLD_18K_IRR_PER_GRAM
+horizon_minutes: 60
+research_grid_minutes: 30
+live_grid_minutes: 5
+publication_mode: COLLECT_ONLY
+label:
+  return_type: log
+  flat_threshold: "0.002"
+  match_tolerance_minutes: 5
+quality:
+  min_probability: "0.65"
+  min_margin: "0.10"
+  max_issuance_delay_seconds: 30
+  require_open_session_through_target: true
+  allow_validated_market_only: true
+  freshness_5m_seconds: {gold: 300, usd: 300}
+models:
+  champion_candidate: catboost
+  enable_chronos: false
+  enable_kronos: false
+news:
+  enable_jev: false
+  approved_monthly_budget_usd: "0"
+  enable_external_search: false
+runtime:
+  io_concurrency: 4
+  inference_concurrency: 1
+  max_queue_depth: 100
+  http_timeout_seconds: 15
+  http_max_attempts: 3
+  db_pool_size: 5
+  max_page_size: 200

@@ -1,0 +1,65 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "deepnull"
+version = "0.1.0"
+description = "Private CPU-first research platform for Iranian gold market intelligence"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "alembic>=1.14,<2",
+  "fastapi>=0.116,<1",
+  "httpx>=0.28,<1",
+  "jdatetime>=5,<6",
+  "psycopg[binary]>=3.2,<4",
+  "pydantic>=2.11,<3",
+  "pyyaml>=6,<7",
+  "sqlalchemy>=2.0.40,<3",
+  "uvicorn>=0.35,<1",
+]
+
+[project.optional-dependencies]
+dashboard = ["streamlit>=1.45,<2"]
+ml = ["catboost>=1.2,<2", "polars>=1.27,<2", "scikit-learn>=1.6,<2"]
+
+[project.scripts]
+deepnull = "deepnull.cli:main"
+
+[dependency-groups]
+dev = [
+  "hypothesis>=6.130,<7",
+  "mypy>=1.15,<2",
+  "pip-audit>=2.9,<3",
+  "pytest>=8.3,<10",
+  "pytest-cov>=6,<8",
+  "ruff>=0.11,<1",
+  "types-pyyaml>=6,<7",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deepnull"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src/deepnull"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["integration: requires a real PostgreSQL instance"]
+
+[tool.coverage.run]
+branch = true
+source = ["deepnull"]
+
+[tool.coverage.report]
+show_missing = true

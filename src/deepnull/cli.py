@@ -1,0 +1,84 @@
+"""Command-line entry point; operators mutate only through explicit commands."""
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+from sqlalchemy.exc import SQLAlchemyError
+
+from deepnull.config import ConfigError, load_config, load_deployment
+
+
+def _serve_check(url: str) -> int:
+    parsed = urlsplit(url)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or parsed.hostname not in {"localhost", "127.0.0.1", "::1", "api"}
+        or bool(parsed.username or parsed.password or parsed.path not in {"", "/"})
+        or bool(parsed.query or parsed.fragment)
+    ):
+        raise ConfigError("use a local root API URL")
+    states: dict[str, int | str] = {}
+    with httpx.Client(base_url=url, timeout=3.0, trust_env=False, follow_redirects=False) as client:
+        for name in ("live", "ready"):
+            try:
+                states[name] = client.get(f"/health/{name}").status_code
+            except httpx.HTTPError:
+                states[name] = "connection_error"
+    print(json.dumps({"checks": states}, sort_keys=True))
+    return 0 if all(value == 200 for value in states.values()) else 1
+
+
+def _fixture_ingest() -> int:
+    from deepnull.storage import load_fixture, make_engine
+
+    deployment = load_deployment(os.environ)
+    if not deployment.fixture_mode or deployment.database_url is None:
+        raise ConfigError("fixture ingest requires an explicit fixture profile and database URL")
+    engine = make_engine(deployment.database_url.get_secret_value())
+    try:
+        print(json.dumps(load_fixture(engine), sort_keys=True))
+    finally:
+        engine.dispose()
+    return 0
+
+
+def main(args: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="deepnull", description="DeepNull private research runtime"
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    serve = commands.add_parser("serve-check", help="check the local read API health")
+    serve.add_argument("--url", default="http://127.0.0.1:8000")
+    cfg = commands.add_parser(
+        "config-check", help="validate configuration without printing secrets"
+    )
+    cfg.add_argument("--config", type=Path)
+    fixture = commands.add_parser("fixtures", help="isolated fixture tools, never live market data")
+    fixture.add_subparsers(dest="fixture_command", required=True).add_parser("ingest")
+    opts = parser.parse_args(args)
+    try:
+        if opts.command == "serve-check":
+            return _serve_check(opts.url)
+        if opts.command == "config-check":
+            config = load_config(opts.config)
+            deployment = load_deployment(os.environ)
+            print(json.dumps({"mode": config.publication_mode, "fixture": deployment.fixture_mode}))
+            return 0
+        if opts.command == "fixtures" and opts.fixture_command == "ingest":
+            return _fixture_ingest()
+    except ConfigError as exc:
+        print(f"deepnull: {exc}", file=sys.stderr)
+        return 2
+    except (SQLAlchemyError, ValueError):
+        print("deepnull: database operation refused or failed", file=sys.stderr)
+        return 1
+    parser.error("unsupported command")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
