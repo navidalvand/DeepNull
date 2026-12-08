@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -52,3 +53,75 @@ def test_serve_check_reports_independent_status(
 def test_check_config_cli(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["config-check", "--config", "configs/defaults.yaml"]) == 0
     assert json.loads(capsys.readouterr().out) == {"mode": "COLLECT_ONLY", "fixture": False}
+
+
+@pytest.mark.parametrize(
+    ("suite", "split", "fixture", "reason"),
+    [
+        ("core", "dev", False, "AUTHENTIC_DATA_NOT_ADMITTED"),
+        ("news", "dev", True, "NEWS_SUITE_NOT_VERIFIED"),
+        ("foundation", "dev", True, "FOUNDATION_SUITE_NOT_VERIFIED"),
+        ("core", "holdout", True, "HOLDOUT_LOCKED"),
+    ],
+)
+def test_unavailable_benchmark_fails_without_reading_artifact(
+    suite: str, split: str, fixture: bool, reason: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = ["benchmark", "run", "--suite", suite, "--split", split, "--artifact-root", "/missing"]
+    assert cli.main(args + (["--fixture"] if fixture else [])) == 2
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "BLOCKED"
+    assert report["reason"] == reason
+    assert report["publication_mode"] == "COLLECT_ONLY"
+    assert report["holdout_scored"] is False
+
+
+def test_fixture_benchmark_requires_explicit_pinned_input(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = ["benchmark", "run", "--suite", "core", "--split", "dev", "--fixture"]
+    assert cli.main(args) == 2
+    assert "--dataset-id" in capsys.readouterr().err
+    assert (
+        cli.main([*args, "--artifact-root", "/missing", "--dataset-id", "0", "--code-commit", "0"])
+        == 2
+    )
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "check fixture artifact" in captured.err
+    assert "/missing" not in captured.err
+
+
+def test_fixture_benchmark_output_is_canonical_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from deepnull.training import benchmark_fixture
+
+    def run(root: Path, dataset_id: str, *, code_commit: str) -> dict[str, object]:
+        assert root == tmp_path
+        assert dataset_id == "a" * 64
+        assert code_commit == "b" * 40
+        return {"status": "RESEARCH_ONLY", "data_mode": "FIXTURE"}
+
+    monkeypatch.setattr(benchmark_fixture, "run_fixture_benchmark", run)
+    assert (
+        cli.main(
+            [
+                "benchmark",
+                "run",
+                "--suite",
+                "core",
+                "--split",
+                "dev",
+                "--fixture",
+                "--artifact-root",
+                str(tmp_path),
+                "--dataset-id",
+                "a" * 64,
+                "--code-commit",
+                "b" * 40,
+            ]
+        )
+        == 0
+    )
+    assert capsys.readouterr().out == '{"data_mode":"FIXTURE","status":"RESEARCH_ONLY"}\n'

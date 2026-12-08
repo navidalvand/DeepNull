@@ -67,6 +67,50 @@ def _fixture_ingest() -> int:
     return 0
 
 
+def _benchmark(opts: argparse.Namespace) -> int:
+    unavailable = None
+    if opts.split == "holdout":
+        unavailable = "HOLDOUT_LOCKED"
+    elif opts.suite == "news":
+        unavailable = "NEWS_SUITE_NOT_VERIFIED"
+    elif opts.suite == "foundation":
+        unavailable = "FOUNDATION_SUITE_NOT_VERIFIED"
+    elif not opts.fixture:
+        unavailable = "AUTHENTIC_DATA_NOT_ADMITTED"
+    if unavailable is not None:
+        print(
+            json.dumps(
+                {
+                    "status": "BLOCKED",
+                    "suite": opts.suite,
+                    "split": opts.split,
+                    "reason": unavailable,
+                    "data_mode": "FIXTURE" if opts.fixture else "AUTHENTIC",
+                    "publication_mode": "COLLECT_ONLY",
+                    "holdout_scored": False,
+                },
+                sort_keys=True,
+            )
+        )
+        return 2
+    if any(v is None for v in (opts.artifact_root, opts.dataset_id, opts.code_commit)):
+        raise RegistryError(
+            "fixture benchmark requires --artifact-root, --dataset-id and --code-commit"
+        )
+    from deepnull.training.benchmark_fixture import run_fixture_benchmark
+
+    try:
+        report = run_fixture_benchmark(
+            opts.artifact_root, opts.dataset_id, code_commit=opts.code_commit
+        )
+        print(json.dumps(report, allow_nan=False, sort_keys=True, separators=(",", ":")))
+    except (ValueError, OSError):
+        raise RegistryError(
+            "benchmark refused: check fixture artifact and locked ml extra"
+        ) from None
+    return 0
+
+
 def main(args: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="deepnull", description="DeepNull private research runtime"
@@ -112,8 +156,18 @@ def main(args: list[str] | None = None) -> int:
     build.add_argument("--fixture", action="store_true", help="explicit synthetic QA dataset")
     build.add_argument("--artifact-root", type=Path)
     build.add_argument("--code-commit")
+    benchmark = commands.add_parser("benchmark", help="run or gate offline experiments")
+    bench_run = benchmark.add_subparsers(dest="benchmark_command", required=True).add_parser("run")
+    bench_run.add_argument("--suite", choices=["core", "news", "foundation"], required=True)
+    bench_run.add_argument("--split", choices=["dev", "holdout"], required=True)
+    bench_run.add_argument("--fixture", action="store_true", help="explicit synthetic QA benchmark")
+    bench_run.add_argument("--artifact-root", type=Path)
+    bench_run.add_argument("--dataset-id")
+    bench_run.add_argument("--code-commit")
     opts = parser.parse_args(args)
     try:
+        if opts.command == "benchmark" and opts.benchmark_command == "run":
+            return _benchmark(opts)
         if opts.command == "serve-check":
             return _serve_check(opts.url)
         if opts.command == "config-check":
