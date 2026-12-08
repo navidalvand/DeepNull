@@ -11,12 +11,15 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from threading import Event
+from time import monotonic, sleep
 from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, event, make_url, text
+from sqlalchemy.exc import DBAPIError
 
 from deepnull.domain.assets import Asset, Unit
 from deepnull.domain.observations import (
@@ -42,7 +45,7 @@ from deepnull.storage.market_ingest import (
 pytestmark = pytest.mark.integration
 ROOT = Path(__file__).resolve().parents[2]
 _T = datetime(2000, 1, 1, tzinfo=UTC)
-_RELEASE = _T + timedelta(minutes=5)
+_RECEIPT = _T + timedelta(minutes=15)
 
 
 def _sha(value: str) -> str:
@@ -62,7 +65,7 @@ def auth_test_dbs() -> Iterator[tuple[Engine, Engine]]:
         or owner_url.username != "deepnull_migrate"
         or worker_url.username != "deepnull_worker"
         or owner_url.host != worker_url.host
-        or owner_url.host not in ("127.0.0.1", "::1", "localhost")
+        or owner_url.host not in ("127.0.0.1", "::1", "localhost", "db")
         or owner_url.port != worker_url.port
         or not owner_url.password
         or not worker_url.password
@@ -94,9 +97,9 @@ class Case:
             event_key=event_key,
             revision=1,
             event_at=_T,
-            ingested_at=_RELEASE + timedelta(minutes=10),
-            available_at=_RELEASE,
-            basis=AvailabilityBasis.PROVIDER_RELEASE,
+            ingested_at=_RECEIPT,
+            available_at=_RECEIPT,
+            basis=AvailabilityBasis.UNKNOWN,
             raw_value=Decimal("101.0100000001"),
             raw_unit=Unit.IRR_PER_GRAM,
             payload_hash=_sha("payload:initial:" + event_key),
@@ -205,7 +208,7 @@ def test_atomic_checkpoint_and_exact_roundtrip(case: Case) -> None:
             {"run": out.run_id},
         ).one()
         assert r.raw_value == r.price == a.observation.raw_value
-        assert r.event_at == _T and r.available_at == _RELEASE
+        assert r.event_at == _T and r.available_at == _RECEIPT
         assert r.ingested_at == a.observation.ingested_at
         assert r.raw_sha256 == first.payload_sha256
         assert r.counts["parser_version"] == "qa-parser-v1"
@@ -223,6 +226,7 @@ def test_repeated_page_with_receipt_shift_and_older_quotes(case: Case) -> None:
         observation=replace(
             row.observation,
             ingested_at=row.observation.ingested_at + timedelta(minutes=1),
+            available_at=row.observation.available_at + timedelta(minutes=1),
         ),
     )
     replay = ingest_market_batch(case.worker, replace(original, rows=(later_receipt,)))
@@ -275,7 +279,8 @@ def test_append_only_explicit_correction_and_old_payload(case: Case) -> None:
             base.observation,
             revision=2,
             payload_hash=_sha("correction"),
-            available_at=_RELEASE + timedelta(minutes=1),
+            available_at=_RECEIPT + timedelta(minutes=1),
+            ingested_at=_RECEIPT + timedelta(minutes=1),
             raw_value=Decimal("102.42"),
             quality=Quality.QUARANTINED,
         ),
@@ -285,7 +290,10 @@ def test_append_only_explicit_correction_and_old_payload(case: Case) -> None:
     ingest_market_batch(case.worker, case.batch(base))
     for bad in (
         replace(second, supersedes_payload_hash=_sha("not predecessor")),
-        replace(second, observation=replace(second.observation, available_at=_RELEASE)),
+        replace(
+            second,
+            observation=replace(second.observation, available_at=_RECEIPT, ingested_at=_RECEIPT),
+        ),
         replace(second, observation=replace(second.observation, revision=3)),
     ):
         with pytest.raises(MarketIngestError):
@@ -371,7 +379,7 @@ def test_rejects_wrong_profile_and_bad_page_metadata(case: Case) -> None:
 
 
 def test_requires_mapping_and_fail_closed_when_availability_not_proven(case: Case) -> None:
-    received_at = _RELEASE + timedelta(days=365)
+    received_at = _RECEIPT + timedelta(days=365)
     unknown = case.row(
         basis=AvailabilityBasis.UNKNOWN,
         available_at=received_at,
@@ -415,28 +423,229 @@ def test_requires_mapping_and_fail_closed_when_availability_not_proven(case: Cas
     assert empty.checkpoint.last_event_at == _T
 
 
-def test_admission_change_aborts_pending_writes(case: Case) -> None:
-    def switch_source(*args: object) -> None:
-        statement = args[2]
-        if isinstance(statement, str) and "INSERT INTO public.market_observations" in statement:
-            with case.admin.begin() as conn:
-                conn.execute(
-                    text("UPDATE sources SET enabled=false WHERE source_id=:id"),
-                    {"id": case.source},
-                )
-
-    event.listen(case.worker, "after_cursor_execute", switch_source)
-    try:
-        with pytest.raises(MarketIngestError, match="admission changed"):
-            ingest_market_batch(case.worker, case.batch(case.row()))
-    finally:
-        event.remove(case.worker, "after_cursor_execute", switch_source)
-    assert case.counts() == (0, 0, 0)
-
-
 def test_maximum_bounded_page_uses_one_checkpoint(case: Case) -> None:
     page = case.batch(*(case.row(f"key-{i}") for i in range(MAX_BATCH_ROWS)))
     first = ingest_market_batch(case.worker, page)
     assert first.inserted == MAX_BATCH_ROWS and first.checkpoint.cursor == "page:1"
     assert ingest_market_batch(case.worker, page).replayed
     assert case.counts() == (1, MAX_BATCH_ROWS, 1)
+
+
+_DIRECT_RUN = text("""
+  INSERT INTO ingest_runs (run_id,source_id,started_at,finished_at,status,counts)
+  VALUES (:run,:source,:at,:at,'SUCCESS',jsonb_build_object('source_config_version',CAST(:version AS text)))
+""")
+_DIRECT_QUOTE = text("""
+  INSERT INTO market_observations
+    (observation_id,source_id,asset_id,run_id,event_key,revision,event_at,available_at,
+     ingested_at,availability_basis,raw_value,raw_unit,price,price_unit,kind,payload_hash,quality)
+  VALUES (:id,:source,'GOLD_18K_IRR_PER_GRAM',:run,:key,1,:event_at,:available_at,:received_at,
+    :basis,1,'IRR_PER_GRAM',1,'IRR_PER_GRAM','QUOTE',:sha,'VALID')
+""")
+_DIRECT_WATERMARK = text("""
+  INSERT INTO source_watermarks (source_id,stream_key,cursor,state)
+  VALUES (:source,'direct-worker-check','qa:before','COMPLETE')
+""")
+
+
+def _assert_sqlstate(error: pytest.ExceptionInfo[DBAPIError], state: str) -> None:
+    assert getattr(error.value.orig, "sqlstate", None) == state
+
+
+def test_direct_worker_cannot_write_after_revocation(case: Case) -> None:
+    first = ingest_market_batch(case.worker, case.batch(case.row()))
+    with case.admin.begin() as conn:
+        conn.execute(
+            text("UPDATE sources SET enabled=false,rights_status='DENIED' WHERE source_id=:id"),
+            {"id": case.source},
+        )
+    for statement, params in (
+        (
+            _DIRECT_RUN,
+            {"run": uuid4(), "source": case.source, "at": _RECEIPT, "version": "qa-admission-v1"},
+        ),
+        (
+            _DIRECT_QUOTE,
+            {
+                "id": uuid4(),
+                "source": case.source,
+                "run": first.run_id,
+                "key": "direct-old-run",
+                "event_at": _T,
+                "available_at": _RECEIPT,
+                "received_at": _RECEIPT,
+                "basis": "UNKNOWN",
+                "sha": _sha("qa-direct-disabled"),
+            },
+        ),
+        (_DIRECT_WATERMARK, {"source": case.source}),
+        (
+            text("UPDATE source_watermarks SET cursor='moved' WHERE source_id=:source"),
+            {"source": case.source},
+        ),
+        (
+            _DIRECT_RUN,
+            {"run": uuid4(), "source": "fixture:p01", "at": _RECEIPT, "version": "p01-v1"},
+        ),
+    ):
+        with (
+            pytest.raises(DBAPIError, match="admitted source") as error,
+            case.worker.begin() as conn,
+        ):
+            conn.execute(statement, params)
+        _assert_sqlstate(error, "42501")
+    assert case.counts() == (1, 1, 1)
+
+
+@pytest.mark.parametrize(
+    "basis,availability,offset",
+    [
+        ("LIVE_OBSERVED", _RECEIPT, timedelta(0)),
+        ("PROVIDER_RELEASE", _T, timedelta(0)),
+        ("CONSERVATIVE_ESTIMATE", _T, timedelta(0)),
+        ("UNKNOWN", _T, timedelta(0)),
+        ("UNKNOWN", _RECEIPT + timedelta(days=365 * 200), timedelta(days=365 * 200)),
+    ],
+)
+def test_direct_worker_cannot_claim_historical_availability(
+    case: Case, basis: str, availability: datetime, offset: timedelta
+) -> None:
+    first = ingest_market_batch(case.worker, case.batch(case.row()))
+    with (
+        pytest.raises(DBAPIError, match="receipt-only provenance") as error,
+        case.worker.begin() as conn,
+    ):
+        conn.execute(
+            _DIRECT_QUOTE,
+            {
+                "id": uuid4(),
+                "source": case.source,
+                "run": first.run_id,
+                "key": "wrong-basis",
+                "event_at": _T,
+                "available_at": availability,
+                "received_at": _RECEIPT + offset,
+                "basis": basis,
+                "sha": _sha("wrong-basis"),
+            },
+        )
+    _assert_sqlstate(error, "23514")
+    assert case.counts() == (1, 1, 1)
+
+
+@pytest.mark.parametrize(
+    "basis",
+    [
+        AvailabilityBasis.LIVE_OBSERVED,
+        AvailabilityBasis.PROVIDER_RELEASE,
+        AvailabilityBasis.CONSERVATIVE_ESTIMATE,
+    ],
+)
+def test_historical_api_rejects_claimed_availability(case: Case, basis: AvailabilityBasis) -> None:
+    with pytest.raises(MarketIngestError, match="availability"):
+        ingest_market_batch(case.worker, case.batch(case.row(basis=basis)))
+    assert case.counts() == (0, 0, 0)
+
+
+def test_locked_version_and_watermark_scope_cannot_be_changed(case: Case) -> None:
+    ingest_market_batch(case.worker, case.batch(case.row()))
+    with case.admin.begin() as conn:
+        conn.execute(
+            text("UPDATE sources SET config_version='new-version' WHERE source_id=:id"),
+            {"id": case.source},
+        )
+    with (
+        pytest.raises(DBAPIError, match="locked source configuration") as error,
+        case.worker.begin() as conn,
+    ):
+        conn.execute(
+            _DIRECT_RUN,
+            {"run": uuid4(), "source": case.source, "at": _RECEIPT, "version": "qa-admission-v1"},
+        )
+    _assert_sqlstate(error, "42501")
+    with (
+        pytest.raises(DBAPIError, match="watermark identity") as error,
+        case.worker.begin() as conn,
+    ):
+        conn.execute(
+            text("UPDATE source_watermarks SET stream_key='moved' WHERE source_id=:source"),
+            {"source": case.source},
+        )
+    _assert_sqlstate(error, "23514")
+    assert case.counts() == (1, 1, 1)
+
+
+def test_revocation_serializes_with_independent_worker_transaction(case: Case) -> None:
+    # Observe the actual lock dependency from a third connection rather than
+    # assuming time spent waiting is proof. The worker's transaction started first.
+    revoker_started = Event()
+
+    def revoke() -> None:
+        with case.admin.begin() as conn:
+            conn.execute(text("SET LOCAL application_name='deepnull-qa-revoker'"))
+            revoker_started.set()
+            conn.execute(
+                text(
+                    "UPDATE sources SET enabled=false,rights_status='DENIED' WHERE source_id=:source"
+                ),
+                {"source": case.source},
+            )
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with case.worker.begin() as writer:
+            writer.execute(
+                _DIRECT_RUN,
+                {
+                    "run": uuid4(),
+                    "source": case.source,
+                    "at": _RECEIPT,
+                    "version": "qa-admission-v1",
+                },
+            )
+            writer_pid = writer.execute(text("SELECT pg_backend_pid()")).scalar_one()
+            revoker = pool.submit(revoke)
+            assert revoker_started.wait(timeout=2)
+            deadline = monotonic() + 3
+            blocked = False
+            with case.admin.connect() as observer:
+                while monotonic() < deadline and not blocked:
+                    observer.execute(text("SELECT pg_stat_clear_snapshot()"))
+                    blocked = observer.execute(
+                        text("""
+                      SELECT EXISTS (SELECT FROM pg_stat_activity
+                        WHERE application_name='deepnull-qa-revoker'
+                          AND datname=current_database() AND :writer=ANY(pg_blocking_pids(pid)))
+                    """),
+                        {"writer": writer_pid},
+                    ).scalar_one()
+                    if not blocked:
+                        sleep(0.01)
+            assert blocked, "revocation did not wait for the worker commit"
+            writer.execute(_DIRECT_WATERMARK, {"source": case.source})
+        revoker.result(timeout=3)
+    assert case.counts() == (1, 0, 1)
+    with pytest.raises(DBAPIError, match="admitted source") as error, case.worker.begin() as conn:
+        conn.execute(
+            _DIRECT_RUN,
+            {"run": uuid4(), "source": case.source, "at": _RECEIPT, "version": "qa-admission-v1"},
+        )
+    _assert_sqlstate(error, "42501")
+    assert case.counts() == (1, 0, 1)
+
+
+def test_definer_is_private_and_downgrade_refuses_authentic_db(case: Case) -> None:
+    with case.worker.connect() as conn:
+        access = conn.execute(
+            text("""
+          SELECT has_schema_privilege('deepnull_private','USAGE') AS schema_access,
+            has_function_privilege(p.oid,'EXECUTE') AS callable
+          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE n.nspname='deepnull_private' AND p.proname='require_admitted_market_source'
+            AND p.prosecdef
+        """)
+        ).one()
+        assert access.schema_access is False and access.callable is False
+    config = Config(str(ROOT / "alembic.ini"))
+    with pytest.raises(DBAPIError, match="Downgrade restricted"), case.admin.begin() as conn:
+        config.attributes["connection"] = conn
+        command.downgrade(config, "p01_0001")

@@ -1,8 +1,10 @@
 """Transactional historical checkpoint writer. Does not fetch or admit providers.
 
 Callers must finish network work before entering a DB transaction. Pause the
-worker before changing source rights/mappings, or coordinate administrative
-changes using the same source-scoped advisory lock as the writer.
+worker before changing symbol mappings. PostgreSQL admission triggers lock
+source rights for the full write transaction, including direct SQL writes.
+Only UNKNOWN historical receipt provenance is supported; trusted live writes
+are outside this contract.
 """
 
 from __future__ import annotations
@@ -121,14 +123,8 @@ def _validate(batch: MarketBatch) -> str:
             or not _identifier(entry.mapping_version, 128)
             or row.event_at > row.available_at
             or row.event_at > row.ingested_at
-            or (
-                row.basis is AvailabilityBasis.UNKNOWN
-                and (row.available_at != row.ingested_at or row.revision != 1)
-            )
-            or (
-                row.basis is AvailabilityBasis.PROVIDER_RELEASE
-                and row.available_at > row.ingested_at
-            )
+            or row.basis is not AvailabilityBasis.UNKNOWN
+            or row.available_at != row.ingested_at
             or (row.revision == 1 and supersedes is not None)
             or (row.revision > 1 and (not _sha(supersedes) or supersedes == row.payload_hash))
         ):
@@ -137,16 +133,12 @@ def _validate(batch: MarketBatch) -> str:
         if key in events:
             raise MarketIngestError("A page must contain at most one observation per scoped event")
         events.add(key)
-        # Receipt shifts on repeat downloads. Known publication/estimate times
-        # are semantic metadata and cannot change on an idempotent retry.
+        # Historical receipts shift on repeat downloads. A repeat cannot
+        # replace the immutable receipt already recorded for the observation.
         manifest.append(
             (
                 *key,
                 row.event_at.isoformat(),
-                row.available_at.isoformat()
-                if row.basis
-                in (AvailabilityBasis.PROVIDER_RELEASE, AvailabilityBasis.CONSERVATIVE_ESTIMATE)
-                else "",
                 row.basis.value,
                 format(row.raw_value, ".10f"),
                 row.raw_unit.value,
@@ -191,7 +183,7 @@ def _admitted(conn: Connection, source: str, version: str) -> bool:
             text("""
         SELECT EXISTS (SELECT FROM public.sources WHERE source_id=:source
           AND config_version=:version AND enabled AND origin_kind='AUTHENTIC'
-          AND rights_status='APPROVED' AND terms_url LIKE 'https://_%')
+          AND rights_status='APPROVED' AND terms_url ~ '^https://[^/?#[:space:]]+')
     """),
             {"source": source, "version": version},
         ).scalar_one()
@@ -245,9 +237,9 @@ def _run_id(batch: MarketBatch, manifest_hash: str) -> UUID:
 _WANTED = text("""
   SELECT w.asset_id,w.event_key,
          latest.revision AS latest_revision,latest.payload_hash AS latest_hash,
-         latest.available_at AS latest_available_at,
+         latest.ingested_at AS latest_ingested_at,
          seen.revision AS seen_revision,seen.event_at AS seen_event_at,
-         seen.available_at AS seen_available_at,seen.availability_basis AS seen_basis,
+         seen.availability_basis AS seen_basis,
          seen.raw_value AS seen_raw_value,seen.raw_unit AS seen_raw_unit,seen.kind AS seen_kind,
          seen.quality AS seen_quality, predecessor.payload_hash AS seen_supersedes,
          EXISTS(SELECT FROM public.source_symbols m JOIN public.assets a ON a.asset_id=m.asset_id
@@ -259,7 +251,7 @@ _WANTED = text("""
     asset_id text,event_key text,payload_hash text,provider_symbol text,mapping_version text,
     raw_unit text,event_at timestamptz)
   LEFT JOIN LATERAL (
-    SELECT revision,payload_hash,available_at FROM public.market_observations
+    SELECT revision,payload_hash,ingested_at FROM public.market_observations
     WHERE source_id=:source AND asset_id=w.asset_id AND event_key=w.event_key
     ORDER BY revision DESC LIMIT 1
   ) latest ON true
@@ -282,11 +274,6 @@ def _verify_duplicate(entry: MarketRow, info: RowMapping) -> None:
         or row.raw_unit != info["seen_raw_unit"]
         or row.kind != info["seen_kind"]
         or row.quality != info["seen_quality"]
-        or (
-            row.basis
-            in (AvailabilityBasis.PROVIDER_RELEASE, AvailabilityBasis.CONSERVATIVE_ESTIMATE)
-            and row.available_at != info["seen_available_at"]
-        )
     ):
         raise MarketIngestError("Repeated payload conflicts with stored observation provenance")
 
@@ -330,7 +317,7 @@ def _insert_params(
             revision = int(prior.latest_revision) + 1
             if (
                 entry.supersedes_payload_hash != prior.latest_hash
-                or row.available_at <= prior.latest_available_at
+                or row.ingested_at <= prior.latest_ingested_at
             ):
                 raise MarketIngestError("Correction does not advance its known revision lineage")
         if revision != row.revision:
@@ -438,9 +425,6 @@ def ingest_market_batch(engine: Engine, batch: MarketBatch) -> MarketIngestResul
         )
         if pending:
             conn.execute(_INSERT, pending)
-        # Recheck config/rights before writing the last part of the batch.
-        if not _admitted(conn, batch.source_id, batch.source_config_version):
-            raise MarketIngestError("Source admission changed before commit")
         newest = max((entry.observation.event_at for entry in batch.rows), default=None)
         updated = conn.execute(
             text("""
