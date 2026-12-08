@@ -1,5 +1,5 @@
 {
-  "phase": "P01",
+  "phase": "P01 security closure + independent P02",
   "publication_mode": "COLLECT_ONLY",
   "local_branch": "dev",
   "remote_verified": true,
@@ -16,17 +16,18 @@
     "G10": "BLOCKED"
   },
   "blockers": [
-    "Integrated P01 role/error handling and CI/Compose evidence pending",
-    "Source rights and authentic aligned historical availability not admitted"
+    "Check exact hosted patched-image scan before G1 or main promotion",
+    "Approved authentic historical diamond: observed Iran gold and USD/XAU plus defensible availability not admitted",
+    "No owner production/publication approval"
   ],
-  "next": "Verify hosted Noble image scan, close G1 if green and promote only tested foundation. Continue DN-005\u2013008 and record G2 accurately.",
+  "next": "Check the finished dev CI run; promote only a passing exact commit to main, then fast-forward dev to work/p02-verified and verify its hosted suite. Wire authorized CLI append/resume with fixture data while G2 remains blocked; continue P03 causal dataset enforcement.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "awaiting_patched_noble_image_ci",
-  "last_verified_push": "9ab2cec",
+  "ci": "hosted full runtime image scan pending",
+  "last_verified_push": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
   "last_integrated_test_commit": "54164fb",
-  "test_count": 108,
+  "test_count": 191,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
   "g1_local_test_status": "PASS",
@@ -35,5 +36,11 @@
   "independent_work": [
     "DN-005 offline source registry implemented and tested",
     "DN-006 bounded parser and segregated import under development"
-  ]
+  ],
+  "local_checkpoint": "ecc1185717787e340a43ef53e781d16c10f45b02",
+  "checkpoint_branch": "work/p02-verified",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
+  "test_skips": 0,
+  "combined_coverage_percent": 88.76,
+  "auth_ingest_guard_local": "PASS"
 }
