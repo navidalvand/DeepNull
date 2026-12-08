@@ -19,15 +19,16 @@
     "Integrated P01 role/error handling and CI/Compose evidence pending",
     "Source rights and authentic aligned historical availability not admitted"
   ],
-  "next": "Check newest dev workflow and resolve concrete failures; keep main stable until actual container and CI verify. DN-005 has read-only source evidence but no enabled provider.",
+  "next": "Verify hosted container image scan and G1; use the tested private foundation on main, then continue P02 under verified source rights.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "awaiting_wire_up_pipeline",
-  "last_verified_push": "d223704",
+  "ci": "image_scan_permissions_fixed_rerun_pending",
+  "last_verified_push": "f36266b",
   "last_integrated_test_commit": "54164fb",
   "test_count": 108,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
-  "g1_local_test_status": "PASS"
+  "g1_local_test_status": "PASS",
+  "docker_smoke": "PASS"
 }
