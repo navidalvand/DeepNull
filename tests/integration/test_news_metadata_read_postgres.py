@@ -71,13 +71,24 @@ def readers() -> Iterator[Readers]:
                 assert conn.execute(
                     text("""
                       SELECT current_database()=:db AND session_user='deepnull_migrate'
-                        AND public.dn_fixture_db()=:fixture
+                        AND current_user=session_user AND pg_get_userbyid(datdba)=session_user
+                      FROM pg_catalog.pg_database WHERE datname=current_database()
                     """),
-                    {"db": engine.url.database, "fixture": fixture},
+                    {"db": engine.url.database},
                 ).scalar_one()
+                # A blank, independently selected disposable database exposes
+                # no fixture helper until the first migration creates it.
+                helper_exists = conn.execute(
+                    text("SELECT to_regprocedure('public.dn_fixture_db()') IS NOT NULL")
+                ).scalar_one()
+                if helper_exists:
+                    assert (
+                        conn.execute(text("SELECT public.dn_fixture_db()")).scalar_one() is fixture
+                    )
                 config = Config(str(_ROOT / "alembic.ini"))
                 config.attributes["connection"] = conn
                 command.upgrade(config, "head")
+                assert conn.execute(text("SELECT public.dn_fixture_db()")).scalar_one() is fixture
         yield Readers(admin, worker, api, authentic)
     finally:
         for engine in (admin, worker, api, authentic):
