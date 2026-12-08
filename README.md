@@ -2,4 +2,29 @@
 
 CPU-first probabilistic intelligence and forecasting platform for the Iranian gold market, combining causal market data, machine learning, news intelligence, calibrated predictions, and auditable evaluation.
 
-**Development kickoff.** No financial model or signal is approved, and no market figures here are represented as live. The authoritative design is the [V3 specification](docs/specifications/DeepNull_Master_Product_Engineering_Specification_v3.md); [V2](docs/specifications/DeepNull_Final_Engineering_Roadmap_v2.md) supplements it. See [the task ledger](docs/task-ledger.md) for verified progress.
+**Engineering preview, not a financial signal.** This foundation runs in `COLLECT_ONLY` mode. No provider, trained model, or signal is approved. The offline fixture profile is explicitly synthetic and isolated; authentic mode does not silently substitute fixture quotes.
+
+The [V3 specification](docs/specifications/DeepNull_Master_Product_Engineering_Specification_v3.md) is authoritative; the [V2 roadmap](docs/specifications/DeepNull_Final_Engineering_Roadmap_v2.md) supplements it. See [task ledger](docs/task-ledger.md), [verification](docs/verification-report.md) and [blockers](docs/blockers.md).
+
+## Private development
+
+Requirements: Python 3.12, uv, Docker Engine 28+ with Compose v2, and Make. Never expose the local API or dashboard directly to the internet.
+
+```sh
+make bootstrap       # generates local secrets; installs locked packages and test image
+make check           # offline static checks, coverage and disposable real PostgreSQL tests
+make up              # authentic collect-only; no source is activated by P01
+uv run --locked deepnull serve-check
+make dashboard-up    # optional, at http://127.0.0.1:8501
+make down            # retains volumes
+```
+
+Read service: `http://127.0.0.1:8000`. Health checks need no token; versioned read routes require the locally generated read token. Never expose the operator token to dashboard clients or log either token. OpenAPI is available at the authenticated API's `/openapi.json`.
+
+```sh
+make fixture-up      # separate Compose project and database, at http://127.0.0.1:18000
+uv run --locked deepnull serve-check --url http://127.0.0.1:18000
+make fixture-down
+```
+
+Developer CLI commands available now: `deepnull --help`, `deepnull config-check`, `deepnull serve-check`, and `deepnull fixtures ingest`. This is not a finished product or approved release; additional CLI/API contracts are tracked in the ledger.

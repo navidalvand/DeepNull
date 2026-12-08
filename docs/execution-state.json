@@ -2,7 +2,7 @@
   "phase": "P01",
   "publication_mode": "COLLECT_ONLY",
   "local_branch": "dev",
-  "remote_verified": false,
+  "remote_verified": true,
   "gates": {
     "G1": "BLOCKED",
     "G2": "BLOCKED",
@@ -16,8 +16,13 @@
     "G10": "BLOCKED"
   },
   "blockers": [
-    "GitHub creation and push authorization",
-    "Release gates have not been verified"
+    "Integrated P01 role/error handling and CI/Compose evidence pending",
+    "Source rights and authentic aligned historical availability not admitted"
   ],
-  "next": "Implement and verify foundation locally while remote access is resolved."
+  "next": "Integrate the final storage and DevOps changes; run real DB/API/CLI tests and verify remote CI before G1 approval.",
+  "repository": "navidalvand/DeepNull",
+  "visibility": "private",
+  "default_branch": "main",
+  "ci": "not_yet_verified",
+  "last_verified_push": "609b033"
 }
