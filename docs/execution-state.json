@@ -1,5 +1,5 @@
 {
-  "phase": "P02 source engineering",
+  "phase": "P03 causal platform (fixture-only development)",
   "publication_mode": "COLLECT_ONLY",
   "local_branch": "dev",
   "remote_verified": true,
@@ -20,12 +20,12 @@
     "Authorized and aligned Iran gold, USD and XAU history with defensible availability is not admitted",
     "No owner production/publication approval"
   ],
-  "next": "Verify the newest dev CI that includes the hardened admission migration and private probe fix before promoting to main. Complete authorized archive apply/resume and continue P03 independently with clearly separated fixture data.",
+  "next": "Promote only exact passing integrated dev CI commit to main, then finish P03 calendar/label/artifact/CLI integration and verify the feature branch. G2 and real-data/model gates remain blocked.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
   "ci": "hosted hardened runtime gate passed; exact newer integrated dev checkpoint CI required before main",
-  "last_verified_push": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
+  "last_verified_push": "d1483391c8ce1cd7893c6fa6624f2d86769cca48",
   "last_integrated_test_commit": "54164fb",
   "test_count": 191,
   "local_fixture_integration": "PASS",
@@ -34,15 +34,19 @@
   "docker_smoke": "PASS",
   "remediation": "Noble candidate independently scanned clean; hosted built image not yet verified",
   "independent_work": [
-    "DN-005 offline source registry implemented and tested",
-    "DN-006 bounded parser and segregated import under development"
+    "Specific approved apply, UNKNOWN availability and resume are implemented/tested",
+    "P03 pure market feature snapshots verified; calendar labels and artifact work pending"
   ],
   "local_checkpoint": "ecc1185717787e340a43ef53e781d16c10f45b02",
-  "checkpoint_branch": "work/p02-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
+  "checkpoint_branch": "work/p03-verified",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48169007491",
   "test_skips": 0,
   "combined_coverage_percent": 88.76,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
-  "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4"
+  "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
+  "latest_dev_ci_commit": "d1483391c8ce1cd7893c6fa6624f2d86769cca48",
+  "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
+  "p02_local_tests": 193,
+  "p02_local_coverage": 88.78
 }

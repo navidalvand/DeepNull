@@ -10,7 +10,9 @@
 
 - Source policies, offline evidence, opt-in anonymous diagnostic, three archive parsers, read-only backfill preview, and a transactionally safeguarded historical writer are implemented.
 - Last integrated local check: 191 passed, zero skipped, 88.76% combined coverage. Checkpoint branch: `work/p02-verified`.
-- Authentic 60-minute data admission remains blocked on historical availability, lawful source rights, and aligned observations. No data capture, paid service, or signals were enabled. CLI apply/resume plumbing and admitted live adapter work are not complete.
+- Authentic 60-minute data admission remains blocked on historical availability, lawful source rights, and aligned observations. No data capture, paid service, or signals were enabled. Apply/resume is implemented against an admitted, hashed file and verified with disposable synthetic-only PostgreSQL. Admitted live adapters and capture remain incomplete.
 - Next: verify current hardened hosted CI and promote only its passing commit; then land the independently verified P02 branch on dev and run the full hosted suite. Continue executable P02/P03 work with fixture/data-rights constraints.
 
 Astra 6.2 Ultra was used for isolated engineering and review agents. See the [verification report](verification-report.md) for what was actually executed and the [ledger](task-ledger.md) for open requirements.
+
+P03 fixture-only development has started: causal market feature snapshots are implemented and tested; calendar/labels and immutable artifacts are being integrated. Authentic G2/G3 release evidence is still blocked.
