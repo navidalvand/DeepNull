@@ -121,7 +121,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("""DO $$ BEGIN IF NOT public.dn_fixture_db() THEN
-        RAISE EXCEPTION 'Holdout ledger downgrade restricted to disposable fixture/test databases';
+        RAISE EXCEPTION 'Downgrade restricted to disposable fixture/test databases (holdout ledger)';
         END IF; END $$""")
     for table in reversed(_TABLES):
         op.execute(f"DROP TABLE deepnull_private.{table}")

@@ -321,7 +321,10 @@ def test_production_shape_downgrade_refuses_to_delete_consumption_evidence(auth_
     with _isolated(auth_db) as conn:
         cfg = Config(str(_ROOT / "alembic.ini"))
         cfg.attributes["connection"] = conn
-        with pytest.raises(DBAPIError, match="downgrade restricted"), conn.begin_nested():
+        with (
+            pytest.raises(DBAPIError, match=r"Downgrade restricted.*holdout ledger"),
+            conn.begin_nested(),
+        ):
             command.downgrade(cfg, "p09_0004")
         assert (
             conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "p08_0005"
