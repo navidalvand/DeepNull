@@ -7,7 +7,7 @@ Use a private working checkout. Follow [README](../README.md) to create a genera
 - API returns **503** when role, schema, mode or connectivity is unqualified. Check migration status, intended database, read credentials and exact profile without printing DSNs or exposing ports.
 - API returns **401** for missing/invalid credentials; check configured read/operator role and avoid putting tokens in URLs or screenshots.
 - Authentic mode with no admitted source shows missing prices and no forecast by design. Do not copy fixture rows to “fix” it.
-- Authenticated `/v1/sources` distinguishes missing monitoring from measured health. A trusted `DEEPNULL_SOURCE_REGISTRY` deployment file is optionally loaded once at startup for redacted catalog metadata; it never enables a source. Deployment bootstrap does not set it or expose source URLs.
+- Authenticated `/v1/sources` distinguishes missing monitoring from measured health. The attested database projects only its bounded internal admission facts, with `UNKNOWN/NOT_MONITORED` until genuine live monitoring evidence exists; an old backfill cannot establish freshness. A trusted `DEEPNULL_SOURCE_REGISTRY` deployment file is optionally loaded once at startup for redacted catalog metadata; it never enables a source. Deployment bootstrap does not set it or expose source URLs.
 - Fixture mode is for explicit synthetic data only. It remains in COLLECT_ONLY and must never issue a live direction.
 - Use `make down` to stop without dropping volumes. Do not run `down --volumes` on a deployment. Controlled fixture-only migration rollback is tested separately; use compatible app rollback or verified backup restore for real deployments.
 

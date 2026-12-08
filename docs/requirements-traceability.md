@@ -36,7 +36,7 @@ Every row points to normative acceptance, execution ticket(s), and the verificat
 | NFR07 | P0 | recovery | RPO ≤24h, RTO ≤2h initial target; owner decides stricter needs | See ledger | timed backup restore and replay reconciliation | Timed disposable fixture PostgreSQL restoration and reader checks ran; full deployment artifact/secret restoration RPO/RTO and rollback open. |
 | NFR08 | P0 | data integrity | 0 known leakage, unit ambiguity, duplicate published slots or synthetic target in real dataset | See ledger | critical property/integration tests | Temporal and fixture split regression tests pass, actual admission/online replay still blocked |
 | NFR09 | P0 | cost | $0 mandatory paid external API; explicit monthly cap for optional model/search | See ledger | configuration/budget tests and actual cost ledger | Current required runtime has no paid API; Jev disabled/zero cap, separate evidence needed before any paid experiment |
-| NFR10 | P0 | UI | responsive at 360/768/1280px, primary information accessible; first view target <2s on local warm deployment | See ledger | browser test with measured network/CPU, keyboard/contrast | Actual Chromium 360/768/1280px RTL, keyboard, chart and no-overflow proof; warm first-view budget and full deployment verification open. |
+| NFR10 | P0 | UI | responsive at 360/768/1280px, primary information accessible; first view target <2s on local warm deployment | See ledger | browser test with measured network/CPU, keyboard/contrast | Real Chromium fixture proof 21/21 initially visible primary gold, provenance and safety at 360/768/1280 after compact layout. Warm p95 by width 1935/1833/2053ms (n=7 each); wide p95 and full deployment not passed. |
 
 ## Cross-cutting normative sections
 
