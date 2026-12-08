@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Verify ed5b2ce hosted success before main fast-forward or updating dev. Record this known-green local source on checkpoint branch; integrate separately tested unrecognized-database hardening and independent E03 binding/cutoff reviews, then run full current integration on signed PostgreSQL. Do not start authentic capture, publish, or claim elapsed soak complete.",
+  "next": "Await exact hosted ed5b2ce final scan before updating main; confirmed safe private work checkpoint 01772d2. Exact local 5e0287d full signed tests underway; E03 matched fixture CLI and 50 guarded worker tests already checked. Continue separate fixture export/history load and operational work after integration; no authentic capture, forecast, activation or grounded prospective approval.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -83,9 +83,10 @@
     "Owner GitHub remote dev ed5b2ce, same code as local dd20546; exact GitHub verification started. Worker output/failure fencing added unregistered at 9ceb453 after independent review.",
     "Fixture-only recorded-time news writer and optional cluster insert/rollback/read verified: 20 focused signed PG17.12 tests and empty authentic TCP; no live use or rights. Artifact disk read-only pressure helper and CLI passed 66 combined tests and actual valid/unknown local samples; no deployed backpressure.",
     "Exact bf5c08e: 1892 tests pass, actual empty authentic TCP, all static/critical gates. Adds review-corrected worker output/lease helper, guarded fixture metadata writer, held artifact disk diagnostic and safe blank QA migration. Other disabled production gates unchanged.",
-    "Primary docs audited Navasan/NerkhAra/Nerkhsanj/Netarz/Iran Market Data. No candidate verified for observed long intraday gold plus aligned lawful FX/XAU accepted to the product; no paid or credentialed request."
+    "Primary docs audited Navasan/NerkhAra/Nerkhsanj/Netarz/Iran Market Data. No candidate verified for observed long intraday gold plus aligned lawful FX/XAU accepted to the product; no paid or credentialed request.",
+    "Newer independently reviewed 5e0287d adds corrected match-only E03 synthetic news benchmark/explicit CLI, fixture calibration and replay reject E03 early, plus pure prospective schedule counts. Actual isolated synthetic CLI report twice identical, 39 native matched dev; no authentic/held labels scored or financial evidence. Full exact local run started."
   ],
-  "local_checkpoint": "bf5c08e5cc422641fbfb2da6c07d3eb8a3465ef7",
+  "local_checkpoint": "5e0287db454c5bcae35ac445b649c9382d55bb84",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48186102510",
   "test_skips": 0,
@@ -99,7 +100,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
   "remote_dev": "ed5b2ceb18968903ab8ab01d82bbaf5fb344cbde",
-  "last_progress_utc": "2026-12-08T23:39:07Z",
+  "last_progress_utc": "2026-12-08T23:40:54Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -107,5 +108,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "ed5b2ceb18968903ab8ab01d82bbaf5fb344cbde"
+  "remote_checkpoint": "01772d211c8ba0001b9fd7125461029647a10076"
 }

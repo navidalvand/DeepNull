@@ -88,3 +88,17 @@ uv run --locked deepnull ops disk-budget --artifact-root /absolute/local/artifac
 The command returns fixed JSON fields and no path. `NORMAL` exits 0, `WARNING` (at least 70%) or `CRITICAL` (at least 85%) exits 1, and `UNKNOWN` exits 2. Percentages use space unavailable to ordinary service writes, including reserved blocks; actual occupied bytes are separate. Treat **critical or unknown** as a reason to suspend optional imports/backfill manually, investigate, and preserve the immutable ledger. Warning calls for deferring new optional work and examining retention. A successful sample does not attest reserved quotas, inode exhaustion, topology, or startup readiness.
 
 This explicit local probe does not inspect a separate PostgreSQL volume or container mount and does not send an alert, start/stop jobs, remove files or decide source rights. Observe the actual database storage separately before any optional import; do not assume the repository or artifact path is that volume.
+
+## Matched synthetic news benchmark
+
+Use the locked ML dependencies and an existing private local artifact directory. Build the synthetic dataset for the current code, record its `dataset_id`, then run on development folds only:
+
+```sh
+COMMIT="$(git rev-parse HEAD)"
+uv run --locked --extra ml deepnull features build --grid verified --fixture \
+  --artifact-root /absolute/private/artifacts --code-commit "$COMMIT"
+uv run --locked --extra ml deepnull benchmark run --suite news --split dev --fixture \
+  --artifact-root /absolute/private/artifacts --dataset-id FIXTURE_DATASET_ID --code-commit "$COMMIT"
+```
+
+This runs E02 (market-only) and E03 (same market features plus deterministic synthetic rule features) on exactly matched development cohorts. The verifier validates the full synthetic input file including synthetic tail rows; neither tail nor authentic holdout data are used by the fitting, news or scoring steps. Output is `FIXTURE`, `RESEARCH_ONLY` and `COLLECT_ONLY`, not evidence of improvement on real news. Deliberate partial and unavailable windows are encoded separately from observed zero counts. E03 cannot be calibrated/replayed through the market-only commands or activated. An authentic news benchmark still requires admitted, timely, lawfully retained inputs.
