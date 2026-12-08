@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Local adb834d complete and passed 1383 tests. Check exact older dev 049a471 hosted CI, fast-forward stable only after success, then push verified process/rollback checkpoint and track its hosted run. Continue offline authenticated receipt verification and no activation on unattested evidence. Local fixture soak is separately in progress; wait for its actual END.",
+  "next": "Collect exact local aba381a integrated test and dev 33b6873 hosted result; keep trusted receipt rehydration separate from evidence enrollment; integrate independently verified above-fold UI and read-only admitted source projection when complete. Do not duplicate or claim completion of live 24h fixture soak.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Main verified exact e5c3481. Dev 049a471 hosted run in progress, work/p03-verified at 7c122c8, authored by the owner; exact newer integrated source adb834d passed local PostgreSQL 17.12 test gates.",
-  "last_verified_push": "7c122c878b559a210664b9c205cf24c163f0e372",
+  "ci": "Private main 049a471 passed exact hosted PostgreSQL 16, Docker, audit and runtime scans. Dev 33b6873 is a newer locally verified checkpoint with own run pending. Local aba381a adds independently reviewed receipt verification but is not yet remotely checked.",
+  "last_verified_push": "33b6873c77cfe873139a94695bae26bfbc6877ee",
   "last_integrated_test_commit": "adb834d71990a3f7be4392be3a427fac45928350",
   "test_count": 1383,
   "local_fixture_integration": "PASS",
@@ -57,23 +57,25 @@
     "Authentic-shaped read-only rollback preflight verifies private migrator and immutable historically selected predecessor; no write, no actual rollback or health/owner receipt authentication. Independent source review found no high/critical issue; actual CLI on newly migrated empty authentic-shaped database refused cleanly; 43 focused checks and no skips.",
     "Four-path signed local PG17 fixture at 5/s x600s, 360/min test quota incl durable detail: 3000/3000 HTTP 200, p95 36.92ms/detail 41.33ms, PASS_FIXTURE_LATEST_AND_DETAIL. No deployment/hardware/soak assertion.",
     "Real local 24-hour fixture soak running since 2026-12-08T22:44:10Z, 60s sample cadence, first six-route and selected API/DB RSS tick OK. Prior one-cycle fixture smoke exited 0; no elapsed test or NFR03/04 pass yet.",
-    "Real fixture DB outage/restart passed: live API remained 200, readiness and detail 503 while PG down, restored identical history after same cluster restart. Production/prospective gates unaffected."
+    "Real fixture DB outage/restart passed: live API remained 200, readiness and detail 503 while PG down, restored identical history after same cluster restart. Production/prospective gates unaffected.",
+    "Actual warm local fixture dashboard measured n=7 at each 360/768/1280 width, 20/21 rendered in <2s but primary gold quote initially below fold at all widths; change in review.",
+    "Private Ed25519 receipt verifier with bounded canonical typed statements, independent roles and real synthetic OpenSSH proof passed 123 focused tests; no configured actual trusted signer, genuine receipts, factual evidence validation, or candidate/activation integration."
   ],
-  "local_checkpoint": "33c6baa",
+  "local_checkpoint": "aba381aafd2b73f4cf3c78a65709dd388f023ed7",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48177717295",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48179062854",
   "test_skips": 0,
   "combined_coverage_percent": 90.98,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
-  "latest_dev_ci_commit": "e5c3481d50ce80db6bfff98a728d8cc693440293",
+  "latest_dev_ci_commit": "049a471636510e2a10a04c3a9d81a3b7761253dd",
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
-  "remote_main": "e5c3481d50ce80db6bfff98a728d8cc693440293",
-  "remote_dev": "049a471636510e2a10a04c3a9d81a3b7761253dd",
-  "last_progress_utc": "2026-12-08T22:46:18Z",
+  "remote_main": "049a471636510e2a10a04c3a9d81a3b7761253dd",
+  "remote_dev": "33b6873c77cfe873139a94695bae26bfbc6877ee",
+  "last_progress_utc": "2026-12-08T22:50:17Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -81,6 +83,6 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48179062854",
-  "remote_checkpoint": "7c122c878b559a210664b9c205cf24c163f0e372"
+  "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48180281661",
+  "remote_checkpoint": "33b6873c77cfe873139a94695bae26bfbc6877ee"
 }

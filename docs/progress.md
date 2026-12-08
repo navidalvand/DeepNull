@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [e5c3481](https://github.com/navidalvand/DeepNull/commit/e5c3481d50ce80db6bfff98a728d8cc693440293), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48177717295) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
+The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [049a471](https://github.com/navidalvand/DeepNull/commit/049a471636510e2a10a04c3a9d81a3b7761253dd), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48179062854) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -18,4 +18,4 @@ The open fixture history can now be seeded explicitly, and authentic history rem
 
 The native fixture-only replay uses pinned inputs and a distinct later synthetic cohort. It did not open holdout outcomes or create an active bundle. The local integration and newest hosted stages are recorded separately in the [verification report](verification-report.md).
 
-[Dev 049a471](https://github.com/navidalvand/DeepNull/commit/049a471636510e2a10a04c3a9d81a3b7761253dd) is the newer archive/chart/replay checkpoint. [Its hosted run](https://github.com/navidalvand/DeepNull/actions/runs/48179062854) is distinct from the stable pass.
+[Dev 33b6873](https://github.com/navidalvand/DeepNull/commit/33b6873c77cfe873139a94695bae26bfbc6877ee) adds read-only rollback preflight and the monitored 24-hour fixture soak. [Its hosted run](https://github.com/navidalvand/DeepNull/actions/runs/48180281661) is distinct from the stable pass.
