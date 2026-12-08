@@ -63,3 +63,11 @@ source = ["deepnull"]
 
 [tool.coverage.report]
 show_missing = true
+
+# Dashboard dependencies are installed only in the optional dashboard profile.
+[[tool.mypy.overrides]]
+module = ["streamlit", "streamlit.*"]
+ignore_missing_imports = true
+
+[tool.ruff.lint.isort]
+known-first-party = ["deepnull"]
