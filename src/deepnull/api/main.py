@@ -444,7 +444,11 @@ def app_from_env() -> FastAPI:
     ops = settings.ops_token.get_secret_value() if settings.ops_token else None
     if settings.database_url is None:
         return create_app(
-            ready=lambda: False, fixture_mode=settings.fixture_mode, read_token=read, ops_token=ops
+            ready=lambda: False,
+            fixture_mode=settings.fixture_mode,
+            read_token=read,
+            ops_token=ops,
+            requests_per_minute=settings.requests_per_minute,
         )
     cursor_key = os.environ.get("DEEPNULL_CURSOR_KEY") or None
     cursor_codec = None
@@ -474,5 +478,6 @@ def app_from_env() -> FastAPI:
         forecast_reader=FixtureForecastReader(engine) if settings.fixture_mode else None,
         read_token=read,
         ops_token=ops,
+        requests_per_minute=settings.requests_per_minute,
         shutdown=engine.dispose,
     )

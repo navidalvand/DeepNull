@@ -81,6 +81,7 @@ class Deployment(ClosedModel):
     database_url: SecretStr | None = None
     read_token: SecretStr | None = None
     ops_token: SecretStr | None = None
+    requests_per_minute: Annotated[int, Field(ge=1, le=600)] = 60
 
     @model_validator(mode="after")
     def fixture_only_in_nonproduction(self) -> "Deployment":
@@ -128,7 +129,10 @@ def load_deployment(env: Mapping[str, str]) -> Deployment:
                 "database_url": env.get("DEEPNULL_DATABASE_URL") or None,
                 "read_token": env.get("DEEPNULL_READ_TOKEN") or None,
                 "ops_token": env.get("DEEPNULL_OPS_TOKEN") or None,
+                "requests_per_minute": env.get("DEEPNULL_API_REQUESTS_PER_MINUTE", "60"),
             }
         )
     except ValidationError:
-        raise ConfigError("invalid deployment profile or fixture mode") from None
+        raise ConfigError(
+            "invalid deployment profile, fixture mode or private API request limit"
+        ) from None

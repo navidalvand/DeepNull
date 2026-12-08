@@ -31,3 +31,14 @@ def test_secrets_redacted_and_no_publication() -> None:
     assert "unsafe-test-value" not in repr(deployment)
     with pytest.raises(ConfigError, match="COLLECT_ONLY"):
         load_deployment({"DEEPNULL_MODE": "PUBLISHED"})
+
+
+@pytest.mark.parametrize("value", ["-1", "0", "601", "complex", ""])
+def test_private_request_rate_limit_is_bounded(value: str) -> None:
+    with pytest.raises(ConfigError, match="private API request limit"):
+        load_deployment({"DEEPNULL_API_REQUESTS_PER_MINUTE": value})
+
+
+def test_private_request_rate_limit_keeps_safe_default() -> None:
+    assert load_deployment({}).requests_per_minute == 60
+    assert load_deployment({"DEEPNULL_API_REQUESTS_PER_MINUTE": "360"}).requests_per_minute == 360

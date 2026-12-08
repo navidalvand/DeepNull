@@ -77,3 +77,22 @@ def test_unattested_database_role_or_mode_never_claims_a_ready_market(
             assert set(result.json()) == {"error"}
             assert result.json()["error"]["code"] == "UNAVAILABLE"
         assert checks == [fixture_mode] * 4
+
+
+def test_environment_rate_limit_stays_enforced_per_authorized_role(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from deepnull.api.main import app_from_env
+
+    token = "private-rate-test-token-with-32-chars"
+    monkeypatch.delenv("DEEPNULL_DATABASE_URL", raising=False)
+    monkeypatch.setenv("DEEPNULL_READ_TOKEN", token)
+    monkeypatch.setenv("DEEPNULL_API_REQUESTS_PER_MINUTE", "1")
+    with TestClient(app_from_env()) as client:
+        headers = {"Authorization": "Bearer " + token}
+        assert client.get("/openapi.json", headers=headers).status_code == 200
+        limited = client.get("/openapi.json", headers=headers)
+        assert limited.status_code == 429
+        assert int(limited.headers["Retry-After"]) > 0
