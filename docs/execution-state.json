@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Verify exact dev ed5b2ce hosted CI before any main fast-forward. Worker result/commit pair integrated locally, focused proof running. Verify port-local fixture news write/lock safety, disk guard and matched fixture news benchmark independently. Keep authentic gates disabled; elapsed fixture soak still incomplete.",
+  "next": "Review hosted ed5b2ce by exact SHA before main fast-forward. Correct blank-DB queue test harness, then complete signed PG17 default-read-only local check of worker, fixture news writer and disk diagnostic. Continue matched E02/E03 fixture verification in isolated worktree; preserve authentic and separate elapsed fixture soak blocks.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -80,9 +80,10 @@
     "Owner-only P05 fixture metadata diagnostic uses one read-only snapshot and exact historical recorded time, explicitly not past commit visibility; no real news reader or source retention grant.",
     "Strict read-only whole-bundle native marker/checksum verified on actual synthetic CatBoost bytes; no model loaded. Worker transaction candidate remains unmerged until its raw-result leak and deferred failure are corrected.",
     "Exact dd20546: full 1814 pass; includes private owner news recorded snapshot, offline audit refusal and native byte inspection. Independently re-reviewed worker fenced value/commit corrections, pending integrated check.",
-    "Owner GitHub remote dev ed5b2ce, same code as local dd20546; exact GitHub verification started. Worker output/failure fencing added unregistered at 9ceb453 after independent review."
+    "Owner GitHub remote dev ed5b2ce, same code as local dd20546; exact GitHub verification started. Worker output/failure fencing added unregistered at 9ceb453 after independent review.",
+    "Fixture-only recorded-time news writer and optional cluster insert/rollback/read verified: 20 focused signed PG17.12 tests and empty authentic TCP; no live use or rights. Artifact disk read-only pressure helper and CLI passed 66 combined tests and actual valid/unknown local samples; no deployed backpressure."
   ],
-  "local_checkpoint": "9ceb453b76831d9cd90a6532214bb0a38bb7f0a7",
+  "local_checkpoint": "c1834f48110dac302cd2b5587a8817b4efb1b766",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48186102510",
   "test_skips": 0,
@@ -96,7 +97,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
   "remote_dev": "ed5b2ceb18968903ab8ab01d82bbaf5fb344cbde",
-  "last_progress_utc": "2026-12-08T23:34:20Z",
+  "last_progress_utc": "2026-12-08T23:35:46Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",

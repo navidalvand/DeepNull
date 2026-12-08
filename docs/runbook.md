@@ -76,3 +76,15 @@ uv run --locked deepnull registry audit-sidecars --bundle PREVIOUS_SHA256 \
 Legitimate deployment would require a separately authorized host administrator to provision the fixed carrier `/etc/deepnull/registry-audit` (root-owned private directory, no user-controlled ancestry or links). Required files are `carrier.json` (canonical `deepnull.registry-audit-carrier.v1` with private evidence root, preregistration digest and prospective projection), the independently pinned `current-trust.sha256`, public-only `public-trust.json`, and the exact original `frozen-split.json`. All files must meet the protected owner/mode and size rules. Keep the two current trust files controlled by the independently trusted administrator, not the bundle publisher. There is deliberately no command-line or env override for the carrier or trust pin, and no installer provisions keys or this directory.
 
 When no exact paused previous scope exists, exit 2 with `PREFLIGHT_BLOCKED` is expected and the carrier is not read. A verified audit return identifies an offline replay of this exact audited snapshot only; it cannot re-authorize the holdout unlock, validate whole model/artifact compatibility, prove fresh health, activate a bundle or roll back. Never paste actual keys or evidence into logs or chat.
+
+## Local artifact disk pressure
+
+On the trusted Linux host, select one existing, approved local artifact directory. Pass its absolute, non-linked path:
+
+```sh
+uv run --locked deepnull ops disk-budget --artifact-root /absolute/local/artifact-directory
+```
+
+The command returns fixed JSON fields and no path. `NORMAL` exits 0, `WARNING` (at least 70%) or `CRITICAL` (at least 85%) exits 1, and `UNKNOWN` exits 2. Percentages use space unavailable to ordinary service writes, including reserved blocks; actual occupied bytes are separate. Treat **critical or unknown** as a reason to suspend optional imports/backfill manually, investigate, and preserve the immutable ledger. Warning calls for deferring new optional work and examining retention. A successful sample does not attest reserved quotas, inode exhaustion, topology, or startup readiness.
+
+This explicit local probe does not inspect a separate PostgreSQL volume or container mount and does not send an alert, start/stop jobs, remove files or decide source rights. Observe the actual database storage separately before any optional import; do not assume the repository or artifact path is that volume.
