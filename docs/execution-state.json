@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Verify hosted 56e844a before promoting main or replacing dev. Newest local e0219a4 full check passed; persist privately without cancelling current hosted work. Validate independent history/CSV experiment only after elapsed >=600, no halt, zero failures, both 1,500 routes and exit. Continue independent bounded fixture scheduling and backup work, no authentic collection/publication or duplicate 24h soak.",
+  "next": "Verify newer full signed local 296704f plus actual isolated fixture latest/detail/operator timing scrape; check exact hosted 12a3b6f before any main fast-forward or dev replacement. Original separate 600s history/CSV workload independently passed the narrow fixture subset, no repeat required. Preserve ongoing distinct 24h fixture run. Continue verified private independent P0; no authentic collection or publication.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main ed5b2ce remains hosted green. Dev 56e844a exact CI 48189486582 runs separately. Exact newer local e0219a4 signed PostgreSQL 17/read-only-default verification passed; preserve exact hosted check before promoting newer main/dev.",
-  "last_verified_push": "56e844ae5bc7f03e2c16b8c525beca5525390d5f",
+  "ci": "Main exact 56e844a hosted green (48189486582) and private. Dev exact 12a3b6f verified from owner-author GitHub, strict hosted run 48190656058 in progress. Source e0219a4 signed local 2,000 tests pass; newer 296704f integrated full and real fixture TCP scope smoke started.",
+  "last_verified_push": "12a3b6f4ae4fb851ee55d74445299edd83e7e7d5",
   "last_integrated_test_commit": "e0219a47c15f8374afc33c60dcce2d0a2c099586",
   "test_count": 2000,
   "local_fixture_integration": "PASS",
@@ -89,23 +89,26 @@
     "Exact 5e0287d full signed integration: 1939 tests, 0 skips, 91.72%; static and critical checks, actual authentic TCP all pass. Includes unwired worker output, fixture news CLI, read-only disk diagnostic, and prospective counts, no real publication.",
     "Separate isolated fixture history/export 600-second experiment started 2026-12-08T23:42:36.700692Z at 049c2d2, with 10s warmup; no full result yet. Reviewed a final-slot halt reporting flaw in its not-yet-integrated QA tool; require zero failures, no halt, exact elapsed, and fix before integrating. Leave separate 24h run untouched.",
     "Locally integrated independently re-reviewed QA final-slot halt/elapsed correction and default-inactive Jev concurrency/circuit primitive. Corrected harness 67 focused, Jev 57 focused, exact checks Compose config quiet passed. Complete e0219a4 signed integration underway; independent older history/CSV experiment remains isolated and explicitly unfinished.",
-    "Exact e0219a4 full local signed integration: 2000 tests, 0 skips, 91.81%; static, critical coverage and actual authentic TCP passed. Adds disabled Jev capacity primitive, corrected fixture history/export QA gate, checks-image-only Docker COPY; does not change application deployment mode."
+    "Exact e0219a4 full local signed integration: 2000 tests, 0 skips, 91.81%; static, critical coverage and actual authentic TCP passed. Adds disabled Jev capacity primitive, corrected fixture history/export QA gate, checks-image-only Docker COPY; does not change application deployment mode.",
+    "Exact 56e844a hosted strict checks completed success and private main fast-forward observed; 12a3b6f private dev has own new hosted CI and owner author verified. No release/public mode change.",
+    "Real original 600.000858s history/export fixture load complete: no halt; 3000/3000 HTTP 200, zero errors; 1500 per route; p95 26.695064ms history, 24.738289ms CSV. Both exits 0 and independent parser verified source/scope/report SHA-256. No corrected-gate full run or deployment certification.",
+    "Locally integrated causal unwired bounded slot planner, offline declaration-only backup comparator with DST gap guard, protected fixed-cardinality response-start metrics, and stronger latest/detail validation for local QA. Exact combined native verification underway."
   ],
-  "local_checkpoint": "e0219a47c15f8374afc33c60dcce2d0a2c099586",
+  "local_checkpoint": "296704f756acb64040413d92bfad737d59c1fa24",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48189486582",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48190656058",
   "test_skips": 0,
   "combined_coverage_percent": 91.81,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
-  "latest_dev_ci_commit": "ed5b2ceb18968903ab8ab01d82bbaf5fb344cbde",
+  "latest_dev_ci_commit": "56e844ae5bc7f03e2c16b8c525beca5525390d5f",
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
-  "remote_main": "ed5b2ceb18968903ab8ab01d82bbaf5fb344cbde",
-  "remote_dev": "56e844ae5bc7f03e2c16b8c525beca5525390d5f",
-  "last_progress_utc": "2026-12-08T23:48:58Z",
+  "remote_main": "56e844ae5bc7f03e2c16b8c525beca5525390d5f",
+  "remote_dev": "12a3b6f4ae4fb851ee55d74445299edd83e7e7d5",
+  "last_progress_utc": "2026-12-08T23:54:20Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -113,5 +116,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "56e844ae5bc7f03e2c16b8c525beca5525390d5f"
+  "remote_checkpoint": "12a3b6f4ae4fb851ee55d74445299edd83e7e7d5"
 }
