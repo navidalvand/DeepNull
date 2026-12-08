@@ -10,6 +10,15 @@ from uuid import UUID
 import httpx
 import pytest
 
+from deepnull.api.evaluation_read import (
+    CompletedReport,
+    Counts,
+    EvaluationFilters,
+    EvaluationPage,
+    Interval,
+    MeasuredMetrics,
+    ReliabilityBin,
+)
 from deepnull.api.forecast_history import (
     ArchivedOutcome,
     ArchiveEvidence,
@@ -22,6 +31,8 @@ from deepnull.api.forecast_history import (
     ForecastSummary,
     ResolutionState,
 )
+from deepnull.api.models_read import ModelCard, ModelFilters, ModelPage
+from deepnull.api.news_read import NewsCard, NewsFilters, NewsPage, NewsSemantics
 from deepnull.api.schemas import FixtureQuote, LatestMarket, MarketStatus, MissingQuote
 from deepnull.api.series import (
     Grid,
@@ -37,6 +48,9 @@ from deepnull.api.sources import SourceReadRecord, SourceTelemetry, source_respo
 from deepnull.clock import utc_iso
 from deepnull.domain.assets import Asset, Unit
 from deepnull.domain.forecast import Direction, ForecastStatus, Reason
+from deepnull.models.registry_policy import Track
+from deepnull.news.normalize import Language
+from deepnull.news.rules import EventType, Materiality, Relevance, ReportStatus
 
 AppTest = pytest.importorskip("streamlit.testing.v1").AppTest
 arrow_ipc = pytest.importorskip("pyarrow.ipc")
@@ -67,6 +81,8 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, Any]], list[
             path = request.url.path
             if path == "/v1/forecasts":
                 assert dict(request.url.params) == {"limit": "20"}
+            elif path in {"/v1/news", "/v1/evaluation", "/v1/models"}:
+                assert dict(request.url.params) == {"limit": "20" if path == "/v1/news" else "10"}
             elif path == "/v1/market/series":
                 assert set(request.url.params) == {"asset", "from", "to", "grid", "limit"}
                 assert request.url.params["limit"] == "240"
@@ -992,3 +1008,299 @@ def test_series_never_constructs_bars_when_native_grid_is_unavailable(
     assert not app.exception and not _chart_elements(app) and not app.table
     assert any("کندل بومی با این فاصلهٔ زمانی در دسترس نیست" in msg for msg in _values(app, "info"))
     assert calls.count(_SERIES) == 2
+
+
+_NEWS = "/v1/news"
+_EVAL = "/v1/evaluation"
+_MODELS = "/v1/models"
+_ARTICLE_TIME = _NOW - timedelta(hours=4)
+_URL = "https://wire.example.com/articles/curated-only"
+_RAW_TITLE = "Source title [literal markup](https://evil.invalid/private)"
+
+
+def _news_card(*, fixture: bool = False, annotated: bool = True, key: int = 312) -> NewsCard:
+    return NewsCard(
+        article_id=UUID(int=key),
+        source_id="fixture:wire" if fixture else "wire",
+        title=_RAW_TITLE,
+        original_url=_URL,
+        language=Language.FA,
+        cluster_id=UUID(int=912),
+        cluster_available_at=_ARTICLE_TIME,
+        published_at=_ARTICLE_TIME - timedelta(minutes=5),
+        first_seen_at=_ARTICLE_TIME,
+        available_at=_ARTICLE_TIME,
+        annotation_status="AVAILABLE" if annotated else "PENDING",
+        annotation=NewsSemantics(
+            available_at=_ARTICLE_TIME,
+            encoder_version="rules-v1",
+            category=EventType.SANCTIONS,
+            relevance=Relevance.RELEVANT,
+            materiality=Materiality.MEDIUM,
+            report_status=ReportStatus.ALLEGATION,
+        )
+        if annotated
+        else None,
+    )
+
+
+def _news_page(*items: NewsCard, fixture: bool = False) -> dict[str, Any]:
+    filters = NewsFilters.model_validate(
+        {
+            "from": _NOW - timedelta(days=30),
+            "to": _NOW,
+            "limit": 20,
+            "language": None,
+            "category": None,
+        }
+    )
+    return NewsPage(
+        server_time=_NOW,
+        generated_at=_NOW,
+        data_mode="FIXTURE" if fixture else "AUTHENTIC",
+        status="AVAILABLE" if items else "NO_PERMITTED_ARTICLES",
+        filters=filters,
+        items=items,
+        next_cursor=None,
+    ).model_dump(mode="json", by_alias=True)
+
+
+def test_news_annotation_and_literal_title_use_only_curated_user_click_link(
+    offline: Callable[..., Any],
+) -> None:
+    calls = offline(
+        {
+            _STATUS: _status(),
+            _MARKET: _market(),
+            _NEWS: _news_page(_news_card()),
+        }
+    )
+    app = _select(_start(), "اخبار")
+    assert not app.exception and calls == [_STATUS, _MARKET, _STATUS, _NEWS]
+    assert _RAW_TITLE in _values(app, "text")
+    assert not any(_RAW_TITLE in entry for entry in _values(app, "markdown"))
+    assert "نوع گزارش: ادعا یا گزارش تأییدنشده" in _values(app, "text")
+    assert "موضوع: تحریم" in _values(app, "text")
+    assert "2026-12-08 10:25:00.012000+03:30" in _values(app, "code")
+    assert "2026-12-08 10:30:00.012000+03:30" in _values(app, "code")
+    (link,) = app.get("link_button")
+    assert link.proto.url == _URL
+
+
+@pytest.mark.parametrize(
+    "unsafe",
+    [
+        "http://wire.example.com/story",
+        "https://wire.example.com:8443/story",
+        "https://user@wire.example.com/story",
+        "https://127.0.0.1/story",
+        "https://malicious.local/story",
+        "https://wire.example.com/a%2F%2Fprivate",
+        "https://wire.example.com/a?id=secret",
+        "https://wire.example.com/%2E%2E/story",
+        "https://wire.example.com/%00",
+        "https://wire.example.com/%FF",
+    ],
+)
+def test_original_link_requires_independent_safe_syntax(unsafe: str) -> None:
+    # Import the optional dashboard module after the module-wide AppTest skip.
+    from deepnull.dashboard.read_views import safe_original_url
+
+    assert safe_original_url(unsafe) is None
+    assert safe_original_url(_URL) == _URL
+
+
+def test_news_empty_unavailable_and_fixture_pending_state_are_distinct(
+    offline: Callable[..., Any],
+) -> None:
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _NEWS: [
+                _news_page(_news_card(fixture=True, annotated=False), fixture=True),
+                _news_page(fixture=True),
+                503,
+                503,
+            ],
+        }
+    )
+    app = _select(_start(), "اخبار")
+    assert not app.exception and not app.get("link_button")
+    assert any("به معنی اثر خنثی نیست" in label for label in _values(app, "caption"))
+    assert any("بازار واقعی مربوط نیست" in label for label in _values(app, "warning"))
+    app.button[0].click().run()
+    assert not app.exception and any(
+        "خبر مجاز برای نمایش" in label for label in _values(app, "info")
+    )
+    app.button[0].click().run()
+    assert not app.exception and calls[-2:] == [_NEWS, _NEWS]
+    assert any("نمای اخبار در دسترس نیست" in label for label in _values(app, "warning"))
+    assert not app.info
+
+
+def test_news_refuses_future_annotation_and_metadata_not_in_safe_contract(
+    offline: Callable[..., Any],
+) -> None:
+    future = _news_page(_news_card())
+    future["items"][0]["annotation"]["available_at"] = utc_iso(_NOW + timedelta(seconds=1))
+    body_bearing = _news_page(_news_card())
+    body_bearing["items"][0]["provider_body"] = "unpermitted-detail-that-must-not-render"
+    offline({_STATUS: _status(), _MARKET: _market(), _NEWS: [future, body_bearing]})
+    app = _select(_start(), "اخبار")
+    assert not app.exception and not app.get("link_button")
+    assert any("زمان دادهٔ خبر تأیید نشد" in label for label in _values(app, "warning"))
+    app.button[0].click().run()
+    assert not app.exception and not app.get("link_button") and not app.text
+    assert any("نمای اخبار در دسترس نیست" in label for label in _values(app, "warning"))
+
+
+def _completed() -> CompletedReport:
+    return CompletedReport(
+        report_id=UUID(int=923),
+        bundle_id="model-qa",
+        baseline_id="prior-qa",
+        report_version="version-qa",
+        methodology_version="protocol-qa",
+        period_start=_NOW - timedelta(days=3),
+        period_end=_NOW - timedelta(days=1),
+        completed_at=_ARTICLE_TIME,
+        counts=Counts(
+            scheduled=6,
+            eligible=4,
+            issued=3,
+            accepted=0,
+            resolved=3,
+            unresolved=1,
+            scored=3,
+            non_overlapping_resolved=2,
+            sessions=2,
+        ),
+        metrics=MeasuredMetrics(
+            log_loss=1.25,
+            brier=0.65,
+            balanced_accuracy=0.0,
+            reliability=(
+                ReliabilityBin(lower=0.0, upper=0.5, count=0, mean_confidence=None, accuracy=None),
+                ReliabilityBin(lower=0.5, upper=1.0, count=3, mean_confidence=0.8, accuracy=0.5),
+            ),
+        ),
+        uncertainty=Interval(
+            method="PAIRED_DAY_BOOTSTRAP",
+            metric="PAIRED_LOG_LOSS_DELTA",
+            estimate=-0.2,
+            lower=-0.4,
+            upper=0.1,
+            confidence_level=0.95,
+            samples=2,
+        ),
+    )
+
+
+def _evaluation_page(*items: CompletedReport, fixture: bool = True) -> dict[str, Any]:
+    return EvaluationPage(
+        server_time=_NOW,
+        generated_at=_NOW,
+        data_mode="FIXTURE" if fixture else "AUTHENTIC",
+        status="RESEARCH_ONLY" if items else "NO_COMPLETED_REPORT",
+        items=items,
+        filters=EvaluationFilters.model_validate(
+            {
+                "from": _NOW - timedelta(days=30),
+                "to": _NOW,
+                "limit": 10,
+                "bundle_id": None,
+                "cohort": "FIXTURE_QA" if fixture else "DEVELOPMENT",
+            }
+        ),
+    ).model_dump(mode="json", by_alias=True)
+
+
+def test_evaluation_labels_scope_denominators_zero_and_missing_without_a_fake_chart(
+    offline: Callable[..., Any],
+) -> None:
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _EVAL: _evaluation_page(_completed()),
+        }
+    )
+    app = _select(_start(), "ارزیابی")
+    assert not app.exception and not _chart_elements(app)
+    assert calls == [_STATUS, _MARKET, _STATUS, _EVAL]
+    assert any("امتیازهای آزمایشی مصنوعی‌اند" in msg for msg in _values(app, "warning"))
+    assert "گروه ارزیابی: آزمایش نرم‌افزار با دادهٔ مصنوعی" in _values(app, "text")
+    assert "پوشش (پذیرفته‌شده / واجد شرایط): 0 / 4 = 0.00%" in _values(app, "text")
+    counts, measured, calibration = [table.value for table in app.table]
+    assert counts["مقدار"].tolist() == [6, 4, 3, 0, 3, 1, 3, 2, 2]
+    assert measured["مقدار"].tolist() == ["1.25", "0.65", "ثبت نشده", "0.00%", "ثبت نشده"]
+    assert calibration["نمونه"].tolist() == [0, 3]
+    assert calibration["دقت ثبت‌شده"].tolist() == ["ثبت نشده", "50.00%"]
+    assert "estimate = -0.2\ninterval = [-0.4, 0.1]" in _values(app, "code")
+
+
+def test_evaluation_empty_is_pending_and_wire_coverage_mismatch_shows_no_metrics(
+    offline: Callable[..., Any],
+) -> None:
+    malformed = _evaluation_page(_completed(), fixture=False)
+    malformed["items"][0]["eligible_coverage"] = 1.0  # API ratio disagrees with counts
+    offline(
+        {
+            _STATUS: _status(),
+            _MARKET: _market(),
+            _EVAL: [_evaluation_page(fixture=False), malformed],
+        }
+    )
+    app = _select(_start(), "ارزیابی")
+    assert not app.exception and not app.table
+    assert any("در انتظار شواهد است" in msg for msg in _values(app, "info"))
+    app.button[0].click().run()
+    assert not app.exception and not app.table
+    assert any("گزارش‌های ارزیابی در دسترس نیستند" in msg for msg in _values(app, "warning"))
+    assert not app.info
+
+
+def _model_page(*items: ModelCard, fixture: bool = False) -> dict[str, Any]:
+    return ModelPage(
+        server_time=_NOW,
+        generated_at=_NOW,
+        data_mode="FIXTURE" if fixture else "AUTHENTIC",
+        status="APPROVED_CARDS" if items else "NO_APPROVED_MODELS",
+        filters=ModelFilters(limit=10),
+        items=items,
+        next_cursor=None,
+    ).model_dump(mode="json")
+
+
+def test_models_are_metadata_only_and_approved_is_not_active_or_published(
+    offline: Callable[..., Any],
+) -> None:
+    card = ModelCard(
+        card_id=UUID(int=998),
+        bundle_id="prior-qa",
+        family="MARKET_PRIOR",
+        track=Track.MARKET_ONLY,
+        model_version="v1",
+        grid_minutes=30,
+        approved_at=_ARTICLE_TIME,
+        feature_version="features-v1",
+        calibration_version="cal-v1",
+        policy_version="policy-v1",
+    )
+    calls = offline(
+        {
+            _STATUS: _status(),
+            _MARKET: _market(),
+            _MODELS: [_model_page(card), _model_page()],
+        }
+    )
+    app = _select(_start(), "مدل‌ها")
+    assert not app.exception and calls[-2:] == [_STATUS, _MODELS]
+    assert any("به معنی فعال بودن یا انتشار فعلی نیست" in msg for msg in _values(app, "info"))
+    assert "گروه ورودی: فقط دادهٔ بازار" in _values(app, "text")
+    assert not app.get("link_button")
+    assert len(app.button) == 1  # manual refresh only; no operator action
+    app.button[0].click().run()
+    assert not app.exception
+    assert any("کارت مدل تأییدشده‌ای برای نمایش ثبت نشده" in msg for msg in _values(app, "info"))

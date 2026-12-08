@@ -16,6 +16,8 @@ from deepnull.api.forecast_history import (
     ForecastReadRecord,
     ForecastSummary,
 )
+from deepnull.api.models_read import ModelPage
+from deepnull.api.news_read import NewsPage
 from deepnull.api.schemas import (
     DTO,
     Envelope,
@@ -28,6 +30,18 @@ from deepnull.api.sources import SourceItem, Sources
 from deepnull.dashboard.formatters import amount as _amount
 from deepnull.dashboard.formatters import tehran as _tehran
 from deepnull.dashboard.formatters import time_field as _time_field
+from deepnull.dashboard.read_views import (
+    EVALUATION_LIMIT,
+    EVALUATION_VIEW,
+    MODELS_LIMIT,
+    MODELS_VIEW,
+    NEWS_LIMIT,
+    NEWS_VIEW,
+    EvaluationWire,
+    render_evaluation,
+    render_models,
+    render_news,
+)
 from deepnull.dashboard.series_view import SERIES_VIEW, render_series
 from deepnull.domain.assets import Asset, Unit
 from deepnull.domain.forecast import Direction, ForecastStatus
@@ -595,7 +609,16 @@ def render() -> None:
     st.title("DeepNull")
     view = st.radio(
         "بخش داشبورد",
-        (_VIEW_MARKET, SERIES_VIEW, _VIEW_HISTORY, _VIEW_SOURCES, _VIEW_METHOD),
+        (
+            _VIEW_MARKET,
+            SERIES_VIEW,
+            _VIEW_HISTORY,
+            NEWS_VIEW,
+            EVALUATION_VIEW,
+            MODELS_VIEW,
+            _VIEW_SOURCES,
+            _VIEW_METHOD,
+        ),
         key="dashboard_view",
     )
     if view == _VIEW_METHOD:
@@ -609,6 +632,25 @@ def render() -> None:
                 render_series(client, status, reader=_read, asset_labels=_ASSET)
             elif view == _VIEW_HISTORY:
                 _history(client, status)
+            elif view == NEWS_VIEW:
+                render_news(
+                    status, _read(client, "/v1/news", NewsPage, params={"limit": str(NEWS_LIMIT)})
+                )
+            elif view == EVALUATION_VIEW:
+                render_evaluation(
+                    status,
+                    _read(
+                        client,
+                        "/v1/evaluation",
+                        EvaluationWire,
+                        params={"limit": str(EVALUATION_LIMIT)},
+                    ),
+                )
+            elif view == MODELS_VIEW:
+                render_models(
+                    status,
+                    _read(client, "/v1/models", ModelPage, params={"limit": str(MODELS_LIMIT)}),
+                )
             elif view == _VIEW_SOURCES:
                 _sources(status, _read(client, "/v1/sources", Sources))
             else:
