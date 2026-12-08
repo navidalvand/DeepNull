@@ -4,6 +4,8 @@ import http.client
 import json
 import socket
 import ssl
+import subprocess
+import sys
 from datetime import UTC, datetime
 from hashlib import sha256
 from ipaddress import IPv4Address, IPv6Address, ip_address
@@ -101,6 +103,27 @@ def _read_public_body() -> bytes:
         conn.close()
 
 
+def _bounded_capture() -> bytes:
+    # Per-socket timeouts cannot bound DNS resolution, HTTP headers, or chunk framing.
+    # Run this fixed one-shot worker under an end-to-end process deadline and reap it
+    # on timeout; this is only a local CLI diagnostic, never a request-path worker.
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "deepnull.collectors.probe"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=_TIMEOUT_SECONDS + 1,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise RegistryError("public source exceeded the end-to-end probe deadline") from None
+    except OSError:
+        raise RegistryError("unable to start the bounded source diagnostic") from None
+    if result.returncode != 0 or len(result.stdout) > _MAX_BYTES:
+        raise RegistryError("bounded public source diagnostic did not return a valid response")
+    return result.stdout
+
+
 def public_probe(catalog: LoadedCatalog, source_id: str | None) -> dict[str, object]:
     record = next((s for s in catalog.content.sources if s.source_id == source_id), None)
     if (
@@ -111,7 +134,7 @@ def public_probe(catalog: LoadedCatalog, source_id: str | None) -> dict[str, obj
         or _URL not in record.endpoints
     ):
         raise RegistryError("choose a source approved for a one-time public probe")
-    raw = _read_public_body()
+    raw = _bounded_capture()
     try:
         obj: object = json.loads(raw)
     except (UnicodeError, ValueError, RecursionError):
@@ -138,3 +161,15 @@ def public_probe(catalog: LoadedCatalog, source_id: str | None) -> dict[str, obj
         "attribution": "Data by Standard Bullion: https://standardbullion.com",
         "admitted": False,
     }
+
+
+def _child_main() -> int:
+    try:
+        sys.stdout.buffer.write(_read_public_body())
+    except RegistryError:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_child_main())
