@@ -10,10 +10,11 @@ from decimal import Decimal
 from typing import Final, Literal, TypedDict
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from sqlalchemy import Connection, Engine, create_engine, make_url, text
+from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool
 
-SCHEMA_REVISION: Final = "p03_0003"
+SCHEMA_REVISION: Final = "p09_0004"
 FIXTURE_SOURCE: Final = "fixture:p01"
 
 # Deliberately ancient, synthetic QA points. They cannot represent today's market.
@@ -45,7 +46,7 @@ class FixtureLoadResult(TypedDict):
     inserted: int
 
 
-def make_engine(db_url: str) -> Engine:
+def make_engine(db_url: str | URL, *, dedicated: bool = False) -> Engine:
     """Bound connection, pool and statement wait. Never echo parameters or credentials."""
     url = make_url(db_url)
     if url.drivername not in ("postgresql", "postgresql+psycopg") or not url.database:
@@ -54,18 +55,24 @@ def make_engine(db_url: str) -> Engine:
     # database, role, startup options or credentials through libpq.
     if url.query.keys() - {"sslmode", "sslrootcert", "sslcert", "sslkey", "application_name"}:
         raise ValueError("Unsupported database URL connection option")
+    driver_url = url.set(drivername="postgresql+psycopg")
+    connect_args = {
+        "connect_timeout": 3,
+        "options": "-c timezone=UTC -c statement_timeout=15000 -c lock_timeout=5000"
+        " -c search_path=public,pg_catalog",
+    }
+    if dedicated:
+        return create_engine(
+            driver_url, hide_parameters=True, poolclass=NullPool, connect_args=connect_args
+        )
     return create_engine(
-        url.set(drivername="postgresql+psycopg"),
+        driver_url,
         hide_parameters=True,
         pool_size=4,
         max_overflow=0,
         pool_timeout=3,
         pool_pre_ping=True,
-        connect_args={
-            "connect_timeout": 3,
-            "options": "-c timezone=UTC -c statement_timeout=15000 -c lock_timeout=5000"
-            " -c search_path=public,pg_catalog",
-        },
+        connect_args=connect_args,
     )
 
 

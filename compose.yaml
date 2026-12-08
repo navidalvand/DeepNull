@@ -172,7 +172,29 @@ services:
             OR EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
               CROSS JOIN pg_roles r WHERE r.rolname IN ('deepnull_api','deepnull_worker')
                 AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' AND p.prosecdef
-                AND has_function_privilege(r.oid,p.oid,'EXECUTE')) THEN
+                AND has_function_privilege(r.oid,p.oid,'EXECUTE')
+                AND (
+                  r.rolname='deepnull_worker' AND n.nspname='deepnull_job_api'
+                  AND p.proowner=(SELECT oid FROM pg_roles WHERE rolname='deepnull_migrate')
+                  AND n.nspowner=p.proowner
+                  AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp']::text[]
+                  AND p.oid IN (
+                    to_regprocedure('deepnull_job_api.enqueue_job(uuid,text,text,timestamptz,timestamptz,integer)'),
+                    to_regprocedure('deepnull_job_api.claim_job(text,uuid,integer)'),
+                    to_regprocedure('deepnull_job_api.settle_job(uuid,uuid,bigint,text,text,integer)'),
+                    to_regprocedure('deepnull_job_api.reconcile_jobs(integer)'))
+                  AND NOT has_function_privilege(r.oid,p.oid,'EXECUTE WITH GRANT OPTION')
+                  AND NOT EXISTS (SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+                    WHERE a.grantee NOT IN (p.proowner,r.oid))
+                ) IS NOT TRUE)
+            OR EXISTS (SELECT FROM pg_namespace n WHERE n.nspname='deepnull_job_api'
+              AND n.nspowner IS DISTINCT FROM (SELECT oid FROM pg_roles WHERE rolname='deepnull_migrate'))
+            OR EXISTS (SELECT FROM pg_namespace n
+              CROSS JOIN LATERAL aclexplode(n.nspacl) a
+              LEFT JOIN pg_roles r ON r.oid=a.grantee
+              WHERE n.nspname='deepnull_job_api' AND a.grantee<>n.nspowner
+                AND (r.rolname='deepnull_worker' AND a.privilege_type='USAGE' AND NOT a.is_grantable)
+                IS NOT TRUE) THEN
             RAISE EXCEPTION 'Unsafe existing DeepNull privileges; audit before starting';
           END IF;
         END $$$$;
@@ -274,6 +296,7 @@ services:
       - ./src:/app/src:ro
       - ./tests:/app/tests:ro
       - ./tools/load_read_api.py:/app/tools/load_read_api.py:ro
+      - ./compose.yaml:/app/compose.yaml:ro
       - ./migrations:/app/migrations:ro
       - ./alembic.ini:/app/alembic.ini:ro
       - ./pyproject.toml:/app/pyproject.toml:ro
