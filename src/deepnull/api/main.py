@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequenc
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from time import monotonic
+from time import monotonic, monotonic_ns
 from typing import Annotated, Any, Literal
 from urllib.parse import unquote_to_bytes
 from uuid import UUID, uuid4
@@ -161,6 +161,7 @@ def create_app(
     async def envelope(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        entered_at = monotonic_ns()
         request.state.request_id = str(uuid4())
         query: bytes = request.scope.get("query_string", b"")
         response: Response
@@ -181,7 +182,7 @@ def create_app(
         response.headers["X-Request-ID"] = request.state.request_id
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
-        metrics.record_response(response.status_code)
+        metrics.record_response(response.status_code, elapsed_ns=monotonic_ns() - entered_at)
         return response
 
     @app.exception_handler(StarletteHTTPException)

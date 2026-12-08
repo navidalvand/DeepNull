@@ -1,22 +1,26 @@
 """Private operator metrics: only fixed process measurements, never provider metrics."""
 
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
+from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
 
-from deepnull.api import main
+from deepnull.api import main, ops_metrics
 from deepnull.api.ops_metrics import ApiMetrics
 
 OPS = "qa-ops-metrics-token-not-for-production"
 READ = "qa-read-metrics-token-not-for-production"
 HEADERS = {"Authorization": f"Bearer {OPS}"}
 PATH = "/internal/metrics"
+_DURATION = "deepnull_api_http_response_start_duration_seconds"
+_BOUNDS = ("0.005", "0.010", "0.025", "0.050", "0.100", "0.250", "1.000", "5.000", "+Inf")
 
 
-def _samples(rendered: str) -> dict[str, int]:
+def _samples(rendered: str) -> dict[str, Decimal]:
     return {
-        label: int(value)
+        label: Decimal(value)
         for sample in rendered.splitlines()
         if not sample.startswith("#")
         for label, value in [sample.split()]
@@ -36,9 +40,10 @@ def test_only_ops_token_can_read_the_bounded_plain_text() -> None:
         assert result.headers["Content-Type"] == "text/plain; version=0.0.4; charset=utf-8"
         assert result.headers["Cache-Control"] == "no-store"
         assert result.headers["X-Content-Type-Options"] == "nosniff"
-        assert result.text.endswith("\n") and len(result.content) < 2048
+        assert result.text.endswith("\n") and len(result.content) < 2500
         values = _samples(result.text)
-        assert len(values) == 10 and values["deepnull_api_up"] == 1
+        assert len(values) == 21 and values["deepnull_api_up"] == 1
+        assert _bins(values)["+Inf"] == values[f"{_DURATION}_count"] == 3
         assert values['deepnull_api_http_responses_total{status_class="4xx"}'] == 3
         assert all(
             word not in result.text for word in (OPS, READ, "request_id", "provider=", "worker_")
@@ -160,7 +165,9 @@ def test_metric_cardinality_is_fixed_under_concurrent_results() -> None:
     for status in ("2xx", "3xx", "4xx", "5xx"):
         assert rendered[f'deepnull_api_http_responses_total{{status_class="{status}"}}'] == 100
     assert rendered['deepnull_api_http_responses_total{status_class="other"}'] == 1
-    assert len(rendered) == 10
+    assert len(rendered) == 21
+    assert all(value == 0 for value in _bins(rendered).values())
+    assert rendered[f"{_DURATION}_count"] == rendered[f"{_DURATION}_sum"] == 0
 
 
 def test_openapi_declares_operator_route_text_body_and_existing_bearer_auth() -> None:
@@ -170,3 +177,107 @@ def test_openapi_declares_operator_route_text_body_and_existing_bearer_auth() ->
     assert operation["responses"]["200"]["content"]["text/plain"]["schema"]["type"] == "string"
     assert operation["responses"]["403"]
     assert "parameters" not in operation
+
+
+def _bins(samples: dict[str, Decimal]) -> dict[str, Decimal]:
+    return {bound: samples[f'{_DURATION}_bucket{{le="{bound}"}}'] for bound in _BOUNDS}
+
+
+def test_exact_inclusive_thresholds_overflow_bucket_and_decimal_sum() -> None:
+    metrics = ApiMetrics()
+    elapsed = (0, 5_000_000, 5_000_001, 249_999_999, 250_000_000, 250_000_001, 5_000_000_001)
+    for value in elapsed:
+        metrics.record_response(200, elapsed_ns=value)
+    text = metrics.exposition()
+    assert f"# TYPE {_DURATION} histogram" in text
+    assert "envelope seconds from entry until response headers are prepared" in text
+    assert "excludes body flush and end-to-end/SLO timing" in text
+    samples = _samples(text)
+    assert tuple(_bins(samples).values()) == (2, 3, 3, 3, 3, 5, 6, 6, 7)
+    assert samples[f"{_DURATION}_count"] == 7
+    assert samples[f"{_DURATION}_sum"] == Decimal(sum(elapsed)) / 1_000_000_000
+
+
+@pytest.mark.parametrize(
+    "elapsed",
+    [-1, 86_400_000_000_001, 1 << 256, True, 0.25, float("nan"), float("inf"), "250000000", None],
+)
+def test_invalid_duration_never_poison_histogram_or_response_counter(elapsed: object) -> None:
+    metrics = ApiMetrics()
+    metrics.record_response(404, elapsed_ns=cast(int | None, elapsed))
+    parsed = _samples(metrics.exposition())
+    assert parsed['deepnull_api_http_responses_total{status_class="4xx"}'] == 1
+    assert parsed[f"{_DURATION}_count"] == parsed[f"{_DURATION}_sum"] == 0
+    assert set(_bins(parsed).values()) == {0}
+
+
+def test_response_histogram_and_status_counts_share_atomic_concurrent_snapshots() -> None:
+    metrics = ApiMetrics()
+
+    def record_or_scrape(index: int) -> dict[str, Decimal] | None:
+        if index % 5 == 0:
+            return _samples(metrics.exposition())
+        metrics.record_response(200, elapsed_ns=250_000_000)
+        return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        snapshots = [
+            result for result in pool.map(record_or_scrape, range(800)) if result is not None
+        ]
+    snapshots.append(_samples(metrics.exposition()))
+    assert snapshots[-1][f"{_DURATION}_count"] == 640
+    for sample in snapshots:
+        count = sample[f"{_DURATION}_count"]
+        bins = _bins(sample)
+        assert (
+            count
+            == bins["+Inf"]
+            == bins["0.250"]
+            == sample['deepnull_api_http_responses_total{status_class="2xx"}']
+        )
+        assert bins["0.100"] == 0 and sample[f"{_DURATION}_sum"] == count * Decimal("0.250")
+
+
+def test_envelope_times_response_start_on_separate_monotonic_ns_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Auth/rate and readiness use their existing injected seconds clock, not this clock.
+    ticks = iter((1, 5_000_001, 10, 250_000_010, 20, 250_000_021, 30, 40))
+    monkeypatch.setattr(main, "monotonic_ns", lambda: next(ticks))
+    rate_tick = [10.0]
+    with TestClient(
+        main.create_app(
+            ready=lambda: True, ops_token=OPS, read_token=READ, timer=lambda: rate_tick[0]
+        )
+    ) as client:
+        assert client.get("/health/live").status_code == 200
+        assert (
+            client.get("/v1/status", headers={"Authorization": f"Bearer {READ}"}).status_code == 200
+        )
+        assert client.get("/not-metrics-label/opaque-id?never=include").status_code == 404
+        report = client.get(PATH, headers=HEADERS)
+    samples = _samples(report.text)
+    assert report.status_code == 200
+    assert samples["deepnull_api_ready"] == 1 and rate_tick == [10.0]
+    assert samples[f"{_DURATION}_count"] == 3  # current scrape is counted after its headers
+    assert samples[f"{_DURATION}_sum"] == Decimal("0.505000001")
+    assert _bins(samples)["0.250"] == 2 and _bins(samples)["+Inf"] == 3
+    assert all(
+        data not in report.text
+        for data in ("/v1/status", "/not-metrics-label", "opaque-id", OPS, READ)
+    )
+
+
+def test_histogram_count_and_sum_freeze_together_at_exact_counter_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ops_metrics, "_EXACT_FLOAT_MAX", 2)
+    metrics = ApiMetrics()
+    metrics.record_response(200, elapsed_ns=200_000_000)
+    metrics.record_response(200, elapsed_ns=300_000_000)
+    metrics.record_response(503, elapsed_ns=3_000_000_000)
+    got = _samples(metrics.exposition())
+    assert got[f"{_DURATION}_count"] == _bins(got)["+Inf"] == 2
+    assert got[f"{_DURATION}_sum"] == Decimal("0.5")
+    assert _bins(got)["0.250"] == 1
+    assert got['deepnull_api_http_responses_total{status_class="5xx"}'] == 1
