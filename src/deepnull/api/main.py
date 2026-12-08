@@ -41,6 +41,13 @@ from deepnull.api.schemas import (
     MarketStatus,
     TargetFilter,
 )
+from deepnull.api.series import (
+    MarketSeries,
+    SeriesQuery,
+    SeriesReadPort,
+    SeriesRequestError,
+    market_series,
+)
 from deepnull.api.sources import (
     SourceFilter,
     SourceReadPort,
@@ -91,6 +98,7 @@ def create_app(
     fixture_reader: Callable[[], Sequence[Mapping[str, object]]] | None = None,
     fixture_mode: bool = False,
     source_reader: SourceReadPort | None = None,
+    series_reader: SeriesReadPort | None = None,
     forecast_reader: ForecastReadPort | None = None,
     cursor_codec: CursorCodec | None = None,
     read_token: str | None = None,
@@ -161,6 +169,15 @@ def create_app(
             "Requested UTC range must be increasing, at most 90 days, and not in the future"
             if exc.code == "INVALID_RANGE"
             else "Invalid or expired cursor; repeat the previous response filters"
+        )
+        return _error(request, 400, override=(exc.code, message))
+
+    @app.exception_handler(SeriesRequestError)
+    async def invalid_series(request: Request, exc: SeriesRequestError) -> JSONResponse:
+        message = (
+            "Requested UTC range must be increasing, at most 90 days, and not in the future"
+            if exc.code == "INVALID_RANGE"
+            else "Series exceeds the point limit; narrow the range or request an available coarser native grid"
         )
         return _error(request, 400, override=(exc.code, message))
 
@@ -236,6 +253,19 @@ def create_app(
         except Exception:
             raise HTTPException(503) from None
         return LatestMarket(server_time=cutoff, data_mode=data_mode, items=items)
+
+    @protected.get("/v1/market/series")
+    def series(request: Request, query: Annotated[SeriesQuery, Query()]) -> MarketSeries:
+        if len(request.query_params) != len(request.query_params.multi_items()):
+            raise HTTPException(422)
+        check_ready()
+        cut = now()
+        try:
+            return market_series(query, cutoff=cut, data_mode=data_mode, port=series_reader)
+        except SeriesRequestError:
+            raise
+        except Exception:
+            raise HTTPException(503) from None
 
     @protected.get("/v1/sources")
     def sources(request: Request, filters: Annotated[SourceFilter, Query()]) -> Sources:

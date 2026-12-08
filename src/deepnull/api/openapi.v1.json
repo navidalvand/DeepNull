@@ -188,6 +188,114 @@
         "minItems": 1,
         "type": "array"
       },
+      "BarSeries": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "asset": {
+            "$ref": "#/components/schemas/Asset"
+          },
+          "data_mode": {
+            "enum": [
+              "FIXTURE",
+              "AUTHENTIC"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/ReportedGap"
+            },
+            "maxItems": 200,
+            "title": "Gaps",
+            "type": "array"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/Grid"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NativeBar"
+            },
+            "maxItems": 2000,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "const": "COLLECT_ONLY",
+            "default": "COLLECT_ONLY",
+            "title": "Mode",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "series_type": {
+            "const": "NATIVE_BARS",
+            "default": "NATIVE_BARS",
+            "title": "Series Type",
+            "type": "string"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/ReportedSession"
+            },
+            "maxItems": 200,
+            "title": "Sessions",
+            "type": "array"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/State"
+          },
+          "to": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "required": [
+          "server_time",
+          "data_mode",
+          "asset",
+          "unit",
+          "from",
+          "to",
+          "as_of",
+          "grid",
+          "status",
+          "source_id",
+          "gaps",
+          "sessions",
+          "items"
+        ],
+        "title": "BarSeries",
+        "type": "object"
+      },
       "Degradation": {
         "enum": [
           "NOT_ADMITTED",
@@ -737,6 +845,17 @@
         "title": "ForecastSummary",
         "type": "object"
       },
+      "Grid": {
+        "enum": [
+          "native",
+          "5",
+          "10",
+          "15",
+          "30",
+          "60"
+        ],
+        "type": "string"
+      },
       "Health": {
         "additionalProperties": false,
         "properties": {
@@ -886,6 +1005,23 @@
         "title": "LatestMarket",
         "type": "object"
       },
+      "MarketSeries": {
+        "discriminator": {
+          "mapping": {
+            "NATIVE_BARS": "#/components/schemas/BarSeries",
+            "POINTS": "#/components/schemas/PointSeries"
+          },
+          "propertyName": "series_type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PointSeries"
+          },
+          {
+            "$ref": "#/components/schemas/BarSeries"
+          }
+        ]
+      },
       "MarketStatus": {
         "additionalProperties": false,
         "properties": {
@@ -1009,6 +1145,73 @@
         "pattern": "^[0-9]{1,20}(\\.[0-9]{1,10})?$",
         "type": "string"
       },
+      "NativeBar": {
+        "additionalProperties": false,
+        "properties": {
+          "available_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "close": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "ends_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "grid_minutes": {
+            "$ref": "#/components/schemas/NominalMinutes"
+          },
+          "high": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "kind": {
+            "const": "NATIVE_BAR",
+            "title": "Kind",
+            "type": "string"
+          },
+          "low": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "open": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "starts_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "grid_minutes",
+          "starts_at",
+          "ends_at",
+          "available_at",
+          "open",
+          "high",
+          "low",
+          "close"
+        ],
+        "title": "NativeBar",
+        "type": "object"
+      },
+      "NominalMinutes": {
+        "enum": [
+          5,
+          10,
+          15,
+          30,
+          60
+        ],
+        "type": "integer"
+      },
       "OutcomeReason": {
         "enum": [
           "SESSION_UNKNOWN",
@@ -1018,6 +1221,114 @@
           "SOURCE_CONFLICT"
         ],
         "type": "string"
+      },
+      "PointSeries": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "asset": {
+            "$ref": "#/components/schemas/Asset"
+          },
+          "data_mode": {
+            "enum": [
+              "FIXTURE",
+              "AUTHENTIC"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/ReportedGap"
+            },
+            "maxItems": 200,
+            "title": "Gaps",
+            "type": "array"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/Grid"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesPoint"
+            },
+            "maxItems": 2000,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "const": "COLLECT_ONLY",
+            "default": "COLLECT_ONLY",
+            "title": "Mode",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "series_type": {
+            "const": "POINTS",
+            "default": "POINTS",
+            "title": "Series Type",
+            "type": "string"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/ReportedSession"
+            },
+            "maxItems": 200,
+            "title": "Sessions",
+            "type": "array"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/State"
+          },
+          "to": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "required": [
+          "server_time",
+          "data_mode",
+          "asset",
+          "unit",
+          "from",
+          "to",
+          "as_of",
+          "grid",
+          "status",
+          "source_id",
+          "gaps",
+          "sessions",
+          "items"
+        ],
+        "title": "PointSeries",
+        "type": "object"
       },
       "ProbabilityNumber": {
         "maximum": 1.0,
@@ -1054,6 +1365,39 @@
         "title": "Reason",
         "type": "string"
       },
+      "ReportedGap": {
+        "additionalProperties": false,
+        "properties": {
+          "ends_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "reason": {
+            "enum": [
+              "MISSING",
+              "CLOSED",
+              "STALE",
+              "SOURCE_OUTAGE",
+              "UNKNOWN"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "reported_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "starts_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "reported_at",
+          "reason"
+        ],
+        "title": "ReportedGap",
+        "type": "object"
+      },
       "ReportedHealth": {
         "enum": [
           "HEALTHY",
@@ -1061,6 +1405,41 @@
           "UNAVAILABLE"
         ],
         "type": "string"
+      },
+      "ReportedSession": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar_version": {
+            "$ref": "#/components/schemas/SafeID"
+          },
+          "ends_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "known_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "starts_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "state": {
+            "enum": [
+              "OPEN",
+              "CLOSED",
+              "UNKNOWN"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "known_at",
+          "calendar_version",
+          "state"
+        ],
+        "title": "ReportedSession",
+        "type": "object"
       },
       "ResolutionState": {
         "enum": [
@@ -1088,6 +1467,44 @@
             "type": "string"
           }
         ]
+      },
+      "SafeID": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+        "type": "string"
+      },
+      "SeriesPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "available_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "event_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "kind": {
+            "enum": [
+              "QUOTE",
+              "TRADE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": [
+          "kind",
+          "event_at",
+          "available_at",
+          "price"
+        ],
+        "title": "SeriesPoint",
+        "type": "object"
+      },
+      "SourceID": {
+        "pattern": "^(fixture:)?[a-z][a-z0-9-]{0,47}$",
+        "type": "string"
       },
       "SourceId": {
         "pattern": "^(fixture:)?[a-z][a-z0-9-]{0,47}$",
@@ -1280,6 +1697,15 @@
         ],
         "title": "Sources",
         "type": "object"
+      },
+      "State": {
+        "enum": [
+          "AVAILABLE",
+          "NO_ADMITTED_SOURCE",
+          "NO_OBSERVATIONS",
+          "GRID_UNAVAILABLE"
+        ],
+        "type": "string"
       },
       "UTCQuery": {
         "format": "date-time",
@@ -1916,6 +2342,152 @@
           }
         ],
         "summary": "Latest Market"
+      }
+    },
+    "/v1/market/series": {
+      "get": {
+        "operationId": "series_v1_market_series_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "asset",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Asset"
+            }
+          },
+          {
+            "description": "Inclusive UTC range start",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UTCQuery",
+              "description": "Inclusive UTC range start"
+            }
+          },
+          {
+            "description": "Exclusive UTC range end and inclusive availability cutoff",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UTCQuery",
+              "description": "Exclusive UTC range end and inclusive availability cutoff"
+            }
+          },
+          {
+            "description": "native returns observations; numeric grids request native bars",
+            "in": "query",
+            "name": "grid",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Grid",
+              "default": "native",
+              "description": "native returns observations; numeric grids request native bars"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketSeries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request-URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PrivateBearer": []
+          }
+        ],
+        "summary": "Series"
       }
     },
     "/v1/sources": {
