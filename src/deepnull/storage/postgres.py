@@ -14,7 +14,7 @@ from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
-SCHEMA_REVISION: Final = "p08_0007"
+SCHEMA_REVISION: Final = "p09_0008"
 FIXTURE_SOURCE: Final = "fixture:p01"
 
 # Deliberately ancient, synthetic QA points. They cannot represent today's market.
@@ -110,13 +110,18 @@ def _is_api_connection_ready(conn: Connection, *, fixture_mode: bool) -> bool:
         AND (SELECT array_agg(version_num::text) FROM public.api_schema_status)=ARRAY[CAST(:revision AS text)]
         AND NOT EXISTS (SELECT asset_id,price FROM public.api_fixture_latest WHERE false)
         AND NOT EXISTS (SELECT slot_id,forecast_status FROM public.api_fixture_forecast_ledger WHERE false)
+        AND NOT EXISTS (SELECT source_id FROM public.api_fixture_series_sources WHERE false)
+        AND NOT EXISTS (SELECT event_at,price FROM public.api_fixture_series_points WHERE false)
+        AND NOT EXISTS (SELECT starts_at,open_price FROM public.api_fixture_series_bars WHERE false)
         AND NOT EXISTS (
           SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
           WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f','S')
             AND (c.relowner=r.oid OR
               CASE WHEN c.relkind='S' THEN
                 has_sequence_privilege(current_user,c.oid,'USAGE,SELECT,UPDATE')
-              WHEN c.relname IN ('api_fixture_latest','api_schema_status','api_fixture_forecast_ledger') THEN
+              WHEN c.relname IN (
+                'api_fixture_latest','api_schema_status','api_fixture_forecast_ledger',
+                'api_fixture_series_sources','api_fixture_series_points','api_fixture_series_bars') THEN
                 has_table_privilege(current_user,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                 OR has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')
                 OR has_table_privilege(current_user,c.oid,'SELECT WITH GRANT OPTION')
