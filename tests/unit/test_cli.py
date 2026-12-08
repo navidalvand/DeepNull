@@ -168,3 +168,13 @@ def test_fixture_calibration_refuses_unpinned_input(
     assert code == 2
     message = capsys.readouterr().err
     assert "fixture calibration refused" in message and str(tmp_path) not in message
+
+
+def test_registry_pause_requires_explicit_confirmation_before_db(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("DEEPNULL_DATABASE_URL", raising=False)
+    args = ["ops", "pause", "--reason", "incident-demo", "--expect-generation", "0"]
+    assert cli.main(args) == 2 and "--confirm" in capsys.readouterr().err
+    assert cli.main([*args, "--confirm"]) == 2
+    assert "private migrator" in capsys.readouterr().err

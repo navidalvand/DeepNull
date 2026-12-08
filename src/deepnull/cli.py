@@ -1,8 +1,10 @@
 """Command-line entry point; operators mutate only through explicit commands."""
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -159,6 +161,51 @@ def _calibrate(opts: argparse.Namespace) -> int:
     return 0
 
 
+def _pause_registry(opts: argparse.Namespace) -> int:
+    if not opts.confirm or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}", opts.reason):
+        raise ConfigError("scoped registry pause requires --confirm and a valid incident ID")
+    deployment = load_deployment(os.environ)
+    if deployment.fixture_mode or deployment.database_url is None:
+        raise ConfigError(
+            "scoped registry pause requires an explicitly configured private migrator"
+        )
+
+    from deepnull.models.registry_policy import Scope, Track
+    from deepnull.operations.registry_ops import RegistryPauseError, pause_registry_pointer
+    from deepnull.storage import make_engine
+
+    engine = make_engine(deployment.database_url.get_secret_value(), dedicated=True)
+    try:
+        result = pause_registry_pointer(
+            engine,
+            scope=Scope(grid_minutes=opts.grid, track=Track(opts.track)),
+            expected_generation=opts.expect_generation,
+            reason_sha256=hashlib.sha256(
+                b"deepnull.ops.pause\0" + opts.reason.encode()
+            ).hexdigest(),
+        )
+    except RegistryPauseError as exc:
+        raise ConfigError(str(exc)) from None
+    finally:
+        engine.dispose()
+    print(
+        json.dumps(
+            {
+                "status": result.status,
+                "scope": "REGISTRY_POINTER_ONLY",
+                "grid_minutes": result.scope.grid_minutes,
+                "track": result.scope.track.value,
+                "generation": result.generation,
+                "event_sha256": result.event_sha256,
+                "publication_mode_changed": False,
+                "actor": result.actor,
+            },
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
 def main(args: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="deepnull", description="DeepNull private research runtime"
@@ -224,12 +271,23 @@ def main(args: list[str] | None = None) -> int:
     cal.add_argument("--dataset-id")
     cal.add_argument("--code-commit")
     cal.add_argument("--experiment", choices=["E01", "E02"], default="E01")
+    ops = commands.add_parser("ops", help="private operator controls, never public writes")
+    pause = ops.add_subparsers(dest="ops_command", required=True).add_parser(
+        "pause", help="latch a scoped registry pointer with an exact generation and audit reason"
+    )
+    pause.add_argument("--reason", required=True, help="incident ID, not private notes")
+    pause.add_argument("--grid", type=int, choices=[5, 10, 15, 30, 60], default=30)
+    pause.add_argument("--track", choices=["MARKET_ONLY", "AUGMENTED"], default="MARKET_ONLY")
+    pause.add_argument("--expect-generation", required=True, type=int)
+    pause.add_argument("--confirm", action="store_true", help="explicit operator confirmation")
     opts = parser.parse_args(args)
     try:
         if opts.command == "benchmark" and opts.benchmark_command == "run":
             return _benchmark(opts)
         if opts.command == "calibrate":
             return _calibrate(opts)
+        if opts.command == "ops" and opts.ops_command == "pause":
+            return _pause_registry(opts)
         if opts.command == "serve-check":
             return _serve_check(opts.url)
         if opts.command == "config-check":
