@@ -14,7 +14,7 @@ The private GitHub repository is `navidalvand/DeepNull`. The current stable `mai
 
 Astra 6.2 Ultra was requested and used for isolated engineering and review agents. See the [verification report](verification-report.md) for what actually ran and the [ledger](task-ledger.md) for open requirements.
 
-The open fixture history can now be seeded explicitly, and authentic history remains empty. A separate 10-minute local fixture test included actual durable forecast detail, with 3,000/3,000 requests successful at 5 requests/s, overall p95 36.92 ms and detail p95 41.33 ms at the isolated 360/min quota. These are not production claims.
+The open fixture history can now be seeded explicitly, and authentic history remains empty. Two 10-minute local fixture tests included actual durable forecast detail. The later p09_0009 test handled 3,000/3,000 requests at 5/s, overall p95 34.16 ms and detail p95 39.30 ms at the isolated 360/min quota. These are not production claims.
 
 The native fixture-only replay uses pinned inputs and a distinct later synthetic cohort. It did not open holdout outcomes or create an active bundle. The local integration and newest hosted stages are recorded separately in the [verification report](verification-report.md).
 
