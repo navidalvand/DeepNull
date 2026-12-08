@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Pull latest grounded results for dev 049a471 hosted CI; verify the new private-only fixture soak after independent loopback/memory review, then start real 24h run if possible. Trusted signed evidence loading, live forecast operations and authentic data permissions remain open.",
+  "next": "Collect exact adb834d combined PostgreSQL 17 regression and dev 049a471 hosted CI. Continue protected private lifecycle/evidence/worker and authentic provider admission only when signed source rights are actually verified. A separate bounded local fixture soak is running; inspect full END only after elapsed 24h, no duplicate runs.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -55,9 +55,10 @@
     "P09 private registry pause can atomically fence one audited scoped registry pointer with explicit confirmation; not a global mode switch. Actual authentic registry admission remains unavailable.",
     "Native E01 fixture calibrate plus separate post-seal replay verified with pinned evidence and exact 60m; no holdout outcomes, authentic scores or active bundle.",
     "Authentic-shaped read-only rollback preflight verifies private migrator and immutable historically selected predecessor; no write, no actual rollback or health/owner receipt authentication. Independent source review found no high/critical issue; actual CLI on newly migrated empty authentic-shaped database refused cleanly; 43 focused checks and no skips.",
-    "Four-path signed local PG17 fixture at 5/s x600s, 360/min test quota incl durable detail: 3000/3000 HTTP 200, p95 36.92ms/detail 41.33ms, PASS_FIXTURE_LATEST_AND_DETAIL. No deployment/hardware/soak assertion."
+    "Four-path signed local PG17 fixture at 5/s x600s, 360/min test quota incl durable detail: 3000/3000 HTTP 200, p95 36.92ms/detail 41.33ms, PASS_FIXTURE_LATEST_AND_DETAIL. No deployment/hardware/soak assertion.",
+    "Real local 24-hour fixture soak running since 2026-12-08T22:44:10Z, 60s sample cadence, first six-route and selected API/DB RSS tick OK. Prior one-cycle fixture smoke exited 0; no elapsed test or NFR03/04 pass yet."
   ],
-  "local_checkpoint": "5271ca4",
+  "local_checkpoint": "adb834d71990a3f7be4392be3a427fac45928350",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48177717295",
   "test_skips": 0,
@@ -71,7 +72,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "e5c3481d50ce80db6bfff98a728d8cc693440293",
   "remote_dev": "049a471636510e2a10a04c3a9d81a3b7761253dd",
-  "last_progress_utc": "2026-12-08T22:43:20Z",
+  "last_progress_utc": "2026-12-08T22:44:26Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",

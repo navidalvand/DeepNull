@@ -24,7 +24,7 @@ See [verification evidence](verification-report.md) for the executed database-on
 
 ## Local measured read workload
 
-The normal reader quota stays 60 requests per minute per authorized principal. For a deliberate localhost-only fixture measurement at 5 aggregate requests/sec you may set `DEEPNULL_API_REQUESTS_PER_MINUTE=360` on that disposable deployment; do not make a public deployment or lift authenticated bounds. The measured workload at 60/min was intentionally throttled by the configured policy, not hidden. Use `uv run --locked python tools/load_read_api.py --base-url http://127.0.0.1:18000 --data-mode FIXTURE` with the reader token in its environment, never a command-line URL. The measured subset covers latest status/market/forecast only, so it cannot pass the detail or whole deployment SLO.
+The normal reader quota stays 60 requests per minute per authorized principal. For a deliberate localhost-only fixture measurement at 5 aggregate requests/sec you may set `DEEPNULL_API_REQUESTS_PER_MINUTE=360` on that disposable deployment; do not make a public deployment or lift authenticated bounds. The measured workload at 60/min was intentionally throttled by the configured policy, not hidden. Use `uv run --locked python tools/load_read_api.py --base-url http://127.0.0.1:18000 --data-mode FIXTURE` with the reader token in its environment, never a command-line URL. The original run covered latest status/market/forecast; the separate, later run added an explicit durable fixture ID via `--fixture-detail-id` and passed the latest/detail pattern. It does not measure history, export or the whole deployment.
 
 ## Pinned fixture evaluation and calibration
 
@@ -42,3 +42,15 @@ uv run --locked deepnull registry rollback-preflight --bundle PREVIOUS_SHA256 \
 ```
 
 This command uses a bounded repeatable-read read-only transaction and never changes the registry or publication mode. Exit 2 and `READ_ONLY_PREFLIGHT` are intentional. Even matching historical approval metadata leads to `BLOCKED_EVIDENCE`: actual rollback would have to re-verify the original signed approval receipts, immutable whole-bundle artifacts and fresh trusted health, and repeat scope/generation checks in the mutation transaction. Displayed time is an observation within the transaction, not a guarantee of current state after it returns.
+
+## Bounded 24-hour fixture soak
+
+Run only on an isolated local fixture API with fixture-only bearer credentials and an ordinary seeded synthetic history record. Export `DEEPNULL_SOAK_FIXTURE_TOKEN` from the exact dedicated fixture reader deployment, **never** your authentic or ops token. Keep the fixture detail ID and new JSONL output private. A one-cycle smoke omits `--duration`; a real soak needs a Linux runtime that will remain awake for 24 hours:
+
+```sh
+uv run --locked python tools/soak_fixture.py --url http://127.0.0.1:18000 \
+  --fixture-id FIXTURE_FORECAST_UUID --pid LOCAL_API_PID --pid LOCAL_DB_PID \
+  --duration 24h --sample-interval 60 --evidence NEW_PRIVATE_EVIDENCE_FILE
+```
+
+Select process roots visible in the sampling namespace; do not infer host visibility from container PID values. Read the final `END` and elapsed time. Missing final evidence, a stopped machine, partial process visibility or a gate failure is not a pass. The utility checks fixed fixture routes and samples visible process-tree RSS, not its inter-sample peak, whole-deployment memory, actual eligible market uptime, latency under load, or financial readiness.
