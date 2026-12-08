@@ -37,6 +37,8 @@ from deepnull.api.forecast_history import (
     forecast_page,
 )
 from deepnull.api.market import project
+from deepnull.api.news_read import NewsLinkPolicy, NewsPage, NewsQuery, NewsReadPort, news_page
+from deepnull.api.read_paging import ReadRefused
 from deepnull.api.schemas import (
     DataMode,
     Error,
@@ -107,6 +109,8 @@ def create_app(
     source_reader: SourceReadPort | None = None,
     series_reader: SeriesReadPort | None = None,
     forecast_reader: ForecastReadPort | None = None,
+    news_reader: NewsReadPort | None = None,
+    news_article_hosts: Mapping[str, frozenset[str]] | None = None,
     export_reader: ExportReadPort | None = None,
     cursor_codec: CursorCodec | None = None,
     read_token: str | None = None,
@@ -119,6 +123,7 @@ def create_app(
     """All external reads are injected. There is deliberately no publication/write port."""
     access = Access(read_token, ops_token, requests_per_minute, timer)
     data_mode: DataMode = "FIXTURE" if fixture_mode else "AUTHENTIC"
+    link_policy = NewsLinkPolicy(news_article_hosts)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -188,6 +193,15 @@ def create_app(
             else "Series exceeds the point limit; narrow the range or request an available coarser native grid"
         )
         return _error(request, 400, override=(exc.code, message))
+
+    @app.exception_handler(ReadRefused)
+    async def invalid_report_read(request: Request, exc: ReadRefused) -> JSONResponse:
+        messages = {
+            "INVALID_RANGE": "Requested UTC range must be increasing, at most 90 days, and not in the future",
+            "INVALID_CURSOR": "Invalid or expired cursor; repeat the previous response filters",
+            "REPORT_LIMIT_EXCEEDED": "Narrow the report range or choose a bundle",
+        }
+        return _error(request, 400, override=(exc.code, messages[exc.code]))
 
     def authenticated(
         request: Request,
@@ -355,6 +369,26 @@ def create_app(
         if result is None:
             raise HTTPException(404)
         return result
+
+    @protected.get("/v1/news")
+    def news(request: Request, query: Annotated[NewsQuery, Query()]) -> NewsPage:
+        if len(request.query_params) != len(request.query_params.multi_items()):
+            raise HTTPException(422)
+        check_ready()
+        cut = now()
+        try:
+            return news_page(
+                query,
+                cutoff=cut,
+                data_mode=data_mode,
+                codec=cursor_codec,
+                policy=link_policy,
+                port=news_reader,
+            )
+        except ReadRefused:
+            raise
+        except Exception:
+            raise HTTPException(503) from None
 
     app.include_router(protected)
     return app

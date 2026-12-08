@@ -170,6 +170,14 @@
         "title": "ArchivedOutcome",
         "type": "object"
       },
+      "ArticleStatus": {
+        "enum": [
+          "AVAILABLE",
+          "PENDING",
+          "UNAVAILABLE"
+        ],
+        "type": "string"
+      },
       "Asset": {
         "enum": [
           "GOLD_18K_IRR_PER_GRAM",
@@ -393,6 +401,22 @@
         ],
         "title": "ErrorEnvelope",
         "type": "object"
+      },
+      "EventType": {
+        "enum": [
+          "IRAN_FX",
+          "SANCTIONS",
+          "DIPLOMACY",
+          "ESCALATION",
+          "DEESCALATION",
+          "FED_POLICY",
+          "US_MACRO",
+          "GOLD_MARKET",
+          "OTHER",
+          "UNKNOWN"
+        ],
+        "title": "EventType",
+        "type": "string"
       },
       "FixtureQuote": {
         "additionalProperties": false,
@@ -878,6 +902,15 @@
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
         "type": "string"
       },
+      "Language": {
+        "enum": [
+          "fa",
+          "en",
+          "unknown"
+        ],
+        "title": "Language",
+        "type": "string"
+      },
       "LatestForecast": {
         "additionalProperties": false,
         "properties": {
@@ -1094,6 +1127,16 @@
         "title": "MarketStatus",
         "type": "object"
       },
+      "Materiality": {
+        "enum": [
+          "NONE",
+          "LOW",
+          "MEDIUM",
+          "UNCLEAR"
+        ],
+        "title": "Materiality",
+        "type": "string"
+      },
       "MissingQuote": {
         "additionalProperties": false,
         "properties": {
@@ -1200,6 +1243,278 @@
           "close"
         ],
         "title": "NativeBar",
+        "type": "object"
+      },
+      "NewsCard": {
+        "additionalProperties": false,
+        "properties": {
+          "annotation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewsSemantics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "annotation_failed_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UTCStamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "annotation_status": {
+            "$ref": "#/components/schemas/ArticleStatus"
+          },
+          "article_id": {
+            "format": "uuid",
+            "title": "Article Id",
+            "type": "string"
+          },
+          "available_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "cluster_available_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UTCStamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cluster_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster Id"
+          },
+          "first_seen_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "link_status": {
+            "default": "ORIGINAL",
+            "enum": [
+              "ORIGINAL",
+              "UNSUPPORTED_LINK_POLICY"
+            ],
+            "title": "Link Status",
+            "type": "string"
+          },
+          "original_url": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Url"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UTCStamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_id": {
+            "$ref": "#/components/schemas/SourceID"
+          },
+          "title": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "article_id",
+          "source_id",
+          "title",
+          "original_url",
+          "language",
+          "first_seen_at",
+          "available_at",
+          "annotation_status"
+        ],
+        "title": "NewsCard",
+        "type": "object"
+      },
+      "NewsFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "$ref": "#/components/schemas/NewsLimit"
+          },
+          "to": {
+            "$ref": "#/components/schemas/UTCStamp"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "category",
+          "language",
+          "limit"
+        ],
+        "title": "NewsFilters",
+        "type": "object"
+      },
+      "NewsLimit": {
+        "maximum": 200.0,
+        "minimum": 1.0,
+        "type": "integer"
+      },
+      "NewsPage": {
+        "additionalProperties": false,
+        "properties": {
+          "data_mode": {
+            "enum": [
+              "FIXTURE",
+              "AUTHENTIC"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/NewsFilters"
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NewsCard"
+            },
+            "maxItems": 200,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "const": "COLLECT_ONLY",
+            "default": "COLLECT_ONLY",
+            "title": "Mode",
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "AVAILABLE",
+              "NO_PERMITTED_ARTICLES"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time",
+          "data_mode",
+          "generated_at",
+          "status",
+          "items",
+          "next_cursor",
+          "filters"
+        ],
+        "title": "NewsPage",
+        "type": "object"
+      },
+      "NewsSemantics": {
+        "additionalProperties": false,
+        "properties": {
+          "available_at": {
+            "$ref": "#/components/schemas/UTCStamp"
+          },
+          "category": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "encoder_version": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "materiality": {
+            "$ref": "#/components/schemas/Materiality"
+          },
+          "relevance": {
+            "$ref": "#/components/schemas/Relevance"
+          },
+          "report_status": {
+            "$ref": "#/components/schemas/ReportStatus"
+          }
+        },
+        "required": [
+          "available_at",
+          "encoder_version",
+          "category",
+          "relevance",
+          "materiality",
+          "report_status"
+        ],
+        "title": "NewsSemantics",
         "type": "object"
       },
       "NominalMinutes": {
@@ -1363,6 +1678,26 @@
           "MISSED_SLOT"
         ],
         "title": "Reason",
+        "type": "string"
+      },
+      "Relevance": {
+        "enum": [
+          "RELEVANT",
+          "NO_MATCH",
+          "UNCLEAR"
+        ],
+        "title": "Relevance",
+        "type": "string"
+      },
+      "ReportStatus": {
+        "enum": [
+          "AS_REPORTED",
+          "ALLEGATION",
+          "OPINION",
+          "FORECAST",
+          "UNCLEAR"
+        ],
+        "title": "ReportStatus",
         "type": "string"
       },
       "ReportedGap": {
@@ -2653,6 +2988,197 @@
           }
         ],
         "summary": "Series"
+      }
+    },
+    "/v1/news": {
+      "get": {
+        "operationId": "news_v1_news_get",
+        "parameters": [
+          {
+            "description": "Inclusive UTC range start",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UTCQuery"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Inclusive UTC range start",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Exclusive UTC range end",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UTCQuery"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exclusive UTC range end",
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/EventType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Language"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "Repeat from, to, limit and all non-null filters",
+                  "maxLength": 768,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/NewsLimit",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request-URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PrivateBearer": []
+          }
+        ],
+        "summary": "News"
       }
     },
     "/v1/sources": {
