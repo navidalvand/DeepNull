@@ -29,7 +29,7 @@ make fixture-archive       # optional fixed-date synthetic archive; idempotent
 make fixture-down
 ```
 
-See `uv run --locked deepnull --help` for available engineering tools. This is not an approved release; additional CLI/API contracts are tracked in the ledger.
+Use the [fixture acceptance walkthrough](docs/fixture-acceptance.md) to check the UI, API and archived outcomes. See `uv run --locked deepnull --help` for available engineering tools. This is not an approved release; additional CLI/API contracts are tracked in the ledger.
 
 The optional fixture archive is intentionally from January 1, 2000, not recent history. Use the UTC range `2000-01-01T00:00:00Z` through `2000-01-01T06:00:00Z` (exclusive) when retrieving it. Its three records deliberately distinguish pending, unresolved and resolved synthetic outcomes; none is a signal. New `.env` files include a dedicated cursor key. Existing installations can leave it unset or configure a separate 32-byte random key as 64 hex digits to enable continued pages. Never reuse read or operator tokens.
 
