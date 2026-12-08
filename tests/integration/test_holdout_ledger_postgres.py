@@ -19,6 +19,7 @@ from sqlalchemy import make_url, text
 from sqlalchemy.exc import DBAPIError
 
 from deepnull.storage import make_engine
+from deepnull.storage.postgres import SCHEMA_REVISION
 
 pytestmark = pytest.mark.integration
 _ROOT = Path(__file__).resolve().parents[2]
@@ -322,12 +323,15 @@ def test_production_shape_downgrade_refuses_to_delete_consumption_evidence(auth_
         cfg = Config(str(_ROOT / "alembic.ini"))
         cfg.attributes["connection"] = conn
         with (
-            pytest.raises(DBAPIError, match=r"Downgrade restricted.*holdout ledger"),
+            pytest.raises(
+                DBAPIError, match="Downgrade restricted to disposable fixture/test databases"
+            ),
             conn.begin_nested(),
         ):
             command.downgrade(cfg, "p09_0004")
         assert (
-            conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "p08_0005"
+            conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == SCHEMA_REVISION
         )
 
 

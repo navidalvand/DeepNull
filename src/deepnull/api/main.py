@@ -435,6 +435,7 @@ def create_app(
 
 def app_from_env() -> FastAPI:
     """Process composition root for uvicorn --factory deepnull.api.main:app_from_env."""
+    from deepnull.api.fixture_forecast_port import FixtureForecastReader
     from deepnull.config import load_deployment
     from deepnull.storage import is_api_ready, make_engine, read_fixture_latest
 
@@ -445,7 +446,7 @@ def app_from_env() -> FastAPI:
         return create_app(
             ready=lambda: False, fixture_mode=settings.fixture_mode, read_token=read, ops_token=ops
         )
-    cursor_key = os.environ.get("DEEPNULL_CURSOR_KEY")
+    cursor_key = os.environ.get("DEEPNULL_CURSOR_KEY") or None
     cursor_codec = None
     if cursor_key is not None:
         key_error = "A dedicated 32-byte forecast cursor key in hex is required"
@@ -470,6 +471,7 @@ def app_from_env() -> FastAPI:
         source_reader=source_reader,
         cursor_codec=cursor_codec,
         fixture_reader=(lambda: read_fixture_latest(engine)) if settings.fixture_mode else None,
+        forecast_reader=FixtureForecastReader(engine) if settings.fixture_mode else None,
         read_token=read,
         ops_token=ops,
         shutdown=engine.dispose,

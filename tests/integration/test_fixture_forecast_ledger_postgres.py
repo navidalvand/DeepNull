@@ -82,10 +82,11 @@ def databases() -> Iterator[tuple[Engine, Engine, Engine]]:
     try:
         with admin.begin() as conn:
             assert conn.execute(
-                text("SELECT current_database()=:db AND public.dn_fixture_db()"),
+                text("SELECT current_database()=:db"),
                 {"db": admin_url.database},
             ).scalar_one()
             command.upgrade(_config(conn), "head")
+            assert conn.execute(text("SELECT public.dn_fixture_db()")).scalar_one() is True
         yield admin, worker, api
     finally:
         for engine in (admin, worker, api):
@@ -561,3 +562,52 @@ def test_outcome_state_filter_is_applied_before_pagination(
     selected = read_fixture_forecast_ledger(api, limit=1, outcome_state="UNRESOLVED", **filters)
     assert selected[0].forecast_id == older
     assert len(read_fixture_forecast_ledger(api, limit=201, **filters)) == 2
+
+
+def test_fixture_ledger_through_composed_private_api(
+    databases: tuple[Engine, Engine, Engine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from deepnull.api.main import app_from_env
+    from deepnull.clock import utc_iso
+
+    admin, _worker, api = databases
+    origin = _T + timedelta(days=10)
+    _, older = _forecast(admin, origin)
+    _, newer = _forecast(admin, origin + _H)
+    with admin.begin() as conn:
+        append_fixture_outcome(
+            conn, older, revision=1, reason=FixtureOutcomeReason.BASE_UNAVAILABLE
+        )
+
+    token = "fixture-test-read-token-with-32-chars"
+    monkeypatch.setenv("DEEPNULL_PROFILE", "test")
+    monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "true")
+    monkeypatch.setenv("DEEPNULL_DATABASE_URL", api.url.render_as_string(hide_password=False))
+    monkeypatch.setenv("DEEPNULL_READ_TOKEN", token)
+    monkeypatch.setenv("DEEPNULL_CURSOR_KEY", "d" * 64)
+    monkeypatch.delenv("DEEPNULL_OPS_TOKEN", raising=False)
+    headers = {"Authorization": "Bearer " + token}
+    params = {"from": utc_iso(origin), "to": utc_iso(origin + 2 * _H), "limit": 1}
+
+    with TestClient(app_from_env()) as client:
+        assert client.get("/health/ready").status_code == 200
+        assert client.get("/v1/forecasts", params=params).status_code == 401
+        result = client.get("/v1/forecasts", params=params, headers=headers)
+        assert result.status_code == 200
+        first = result.json()
+        assert first["data_mode"] == "FIXTURE" and first["next_cursor"]
+        assert first["items"][0]["forecast_id"] == str(newer)
+        assert first["items"][0]["outcome_state"] == "PENDING"
+        assert first["items"][0]["direction"] is None
+        next_page = client.get(
+            "/v1/forecasts", params={**params, "cursor": first["next_cursor"]}, headers=headers
+        )
+        assert next_page.status_code == 200 and next_page.json()["next_cursor"] is None
+        assert next_page.json()["items"][0]["outcome_state"] == "UNRESOLVED"
+        detail = client.get(f"/v1/forecasts/{older}", headers=headers)
+        assert detail.status_code == 200
+        assert detail.json()["forecast"]["status"] == "NO_SIGNAL"
+        assert detail.json()["outcome"]["reason_codes"] == ["BASE_UNAVAILABLE"]
+        assert detail.json()["outcome"]["actual_direction"] is None
