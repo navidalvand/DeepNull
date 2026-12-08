@@ -1,0 +1,86 @@
+name: DeepNull private engineering checks
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout for tests and redacted all-history secret scan
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Scan tracked history for credentials (no telemetry, no third-party upload)
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt=no-new-privileges \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            zricethezav/gitleaks:v8.24.2@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 \
+            git --redact=100 --no-banner --log-opts="--all" /repo
+
+      - name: Install pinned uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.9"
+          enable-cache: false
+
+      - name: Bootstrap locked host dependencies and ephemeral-test image
+        run: |
+          uv python install 3.12.16
+          make bootstrap
+          docker compose --profile dashboard --profile checks config --quiet
+
+      - name: Offline lint, typing, real PostgreSQL 16 tests and coverage gates
+        run: make check
+
+      - name: Smoke-test authentic and physically separate fixture deployment
+        run: |
+          set -eu
+          trap 'make fixture-down; make down' EXIT
+          make up
+          uv run --offline --no-sync deepnull serve-check
+          make migrate
+          make fixture-up
+          uv run --offline --no-sync deepnull serve-check --url http://127.0.0.1:18000
+          python3 - <<'PY'
+          import json, pathlib, urllib.request
+          token = next(line.partition("=")[2] for line in pathlib.Path(".env").read_text().splitlines() if line.startswith("DEEPNULL_READ_TOKEN="))
+          for port, mode in [(8000, "AUTHENTIC"), (18000, "FIXTURE")]:
+              origin = f"http://127.0.0.1:{port}"
+              req = urllib.request.Request(origin + "/v1/market/latest", headers={"Authorization": "Bearer " + token})
+              with urllib.request.urlopen(req, timeout=5) as response:
+                  data = json.load(response)
+              assert data["data_mode"] == mode, "crossed data profiles"
+              quotes = [row for row in data["items"] if row.get("price") is not None]
+              if mode == "FIXTURE":
+                  assert quotes and all(row.get("origin_kind") == "FIXTURE" for row in quotes)
+              else:
+                  assert not quotes, "unadmitted price in clean authentic profile"
+          PY
+
+      - name: Audit locked dependencies against current advisories
+        run: make audit
+
+      - name: Scan core image for known high/critical vulnerabilities
+        run: |
+          mkdir -p "$RUNNER_TEMP/deepnull-scan"
+          docker save -o "$RUNNER_TEMP/deepnull-scan/image.tar" deepnull-local-core:0.1
+          docker run --rm --cap-drop ALL --security-opt=no-new-privileges \
+            -v "$RUNNER_TEMP/deepnull-scan:/scan:ro" \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --disable-telemetry --input /scan/image.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1

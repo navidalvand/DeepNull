@@ -1,0 +1,96 @@
+SHELL := /bin/sh
+.DEFAULT_GOAL := help
+COMPOSE ?= docker compose
+UV ?= uv
+RUN := $(UV) run --offline --no-sync
+PG_IMAGE := postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+FIXTURE := DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true DEEPNULL_API_PORT=18000 $(COMPOSE) -p deepnull-fixture
+CRITICAL := deepnull/domain/observations.py deepnull/domain/forecast.py deepnull/clock.py
+PYTEST_FLAGS := -o cache_dir=/tmp/pytest-deepnull --cov=deepnull --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=80
+# Enforce line coverage independently of pytest-cov's combined line/branch score.
+COVERAGE_GATE := import json,sys; c=json.load(sys.stdin); s=c["totals"]; files=c["files"]; names=sys.argv[1:]; match=lambda n:[v["summary"] for k,v in files.items() if k.endswith(n)]; ok=lambda v,p:v["num_statements"]>0 and 100*v["covered_lines"]>=p*v["num_statements"]; bad=[n for n in names if len(match(n))!=1 or not ok(match(n)[0],90)]; print("Critical line coverage (90% each):", "FAIL "+", ".join(bad) if bad else "PASS"); sys.exit(bool(bad) or not ok(s,80))
+
+.PHONY: help bootstrap bootstrap-db initialize-secrets check check-static check-tests check-local-db check-container-db secrets audit up migrate down fixture-up fixture-down dashboard-up
+
+help:
+	@printf '%s\n' 'make bootstrap   Set up locked dependencies, local secrets and test image (requires uv, Python 3, Docker Engine 28+ with Compose v2).' \
+	 'make check       Offline quality checks and real disposable PostgreSQL integration; no providers or model downloads.' \
+	 'make audit       Online vulnerability advisory check of the lock, separate from offline make check.' \
+	 'make up          Start localhost-only collect-only API and worker with migrations.' \
+	 'make migrate     Apply forward migrations; never implicitly downgrade.' \
+	 'make down        Stop services, preserving data volumes.' \
+	 'make fixture-up  Start isolated test API at 127.0.0.1:18000 with labeled fixture rows.' \
+	 'make dashboard-up  Add optional API-only dashboard at 127.0.0.1:8501.'
+
+# Only generate credentials on first setup; do not overwrite or echo an existing .env.
+initialize-secrets:
+	@python3 -c 'import os,re,secrets,pathlib; p=pathlib.Path(".env"); t=pathlib.Path(".env.example").read_text(); t=re.sub(r"(?m)^(POSTGRES_PASSWORD|DEEPNULL_(?:MIGRATE_PASSWORD|WORKER_PASSWORD|API_PASSWORD|READ_TOKEN|OPS_TOKEN))=$$",lambda m:m[1]+"="+secrets.token_hex(32),t); f=None if p.exists() else os.fdopen(os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w"); f and f.write(t); f and f.close()'
+
+bootstrap: initialize-secrets
+	$(UV) sync --locked --all-extras --group dev
+	@if [ -z "$$DEEPNULL_TEST_DATABASE_URL" ]; then $(MAKE) bootstrap-db; fi
+
+bootstrap-db: initialize-secrets
+	$(COMPOSE) --profile checks config --quiet
+	$(COMPOSE) pull db
+	$(COMPOSE) --profile checks build checks
+
+secrets:
+	@set -eu; found=$$(git ls-files -- '.env' '.env.*' '**/.env' '**/.env.*' '*.pem' '*.key' 'secrets/**' ':!.env.example' ':!**/.env.example'); \
+	 test -z "$$found" || { echo 'Tracked sensitive file; inspect before proceeding.' >&2; exit 1; }; \
+	 if git grep -IlE -e '-----BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY-----|(AKIA|ASIA)[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{60,}' -- .; then \
+	   echo 'Potential credential; only filenames are displayed.' >&2; exit 1; else test $$? -eq 1; fi
+
+check-static: secrets
+	$(UV) lock --check --offline
+	$(RUN) ruff format --check .
+	$(RUN) ruff check .
+	$(RUN) mypy
+
+check: check-static check-tests
+
+check-tests:
+	@if [ -n "$$DEEPNULL_TEST_DATABASE_URL" ]; then $(MAKE) check-local-db; else $(MAKE) check-container-db; fi
+
+# A disjoint, disposable DB is mandatory. The storage harness provides its own destructive-name guards.
+check-local-db:
+	@test -n "$$DEEPNULL_TEST_DATABASE_URL" || { echo 'Set DEEPNULL_TEST_DATABASE_URL to your disposable PostgreSQL 16 deepnull_test database.' >&2; exit 2; }
+	$(RUN) python -m pytest $(PYTEST_FLAGS)
+	@$(RUN) coverage json -q -o - | $(RUN) python -c '$(COVERAGE_GATE)' $(CRITICAL)
+
+check-container-db:
+	@set -eu; export COMPOSE_PROJECT_NAME=deepnull-ci-$$(python3 -c 'import secrets;print(secrets.token_hex(6))') DEEPNULL_DB_NAME=deepnull_test DEEPNULL_PROFILE=test; \
+	 docker image inspect '$(PG_IMAGE)' deepnull-local-checks:0.1 >/dev/null || { echo 'Run make bootstrap-db first; offline checks never pull images.' >&2; exit 2; }; \
+	 trap '$(COMPOSE) --profile checks down --volumes --remove-orphans >/dev/null' EXIT; \
+	 $(COMPOSE) up --no-build --pull never --wait --wait-timeout 90 db; \
+	 $(COMPOSE) run --rm --no-deps --pull never db-roles; \
+	 $(COMPOSE) --profile checks run --rm --no-deps --pull never checks sh -ec \
+	   'cd /app; sha256sum --status -c /opt/checks-lock.sha256 || { echo "Lock changed; rebuild with make bootstrap-db" >&2; exit 2; }; python -m pytest $(PYTEST_FLAGS); coverage json -q -o /tmp/coverage.json; python -c "$$1" $(CRITICAL) < /tmp/coverage.json' sh '$(COVERAGE_GATE)'
+
+# This target contacts advisory servers (never providers); no secrets or datasets are submitted.
+audit:
+	@set -eu; d=$$(mktemp -d); trap 'rm -rf "$$d"' EXIT; \
+	 $(UV) export --offline --locked --all-extras --all-groups --no-emit-project -o "$$d/requirements.txt" >/dev/null; \
+	 $(RUN) pip-audit --disable-pip --require-hashes --progress-spinner off -r "$$d/requirements.txt"
+
+up: initialize-secrets
+	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) up --build --detach --wait --wait-timeout 150 db worker api
+
+migrate: initialize-secrets
+	$(COMPOSE) build migrate
+	$(COMPOSE) up --detach --wait --wait-timeout 90 db
+	$(COMPOSE) run --rm --no-deps db-roles
+	$(COMPOSE) run --rm --no-deps migrate
+
+down:
+	$(COMPOSE) --profile dashboard down --remove-orphans
+
+fixture-up: initialize-secrets
+	$(FIXTURE) up --build --detach --wait --wait-timeout 150 api
+	$(FIXTURE) run --rm --no-deps -e DEEPNULL_FIXTURE_MODE=true worker deepnull fixtures ingest
+
+fixture-down:
+	$(FIXTURE) down --remove-orphans
+
+dashboard-up: up
+	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) --profile dashboard up --build --detach dashboard

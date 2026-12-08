@@ -1,0 +1,245 @@
+name: deepnull
+
+x-postgres-image: &postgres-image postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+
+x-sandbox: &sandbox
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:size=64m,mode=1777,nosuid,nodev"]
+  pids_limit: 96
+  stop_grace_period: 20s
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+x-core: &core
+  <<: *sandbox
+  build: {context: ".", target: core}
+  image: deepnull-local-core:0.1
+  pull_policy: never
+  user: "10001:10001"
+  networks: [database]
+  restart: "on-failure:3"
+
+x-migrator-env: &migrator-env
+  DEEPNULL_DATABASE_URL: postgresql+psycopg://deepnull_migrate:${DEEPNULL_MIGRATE_PASSWORD:?run make bootstrap}@db:5432/${DEEPNULL_DB_NAME:-deepnull}
+  DEEPNULL_PROFILE: ${DEEPNULL_PROFILE:-development}
+  DEEPNULL_MODE: COLLECT_ONLY
+
+services:
+  db:
+    <<: *sandbox
+    image: *postgres-image
+    user: postgres
+    environment:
+      POSTGRES_DB: ${DEEPNULL_DB_NAME:-deepnull}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make bootstrap}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=peer"
+    command: ["postgres", "-c", "max_connections=60", "-c", "shared_buffers=128MB"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    tmpfs:
+      - /tmp:size=64m,mode=1777,nosuid,nodev
+      - /var/run/postgresql:size=8m,uid=999,gid=999,mode=3775,nosuid,nodev
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -q -h 127.0.0.1 -U postgres -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      start_period: 10s
+      retries: 20
+    cpus: 1.0
+    mem_limit: 1400m
+    shm_size: 128m
+    restart: "on-failure:3"
+
+  # Login separation is an explicit, idempotent bootstrap job, not application code.
+  # psql variable quoting preserves SQL/data boundaries. No submitted SQL or passwords echoed.
+  db-roles:
+    <<: *sandbox
+    image: *postgres-image
+    user: postgres
+    depends_on: {db: {condition: service_healthy}}
+    networks: [database]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: ${DEEPNULL_DB_NAME:-deepnull}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run make bootstrap}
+      MIGRATE_PASSWORD: ${DEEPNULL_MIGRATE_PASSWORD:?run make bootstrap}
+      WORKER_PASSWORD: ${DEEPNULL_WORKER_PASSWORD:?run make bootstrap}
+      API_PASSWORD: ${DEEPNULL_API_PASSWORD:?run make bootstrap}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        exec psql -X -q --set ON_ERROR_STOP=on <<'SQL'
+        \getenv migrate_pass MIGRATE_PASSWORD
+        \getenv worker_pass WORKER_PASSWORD
+        \getenv api_pass API_PASSWORD
+        \getenv target_db PGDATABASE
+        BEGIN;
+        SET LOCAL log_statement = 'none';
+        SET LOCAL log_min_error_statement = 'panic';
+        -- This is a dedicated cluster, not a way to adopt arbitrary existing users.
+        -- Fail instead of silently adopting memberships, object ownership, preexisting
+        -- elevated login attributes or explicit out-of-policy object grants.
+        DO $$$$ BEGIN
+          IF EXISTS (SELECT FROM pg_auth_members m JOIN pg_roles r
+            ON r.oid IN (m.roleid,m.member)
+            WHERE r.rolname IN ('deepnull_migrate','deepnull_worker','deepnull_api'))
+            OR EXISTS (SELECT FROM pg_roles WHERE rolname IN
+              ('deepnull_migrate','deepnull_worker','deepnull_api') AND
+              (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls))
+            OR EXISTS (SELECT FROM pg_shdepend d JOIN pg_roles r ON r.oid=d.refobjid
+              WHERE d.refclassid='pg_authid'::regclass AND d.deptype='o'
+                AND r.rolname IN ('deepnull_worker','deepnull_api')) THEN
+            RAISE EXCEPTION 'Unsafe existing DeepNull role; review manually';
+          END IF;
+        END $$$$;
+        SELECT format('CREATE ROLE %I', role_name)
+          FROM (VALUES ('deepnull_migrate'), ('deepnull_worker'), ('deepnull_api')) AS r(role_name)
+          WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname=r.role_name)
+        \gexec
+        ALTER ROLE deepnull_migrate LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :'migrate_pass';
+        ALTER ROLE deepnull_worker LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :'worker_pass';
+        ALTER ROLE deepnull_api LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :'api_pass';
+        ALTER DATABASE :"target_db" OWNER TO deepnull_migrate;
+        REVOKE ALL ON DATABASE :"target_db" FROM PUBLIC;
+        GRANT CONNECT ON DATABASE :"target_db" TO deepnull_worker, deepnull_api;
+        REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+        ALTER ROLE deepnull_api SET default_transaction_read_only = on;
+        DO $$$$ BEGIN
+          IF EXISTS (SELECT FROM pg_roles r WHERE r.rolname IN ('deepnull_worker','deepnull_api')
+              AND (has_database_privilege(r.oid,current_database(),'CREATE,TEMPORARY')
+                OR EXISTS (SELECT FROM pg_namespace n WHERE has_schema_privilege(r.oid,n.oid,'CREATE'))))
+            OR EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+              CROSS JOIN LATERAL aclexplode(c.relacl) a
+              LEFT JOIN pg_roles r ON r.oid=a.grantee
+              WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+                AND (a.grantee=0 OR r.rolname IN ('deepnull_api','deepnull_worker'))
+                AND NOT (NOT a.is_grantable AND n.nspname='public' AND (
+                  (r.rolname='deepnull_api' AND c.relkind='v' AND a.privilege_type='SELECT'
+                    AND c.relname IN ('api_fixture_latest','api_schema_status'))
+                  OR (r.rolname='deepnull_worker' AND (
+                    (a.privilege_type='SELECT' AND c.relname IN ('assets','sources','source_groups',
+                      'source_symbols','market_observations','ingest_runs','source_watermarks',
+                      'data_quality_issues','api_fixture_latest','api_schema_status'))
+                    OR (a.privilege_type='INSERT' AND c.relname IN ('market_observations','ingest_runs',
+                      'source_watermarks','data_quality_issues'))
+                    OR (a.privilege_type='UPDATE' AND c.relname='source_watermarks')))) IS TRUE))
+            OR EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+              CROSS JOIN pg_roles r WHERE r.rolname IN ('deepnull_api','deepnull_worker')
+                AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' AND p.prosecdef
+                AND has_function_privilege(r.oid,p.oid,'EXECUTE')) THEN
+            RAISE EXCEPTION 'Unsafe existing DeepNull privileges; audit before starting';
+          END IF;
+        END $$$$;
+        COMMIT;
+        SQL
+    restart: "no"
+    cpus: 0.25
+    mem_limit: 192m
+
+  migrate:
+    <<: *core
+    depends_on: {db-roles: {condition: service_completed_successfully}}
+    environment: *migrator-env
+    command: [alembic, upgrade, head]
+    restart: "no"
+    cpus: 0.5
+    mem_limit: 384m
+
+  worker:
+    <<: *core
+    depends_on: {migrate: {condition: service_completed_successfully}}
+    environment:
+      DEEPNULL_DATABASE_URL: postgresql+psycopg://deepnull_worker:${DEEPNULL_WORKER_PASSWORD:?run make bootstrap}@db:5432/${DEEPNULL_DB_NAME:-deepnull}
+      DEEPNULL_PROFILE: ${DEEPNULL_PROFILE:-development}
+      DEEPNULL_MODE: COLLECT_ONLY
+      DEEPNULL_FIXTURE_MODE: "false"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    command: [python, -m, deepnull.worker]
+    # No upstream egress until a provider and egress policy have been admitted.
+    volumes:
+      - rawdata:/var/lib/deepnull/data
+      - artifacts:/var/lib/deepnull/artifacts:ro
+    cpus: 1.5
+    mem_limit: 2400m
+    init: true
+
+  api:
+    <<: *core
+    depends_on: {migrate: {condition: service_completed_successfully}}
+    networks: [database, api_clients]
+    environment:
+      DEEPNULL_DATABASE_URL: postgresql+psycopg://deepnull_api:${DEEPNULL_API_PASSWORD:?run make bootstrap}@db:5432/${DEEPNULL_DB_NAME:-deepnull}
+      DEEPNULL_PROFILE: ${DEEPNULL_PROFILE:-development}
+      DEEPNULL_MODE: COLLECT_ONLY
+      DEEPNULL_FIXTURE_MODE: ${DEEPNULL_FIXTURE_MODE:-false}
+      DEEPNULL_READ_TOKEN: ${DEEPNULL_READ_TOKEN:?run make bootstrap}
+      DEEPNULL_OPS_TOKEN: ${DEEPNULL_OPS_TOKEN:?run make bootstrap}
+    command: [uvicorn, --factory, "deepnull.api.main:app_from_env", --host, "0.0.0.0", --port, "8000", --workers, "1", --no-access-log, --no-proxy-headers]
+    ports: ["127.0.0.1:${DEEPNULL_API_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+    cpus: 0.75
+    mem_limit: 512m
+
+  dashboard:
+    <<: *sandbox
+    profiles: [dashboard]
+    build: {context: ".", target: dashboard}
+    image: deepnull-local-dashboard:0.1
+    pull_policy: never
+    user: "10001:10001"
+    depends_on: {api: {condition: service_healthy}}
+    networks: [api_clients]
+    environment:
+      DEEPNULL_API_URL: http://api:8000
+      DEEPNULL_READ_TOKEN: ${DEEPNULL_READ_TOKEN:?run make bootstrap}
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    ports: ["127.0.0.1:${DEEPNULL_DASHBOARD_PORT:-8501}:8501"]
+    restart: "on-failure:3"
+    cpus: 0.5
+    mem_limit: 768m
+
+  checks:
+    <<: *sandbox
+    profiles: [checks]
+    build: {context: ".", target: checks}
+    image: deepnull-local-checks:0.1
+    pull_policy: never
+    user: "10001:10001"
+    depends_on: {db-roles: {condition: service_completed_successfully}}
+    networks: [database]
+    volumes:
+      - ./src:/app/src:ro
+      - ./tests:/app/tests:ro
+      - ./migrations:/app/migrations:ro
+      - ./alembic.ini:/app/alembic.ini:ro
+      - ./pyproject.toml:/app/pyproject.toml:ro
+      - ./uv.lock:/app/uv.lock:ro
+      - ./configs:/app/configs:ro
+    environment:
+      DEEPNULL_PROFILE: test
+      DEEPNULL_TEST_WORKER_DATABASE_URL: postgresql+psycopg://deepnull_worker:${DEEPNULL_WORKER_PASSWORD:?run make bootstrap}@db:5432/deepnull_test
+      DEEPNULL_TEST_API_DATABASE_URL: postgresql+psycopg://deepnull_api:${DEEPNULL_API_PASSWORD:?run make bootstrap}@db:5432/deepnull_test
+      DEEPNULL_TEST_DATABASE_URL: postgresql+psycopg://deepnull_migrate:${DEEPNULL_MIGRATE_PASSWORD:?run make bootstrap}@db:5432/deepnull_test
+    restart: "no"
+    cpus: 2.0
+    mem_limit: 1800m
+
+networks:
+  database: {internal: true}
+  api_clients: {internal: true}
+
+volumes:
+  pgdata:
+  rawdata:
+  artifacts:

@@ -1,0 +1,20 @@
+# Explicit allowlist. No Git history, local envs, keys, data/artifacts or notebooks.
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!migrations/
+!migrations/**
+!configs/
+!configs/defaults.yaml
+!src/
+!src/**
+!tests/
+!tests/**
+!Makefile
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/*.pem
+**/*.key
