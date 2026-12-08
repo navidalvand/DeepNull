@@ -30,7 +30,8 @@ from deepnull.storage.postgres import SCHEMA_REVISION, is_api_ready
 
 pytestmark = pytest.mark.integration
 _ROOT = Path(__file__).resolve().parents[2]
-_T = datetime(2002, 1, 1, 8, tzinfo=UTC)
+# Keep synthetic series older than the separate P01 latest-price sample.
+_T = datetime(1998, 1, 1, 8, tzinfo=UTC)
 _M = timedelta(minutes=1)
 _H = timedelta(hours=1)
 _GOLD = Asset.GOLD_18K_IRR_PER_GRAM
@@ -430,6 +431,26 @@ def test_exact_projection_privileges_and_authentic_view_never_exposes_rows(
     finally:
         with admin.begin() as conn:
             conn.execute(text("GRANT SELECT ON public.api_fixture_series_bars TO deepnull_api"))
+    for grant, revoke in (
+        (
+            "GRANT SELECT ON deepnull_private.market_bars TO deepnull_api",
+            "REVOKE SELECT ON deepnull_private.market_bars FROM deepnull_api",
+        ),
+        (
+            "GRANT USAGE ON SCHEMA deepnull_private TO deepnull_api",
+            "REVOKE USAGE ON SCHEMA deepnull_private FROM deepnull_api",
+        ),
+    ):
+        with admin.begin() as conn:
+            conn.execute(text(grant))
+        try:
+            assert not is_api_ready(api, fixture_mode=True)
+            with pytest.raises(FixtureSeriesError, match="authenticated fixture reader"):
+                _read(api, _T)
+        finally:
+            with admin.begin() as conn:
+                conn.execute(text(revoke))
+    assert is_api_ready(api, fixture_mode=True)
     auth_url = os.getenv("DEEPNULL_TEST_AUTH_MIGRATE_DATABASE_URL")
     if not auth_url:
         pytest.skip("Set the isolated authentic-shaped migrator DSN for no-leak checks")

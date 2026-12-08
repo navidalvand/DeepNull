@@ -106,6 +106,9 @@ def _is_api_connection_ready(conn: Connection, *, fixture_mode: bool) -> bool:
         AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member=r.oid)
         AND current_database()=:db AND public.dn_fixture_db()=:fixture_mode
         AND NOT has_schema_privilege(current_user,'public','CREATE')
+        AND NOT EXISTS (
+          SELECT FROM pg_catalog.pg_namespace n WHERE n.nspname IN ('deepnull_private','deepnull_job_api')
+            AND has_schema_privilege(current_user,n.oid,'CREATE,USAGE'))
         AND NOT has_database_privilege(current_user,current_database(),'CREATE')
         AND (SELECT array_agg(version_num::text) FROM public.api_schema_status)=ARRAY[CAST(:revision AS text)]
         AND NOT EXISTS (SELECT asset_id,price FROM public.api_fixture_latest WHERE false)
@@ -115,11 +118,12 @@ def _is_api_connection_ready(conn: Connection, *, fixture_mode: bool) -> bool:
         AND NOT EXISTS (SELECT starts_at,open_price FROM public.api_fixture_series_bars WHERE false)
         AND NOT EXISTS (
           SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-          WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f','S')
+          WHERE n.nspname IN ('public','deepnull_private','deepnull_job_api')
+            AND c.relkind IN ('r','p','v','m','f','S')
             AND (c.relowner=r.oid OR
               CASE WHEN c.relkind='S' THEN
                 has_sequence_privilege(current_user,c.oid,'USAGE,SELECT,UPDATE')
-              WHEN c.relname IN (
+              WHEN n.nspname='public' AND c.relname IN (
                 'api_fixture_latest','api_schema_status','api_fixture_forecast_ledger',
                 'api_fixture_series_sources','api_fixture_series_points','api_fixture_series_bars') THEN
                 has_table_privilege(current_user,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
