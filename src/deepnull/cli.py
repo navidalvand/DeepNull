@@ -81,6 +81,9 @@ def main(args: list[str] | None = None) -> int:
         "probe", help="report bounded, pinned source-validation evidence without network access"
     )
     probe.add_argument("--source")
+    probe.add_argument(
+        "--live", action="store_true", help="opt in to one allowlisted anonymous GET"
+    )
     probe.add_argument("--config", type=Path)
     probe.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
     data = commands.add_parser("data", help="inspect data-readiness gates")
