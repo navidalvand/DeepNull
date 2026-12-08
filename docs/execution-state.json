@@ -21,14 +21,14 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Finish exact 9bb0441 with new p09_0009 PostgreSQL migration, real private source endpoint and above-fold dashboard; check latest remote dev 33b6873 exact hosted run. Keep genuine collection and signed candidate lifecycle locked until approved inputs are independently evidenced. Local separate 24h fixture run continues; separate follow-up verifies actual END.",
+  "next": "Check strict hosted dev 33b6873, fast-forward main only if exact success, then push vetted 9bb0441-based checkpoint to dev and track exact hosted CI. Continue protected signed lifecycle replay and private live receipt boundary in their isolated branches. No collector rights, data/history or authentic model admission; separate 24h fixture run not complete.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main 049a471 passed exact hosted PostgreSQL 16, Docker, audit and runtime scans. Dev 33b6873 is a newer locally verified checkpoint with own run pending. Local aba381a adds independently reviewed receipt verification but is not yet remotely checked.",
-  "last_verified_push": "33b6873c77cfe873139a94695bae26bfbc6877ee",
-  "last_integrated_test_commit": "adb834d71990a3f7be4392be3a427fac45928350",
-  "test_count": 1383,
+  "ci": "Private main 049a471 passed exact hosted checks. Dev 33b6873 held for its own hosted full run; newer checkpoint df04b14 authored as navidalvand, matching source 9bb0441 passed all 1456 local checks with no skips.",
+  "last_verified_push": "df04b1405dae19e6ff38ab1cdbf9269c80d54a9d",
+  "last_integrated_test_commit": "9bb04418d67e9287f7a220e31b9d5f659b3665f6",
+  "test_count": 1456,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
   "g1_local_test_status": "PASS",
@@ -61,13 +61,13 @@
     "Actual warm local fixture dashboard measured n=7 at each 360/768/1280 width, 20/21 rendered in <2s but primary gold quote initially below fold at all widths; change in review.",
     "Private Ed25519 receipt verifier with bounded canonical typed statements, independent roles and real synthetic OpenSSH proof passed 123 focused tests; no configured actual trusted signer, genuine receipts, factual evidence validation, or candidate/activation integration.",
     "Measured mobile-first dashboard fix: gold/provenance and safety fully visible without scroll 21/21 at 360/768/1280; p95 1.935/1.833/2.053s warm local, no NFR10 blanket pass.",
-    "Private source admission view and API projection integrated with no historical watermark-derived health. Whole new migration/permission integration suite pending."
+    "Private source admission view and API projection integrated with no historical watermark-derived health. Full exact p09_0009 local PostgreSQL integration passed (1,456 tests, 0 skips)."
   ],
-  "local_checkpoint": "9bb04418d67e9287f7a220e31b9d5f659b3665f6",
+  "local_checkpoint": "df04b1405dae19e6ff38ab1cdbf9269c80d54a9d",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48179062854",
   "test_skips": 0,
-  "combined_coverage_percent": 90.98,
+  "combined_coverage_percent": 90.92,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
@@ -77,7 +77,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "049a471636510e2a10a04c3a9d81a3b7761253dd",
   "remote_dev": "33b6873c77cfe873139a94695bae26bfbc6877ee",
-  "last_progress_utc": "2026-12-08T22:52:35Z",
+  "last_progress_utc": "2026-12-08T22:54:31Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -86,5 +86,5 @@
     "local performance harness in progress"
   ],
   "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48180281661",
-  "remote_checkpoint": "33b6873c77cfe873139a94695bae26bfbc6877ee"
+  "remote_checkpoint": "df04b1405dae19e6ff38ab1cdbf9269c80d54a9d"
 }
