@@ -13,6 +13,8 @@
 !src/**
 !tests/
 !tests/**
+!tools/
+!tools/load_read_api.py
 !Makefile
 **/__pycache__/
 **/*.py[cod]

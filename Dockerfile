@@ -66,6 +66,7 @@ FROM core AS checks
 COPY --from=check-build /opt/venv /opt/venv
 COPY --from=build /opt/checks-lock.sha256 /opt/checks-lock.sha256
 COPY tests/ /app/tests/
+COPY tools/load_read_api.py /app/tools/load_read_api.py
 COPY pyproject.toml /app/pyproject.toml
 COPY Makefile /app/Makefile
 ENV COVERAGE_FILE=/tmp/.coverage HYPOTHESIS_STORAGE_DIRECTORY=/tmp/hypothesis
