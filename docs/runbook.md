@@ -62,3 +62,17 @@ Select process roots visible in the sampling namespace; do not infer host visibi
 After `make fixture-archive`, the physically separate fixture API can return the synthetic history summary at `GET /v1/exports/forecasts.csv?from=2000-01-01T00:00:00Z&to=2000-01-01T06:00:00Z`. The client must use **its fixture operator token** as an Authorization bearer header. The ordinary reader token is denied; never put the operator token in a URL, screenshot, command history or browser dashboard configuration. The default authentic API has no export reader and refuses export even when the caller can authenticate as an operator.
 
 The selected fixture window is bounded and returns all matching records or no CSV, with a maximum of 200 rows. The CSV's first columns explicitly identify synthetic mode/cohort. It includes immutable forecast/outcome state and revision only, not raw provider data or a market claim. Use UTC bounds and narrower windows if refused.
+
+
+## Protected offline signed-evidence audit
+
+This optional Linux operator command uses a physically authenticated authentic migrator connection, just like rollback preflight. It never writes registry state or authorizes rollback.
+
+```sh
+uv run --locked deepnull registry audit-sidecars --bundle PREVIOUS_SHA256 \
+  --grid 30 --track MARKET_ONLY --expect-generation PAUSED_GENERATION
+```
+
+Legitimate deployment would require a separately authorized host administrator to provision the fixed carrier `/etc/deepnull/registry-audit` (root-owned private directory, no user-controlled ancestry or links). Required files are `carrier.json` (canonical `deepnull.registry-audit-carrier.v1` with private evidence root, preregistration digest and prospective projection), the independently pinned `current-trust.sha256`, public-only `public-trust.json`, and the exact original `frozen-split.json`. All files must meet the protected owner/mode and size rules. Keep the two current trust files controlled by the independently trusted administrator, not the bundle publisher. There is deliberately no command-line or env override for the carrier or trust pin, and no installer provisions keys or this directory.
+
+When no exact paused previous scope exists, exit 2 with `PREFLIGHT_BLOCKED` is expected and the carrier is not read. A verified audit return identifies an offline replay of this exact audited snapshot only; it cannot re-authorize the holdout unlock, validate whole model/artifact compatibility, prove fresh health, activate a bundle or roll back. Never paste actual keys or evidence into logs or chat.

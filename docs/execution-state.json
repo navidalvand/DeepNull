@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Wait for exact hosted b3019f4 before promotion. Independently review and locally verify protected read-only audit CLI and fixture as-of news reader when ready. Do not start provider workloads or infer actual evidence; the independent 24h soak remains incomplete.",
+  "next": "Check latest dev b3019f4 exact hosted CI; run integrated b869007 audit CLI verification under true defaults and coordinate the private fixture as-of metadata diagnostic under review. Existing operator CLI is non-authorizing. Genuine receipts/holdout unlock, artifact/health evidence, provider rights, and issuance remain blocked.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -74,9 +74,10 @@
     "Strict metadata-only frozen split and current operator-pinned public signer enrollment are independently tested. No unapproved access or real signer enrollment; holdout writers still require original concrete inputs.",
     "Corrected hosted ACL assertion mismatch without role/default changes; genuine physical API default-read-only + exact lower-level ACL both acted. Complete local 1715 tests and exact targeted 12 cases passed.",
     "Private P05 metadata-only fixture ledger integrated p05_0011: 119 focused signed PostgreSQL integration cases passed; AUTHENTIC news, raw content, runtime roles and read projection still not enabled.",
-    "Protected offline audit wrapper integrated; 149 focused checks passed. Read-only snapshot and signed sidecars are composed, but genuine approvals/model/artifacts/live health and mutation remain disabled."
+    "Protected offline audit wrapper integrated; 149 focused checks passed. Read-only snapshot and signed sidecars are composed, but genuine approvals/model/artifacts/live health and mutation remain disabled.",
+    "Explicit protected audit-sidecars operator CLI works in offline synthetic suite (84 focused). No production administrator carrier, real receipts or rollback authority granted."
   ],
-  "local_checkpoint": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
+  "local_checkpoint": "b8690078fda3812e29a03892b0458f3038670959",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48184639538",
   "test_skips": 0,
@@ -90,7 +91,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "3b9f635ae57896e2da061babec8ff326094e4952",
   "remote_dev": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
-  "last_progress_utc": "2026-12-08T23:22:55Z",
+  "last_progress_utc": "2026-12-08T23:23:57Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
