@@ -134,6 +134,8 @@ def create_app(
         access.authorize(None if credentials is None else credentials.credentials)
 
     def check_ready() -> None:
+        if fixture_mode and fixture_reader is None:
+            raise HTTPException(503)
         try:
             healthy = ready()
         except Exception:
@@ -203,7 +205,7 @@ def create_app(
 def app_from_env() -> FastAPI:
     """Process composition root for uvicorn --factory deepnull.api.main:app_from_env."""
     from deepnull.config import load_deployment
-    from deepnull.storage import is_ready, make_engine, read_fixture_latest
+    from deepnull.storage import is_api_ready, make_engine, read_fixture_latest
 
     settings = load_deployment(os.environ)
     read = settings.read_token.get_secret_value() if settings.read_token else None
@@ -214,7 +216,7 @@ def app_from_env() -> FastAPI:
         )
     engine = make_engine(settings.database_url.get_secret_value())
     return create_app(
-        ready=lambda: is_ready(engine),
+        ready=lambda: is_api_ready(engine, fixture_mode=settings.fixture_mode),
         fixture_mode=settings.fixture_mode,
         fixture_reader=(lambda: read_fixture_latest(engine)) if settings.fixture_mode else None,
         read_token=read,

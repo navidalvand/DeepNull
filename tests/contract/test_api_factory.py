@@ -33,3 +33,47 @@ def test_factory_forbids_production_fixtures(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("DEEPNULL_MODE", "COLLECT_ONLY")
     with pytest.raises(ConfigError):
         app_from_env()
+
+
+@pytest.mark.parametrize("fixture_mode", [False, True])
+def test_unattested_database_role_or_mode_never_claims_a_ready_market(
+    monkeypatch: pytest.MonkeyPatch, fixture_mode: bool
+) -> None:
+    """Tests the app/factory boundary. PostgreSQL attestation SQL has separate real-DB tests."""
+    from deepnull import storage
+
+    token = "private-api-composition-test-credential"
+    monkeypatch.setenv("DEEPNULL_MODE", "COLLECT_ONLY")
+    monkeypatch.setenv("DEEPNULL_PROFILE", "test")
+    monkeypatch.setenv("DEEPNULL_READ_TOKEN", token)
+    monkeypatch.delenv("DEEPNULL_OPS_TOKEN", raising=False)
+    monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", str(fixture_mode).lower())
+    monkeypatch.setenv("DEEPNULL_DATABASE_URL", "postgresql://test.invalid/deepnull_test")
+    checks: list[bool] = []
+
+    class StubEngine:
+        def dispose(self) -> None:
+            pass
+
+    engine = StubEngine()
+    monkeypatch.setattr(storage, "make_engine", lambda _: engine)
+
+    def rejected(candidate: object, *, fixture_mode: bool) -> bool:
+        assert candidate is engine
+        checks.append(fixture_mode)
+        return False
+
+    def unexpected_reader(_: object) -> None:
+        pytest.fail("unattested connection must not read any fixture data")
+
+    monkeypatch.setattr(storage, "is_api_ready", rejected)
+    monkeypatch.setattr(storage, "read_fixture_latest", unexpected_reader)
+    with TestClient(app_from_env()) as c:
+        assert c.get("/health/live").status_code == 200 and not checks
+        assert c.get("/v1/status").status_code == 401 and not checks
+        for path in ("/health/ready", "/v1/status", "/v1/forecast/latest", "/v1/market/latest"):
+            result = c.get(path, headers={"Authorization": "Bearer " + token})
+            assert result.status_code == 503
+            assert set(result.json()) == {"error"}
+            assert result.json()["error"]["code"] == "UNAVAILABLE"
+        assert checks == [fixture_mode] * 4

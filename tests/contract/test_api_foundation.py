@@ -207,7 +207,8 @@ def test_ambiguous_latest_is_not_a_success(rows: list[dict[str, str]]) -> None:
 
 def test_no_fixture_source_or_naive_clock_is_not_a_valid_snapshot() -> None:
     with TestClient(create_app(ready=lambda: True, read_token=READ, fixture_mode=True)) as c:
-        assert c.get("/v1/market/latest", headers=HEADERS).status_code == 503
+        for path in ("/health/ready", "/v1/status", "/v1/forecast/latest", "/v1/market/latest"):
+            assert c.get(path, headers=HEADERS).status_code == 503
     with TestClient(
         create_app(ready=lambda: True, read_token=READ, clock=lambda: datetime(2026, 1, 1))
     ) as c:
