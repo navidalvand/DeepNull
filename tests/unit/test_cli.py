@@ -188,3 +188,22 @@ def test_replay_does_not_read_an_unapproved_authentic_bundle(
         "status": "BLOCKED",
         "reason": "NO_APPROVED_REPLAY_BUNDLE",
     }
+
+
+def test_rollback_preflight_refuses_invalid_or_fixture_scope(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "false")
+    monkeypatch.delenv("DEEPNULL_DATABASE_URL", raising=False)
+    base = ["registry", "rollback-preflight", "--expect-generation", "0", "--bundle"]
+    assert cli.main([*base, "bad"]) == 2
+    assert "exact previous bundle SHA-256" in capsys.readouterr().err
+    assert cli.main([*base, "0" * 64]) == 2
+    assert "private migrator" in capsys.readouterr().err
+    monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "true")
+    monkeypatch.setenv("DEEPNULL_PROFILE", "test")
+    monkeypatch.setenv(
+        "DEEPNULL_DATABASE_URL", "postgresql+psycopg://deepnull_migrate@127.0.0.1/deepnull_test"
+    )
+    assert cli.main([*base, "0" * 64]) == 2
+    assert "private migrator" in capsys.readouterr().err

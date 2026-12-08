@@ -207,6 +207,60 @@ def _pause_registry(opts: argparse.Namespace) -> int:
     return 0
 
 
+def _rollback_preflight(opts: argparse.Namespace) -> int:
+    if not re.fullmatch(r"[a-f0-9]{64}", opts.bundle):
+        raise ConfigError("provide the exact previous bundle SHA-256")
+    deployment = load_deployment(os.environ)
+    if deployment.fixture_mode or deployment.database_url is None:
+        raise ConfigError("rollback preflight requires an explicitly configured private migrator")
+
+    from deepnull.clock import utc_iso
+    from deepnull.models.registry_policy import Scope, Track
+    from deepnull.operations.rollback_preflight import (
+        RollbackPreflightError,
+        inspect_registry_rollback,
+    )
+    from deepnull.storage import make_engine
+
+    engine = make_engine(deployment.database_url.get_secret_value(), dedicated=True)
+    try:
+        result = inspect_registry_rollback(
+            engine,
+            scope=Scope(grid_minutes=opts.grid, track=Track(opts.track)),
+            expected_generation=opts.expect_generation,
+            previous_bundle_sha256=opts.bundle,
+        )
+    except RollbackPreflightError as exc:
+        raise ConfigError(str(exc)) from None
+    finally:
+        engine.dispose()
+
+    print(
+        json.dumps(
+            {
+                "status": result.status,
+                "mode": "READ_ONLY_PREFLIGHT",
+                "grid_minutes": result.scope.grid_minutes,
+                "track": result.scope.track.value,
+                "actor": result.actor,
+                "observed_at": utc_iso(result.observed_at),
+                "generation": result.generation,
+                "requested_bundle_sha256": result.requested_bundle_sha256,
+                "previous_bundle_sha256": result.previous_bundle_sha256,
+                "pointer_sha256": result.pointer_sha256,
+                "approved_head_sha256": result.approved_head_sha256,
+                "approved_at": utc_iso(result.approved_at) if result.approved_at else None,
+                "blockers": result.blockers,
+                "changed": result.changed,
+                "publication_mode_changed": False,
+            },
+            sort_keys=True,
+        )
+    )
+    # None of the observed states authorizes an actual rollback.
+    return 2
+
+
 def _replay_fixture_cli(opts: argparse.Namespace) -> int:
     if not opts.fixture:
         print(json.dumps({"status": "BLOCKED", "reason": "NO_APPROVED_REPLAY_BUNDLE"}))
@@ -358,6 +412,14 @@ def main(args: list[str] | None = None) -> int:
     pause.add_argument("--track", choices=["MARKET_ONLY", "AUGMENTED"], default="MARKET_ONLY")
     pause.add_argument("--expect-generation", required=True, type=int)
     pause.add_argument("--confirm", action="store_true", help="explicit operator confirmation")
+    registry = commands.add_parser("registry", help="private offline registry operations")
+    preview = registry.add_subparsers(dest="registry_command", required=True).add_parser(
+        "rollback-preflight", help="read one exact locked predecessor; never changes the registry"
+    )
+    preview.add_argument("--bundle", required=True, help="exact previous bundle SHA-256")
+    preview.add_argument("--grid", type=int, choices=[5, 10, 15, 30, 60], default=30)
+    preview.add_argument("--track", choices=["MARKET_ONLY", "AUGMENTED"], default="MARKET_ONLY")
+    preview.add_argument("--expect-generation", required=True, type=int)
     replay = commands.add_parser("replay", help="reproduce a separate dated synthetic replay")
     replay.add_argument(
         "--bundle", required=True, help="fixture calibration reproducibility SHA-256"
@@ -380,6 +442,8 @@ def main(args: list[str] | None = None) -> int:
             return _calibrate(opts)
         if opts.command == "ops" and opts.ops_command == "pause":
             return _pause_registry(opts)
+        if opts.command == "registry" and opts.registry_command == "rollback-preflight":
+            return _rollback_preflight(opts)
         if opts.command == "replay":
             return _replay_fixture_cli(opts)
         if opts.command == "serve-check":
