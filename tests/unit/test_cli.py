@@ -7,7 +7,14 @@ from deepnull import cli
 
 
 @pytest.mark.parametrize(
-    "endpoint", ["https://example.com", "http://u:p@localhost", "http://localhost/other"]
+    "endpoint",
+    [
+        "https://example.com",
+        "http://u:p@localhost",
+        "http://localhost/other",
+        "http://localhost:notaport",
+        "http://@localhost",
+    ],
 )
 def test_serve_check_rejects_nonlocal_root(
     endpoint: str, capsys: pytest.CaptureFixture[str]

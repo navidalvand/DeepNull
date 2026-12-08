@@ -63,7 +63,13 @@ def render() -> None:
         return
     if status is None:
         st.warning("وضعیت فعلی سامانه در دسترس نیست.")
-    elif status.get("data_mode") == "FIXTURE":
+    data_mode = None if market is None else market.get("data_mode")
+    if data_mode not in {"FIXTURE", "AUTHENTIC"} or (
+        status is not None and status.get("data_mode") != data_mode
+    ):
+        st.warning("منشأ دادهٔ بازار تأیید نشد؛ قیمت‌ها نمایش داده نمی‌شوند.")
+        return
+    if data_mode == "FIXTURE":
         st.warning("دادهٔ آزمایشی — به بازار واقعی مربوط نیست.")
     st.subheader("مشاهدات بازار")
     items = None if market is None else market.get("items")
@@ -80,6 +86,14 @@ def render() -> None:
         price = item.get("price")
         if price is None:
             st.caption("داده موجود نیست")
+            continue
+        # P01 has no admitted authentic prices. Never show a fixture outside fixture mode.
+        if (data_mode, item.get("status"), item.get("origin_kind")) != (
+            "FIXTURE",
+            "FIXTURE",
+            "FIXTURE",
+        ):
+            st.caption("منشأ قیمت تأیید نشد")
             continue
         st.code(f"{price} {item.get('unit', '')}", language=None)
         st.text(f"{item.get('source_id', '')} · {item.get('event_at', '')}")

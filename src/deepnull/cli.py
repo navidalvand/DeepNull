@@ -14,14 +14,24 @@ from deepnull.config import ConfigError, load_config, load_deployment
 
 
 def _serve_check(url: str) -> int:
-    parsed = urlsplit(url)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or parsed.hostname not in {"localhost", "127.0.0.1", "::1", "api"}
-        or bool(parsed.username or parsed.password or parsed.path not in {"", "/"})
-        or bool(parsed.query or parsed.fragment)
-    ):
-        raise ConfigError("use a local root API URL")
+    try:
+        parsed = urlsplit(url)
+        port = parsed.port
+        if (
+            parsed.scheme not in {"http", "https"}
+            or parsed.hostname not in {"localhost", "127.0.0.1", "::1", "api"}
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+            or port == 0
+            or any(c.isspace() for c in url)
+        ):
+            raise ValueError
+        httpx.URL(url)
+    except (ValueError, httpx.InvalidURL):
+        raise ConfigError("use a local root API URL") from None
     states: dict[str, int | str] = {}
     with httpx.Client(base_url=url, timeout=3.0, trust_env=False, follow_redirects=False) as client:
         for name in ("live", "ready"):
