@@ -5,6 +5,7 @@ import os
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from time import monotonic
 from typing import Annotated, Any
 from urllib.parse import unquote_to_bytes
@@ -28,6 +29,13 @@ from deepnull.api.schemas import (
     MarketFilter,
     MarketStatus,
     TargetFilter,
+)
+from deepnull.api.sources import (
+    SourceFilter,
+    SourceReadPort,
+    Sources,
+    load_source_port,
+    source_response,
 )
 
 logger = logging.getLogger(__name__)
@@ -63,6 +71,7 @@ def create_app(
     ready: Callable[[], bool],
     fixture_reader: Callable[[], Sequence[Mapping[str, object]]] | None = None,
     fixture_mode: bool = False,
+    source_reader: SourceReadPort | None = None,
     read_token: str | None = None,
     ops_token: str | None = None,
     clock: Callable[[], datetime] = _utcnow,
@@ -198,6 +207,19 @@ def create_app(
             raise HTTPException(503) from None
         return LatestMarket(server_time=cutoff, data_mode=data_mode, items=items)
 
+    @protected.get("/v1/sources")
+    def sources(request: Request, filters: Annotated[SourceFilter, Query()]) -> Sources:
+        if len(request.query_params.getlist("asset")) > 1:
+            raise HTTPException(422)
+        check_ready()
+        cutoff = now()
+        try:
+            return source_response(
+                source_reader, cutoff=cutoff, data_mode=data_mode, asset=filters.asset
+            )
+        except Exception:
+            raise HTTPException(503) from None
+
     app.include_router(protected)
     return app
 
@@ -214,10 +236,15 @@ def app_from_env() -> FastAPI:
         return create_app(
             ready=lambda: False, fixture_mode=settings.fixture_mode, read_token=read, ops_token=ops
         )
+    registry = os.environ.get("DEEPNULL_SOURCE_REGISTRY")
+    source_reader = (
+        load_source_port(Path(registry)) if registry and not settings.fixture_mode else None
+    )
     engine = make_engine(settings.database_url.get_secret_value())
     return create_app(
         ready=lambda: is_api_ready(engine, fixture_mode=settings.fixture_mode),
         fixture_mode=settings.fixture_mode,
+        source_reader=source_reader,
         fixture_reader=(lambda: read_fixture_latest(engine)) if settings.fixture_mode else None,
         read_token=read,
         ops_token=ops,

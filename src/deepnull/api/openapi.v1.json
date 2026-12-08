@@ -1,6 +1,15 @@
 {
   "components": {
     "schemas": {
+      "Admission": {
+        "enum": [
+          "NOT_ADMITTED",
+          "CONFIGURED_ONLY",
+          "ADMITTED",
+          "FIXTURE_ONLY"
+        ],
+        "type": "string"
+      },
       "Asset": {
         "enum": [
           "GOLD_18K_IRR_PER_GRAM",
@@ -9,6 +18,26 @@
           "USDT_IRR"
         ],
         "title": "Asset",
+        "type": "string"
+      },
+      "Assets": {
+        "items": {
+          "$ref": "#/components/schemas/Asset"
+        },
+        "maxItems": 4,
+        "minItems": 1,
+        "type": "array"
+      },
+      "Degradation": {
+        "enum": [
+          "NOT_ADMITTED",
+          "CONFIG_ONLY",
+          "NOT_MONITORED",
+          "TELEMETRY_EXPIRED",
+          "SOURCE_DEGRADED",
+          "SOURCE_UNAVAILABLE",
+          "FIXTURE_ONLY"
+        ],
         "type": "string"
       },
       "Error": {
@@ -41,6 +70,20 @@
         ],
         "title": "Error",
         "type": "object"
+      },
+      "ErrorCategory": {
+        "enum": [
+          "NETWORK",
+          "TIMEOUT",
+          "HTTP_STATUS",
+          "RATE_LIMITED",
+          "PARSE",
+          "UNIT",
+          "RIGHTS",
+          "STALE",
+          "INTERNAL"
+        ],
+        "type": "string"
       },
       "ErrorDetail": {
         "additionalProperties": false,
@@ -397,6 +440,233 @@
         "title": "MissingQuote",
         "type": "object"
       },
+      "QuotaStatus": {
+        "enum": [
+          "AVAILABLE",
+          "NEAR_LIMIT",
+          "EXHAUSTED"
+        ],
+        "type": "string"
+      },
+      "ReportedHealth": {
+        "enum": [
+          "HEALTHY",
+          "DEGRADED",
+          "UNAVAILABLE"
+        ],
+        "type": "string"
+      },
+      "RightsVisibility": {
+        "anyOf": [
+          {
+            "enum": [
+              "UNKNOWN",
+              "PERSONAL_ONLY",
+              "RESTRICTED",
+              "TRIAL_ONLY",
+              "ATTRIBUTION",
+              "APPROVED_INTERNAL"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "FIXTURE",
+            "type": "string"
+          }
+        ]
+      },
+      "SourceId": {
+        "pattern": "^(fixture:)?[a-z][a-z0-9-]{0,47}$",
+        "type": "string"
+      },
+      "SourceItem": {
+        "additionalProperties": false,
+        "properties": {
+          "admission": {
+            "$ref": "#/components/schemas/Admission"
+          },
+          "assets": {
+            "$ref": "#/components/schemas/Assets"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "degradation": {
+            "items": {
+              "$ref": "#/components/schemas/Degradation"
+            },
+            "title": "Degradation",
+            "type": "array"
+          },
+          "error_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "health": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedHealth"
+              },
+              {
+                "const": "UNKNOWN",
+                "type": "string"
+              }
+            ],
+            "title": "Health"
+          },
+          "lag_seconds": {
+            "anyOf": [
+              {
+                "description": "Age of the last recorded observation at server_time",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lag Seconds"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "quota_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuotaStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rights": {
+            "$ref": "#/components/schemas/RightsVisibility"
+          },
+          "source_id": {
+            "$ref": "#/components/schemas/SourceId"
+          }
+        },
+        "required": [
+          "source_id",
+          "assets",
+          "admission",
+          "rights",
+          "health",
+          "checked_at",
+          "last_success_at",
+          "observed_at",
+          "lag_seconds",
+          "quota_status",
+          "error_category",
+          "degradation"
+        ],
+        "title": "SourceItem",
+        "type": "object"
+      },
+      "Sources": {
+        "additionalProperties": false,
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Asset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_mode": {
+            "enum": [
+              "FIXTURE",
+              "AUTHENTIC"
+            ],
+            "title": "Data Mode",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourceItem"
+            },
+            "maxItems": 60,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "const": "COLLECT_ONLY",
+            "default": "COLLECT_ONLY",
+            "title": "Mode",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "NO_ADMITTED_SOURCE",
+              "SOURCE_HEALTH_UNAVAILABLE",
+              "SOURCE_HEALTH_RECORDED",
+              "FIXTURE_ONLY"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time",
+          "data_mode",
+          "asset",
+          "status",
+          "items"
+        ],
+        "title": "Sources",
+        "type": "object"
+      },
       "Unit": {
         "enum": [
           "IRR_PER_GRAM",
@@ -683,6 +953,117 @@
           }
         ],
         "summary": "Latest Market"
+      }
+    },
+    "/v1/sources": {
+      "get": {
+        "operationId": "sources_v1_sources_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "asset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Asset"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sources"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "414": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request-URI Too Long"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "PrivateBearer": []
+          }
+        ],
+        "summary": "Sources"
       }
     },
     "/v1/status": {
