@@ -105,6 +105,13 @@ def main(args: list[str] | None = None) -> int:
     backfill.add_argument(
         "--apply", action="store_true", help="explicitly write an already admitted archive"
     )
+    features = commands.add_parser("features", help="build or gate causal feature datasets")
+    build = features.add_subparsers(dest="feature_command", required=True).add_parser("build")
+    build.add_argument("--grid", choices=["verified", "30"], required=True)
+    build.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
+    build.add_argument("--fixture", action="store_true", help="explicit synthetic QA dataset")
+    build.add_argument("--artifact-root", type=Path)
+    build.add_argument("--code-commit")
     opts = parser.parse_args(args)
     try:
         if opts.command == "serve-check":
@@ -153,6 +160,35 @@ def main(args: list[str] | None = None) -> int:
                     exclusive_end=opts.exclusive_end,
                 )
             print(json.dumps(result, sort_keys=True))
+            return 0
+        if opts.command == "features" and opts.feature_command == "build":
+            if not opts.fixture:
+                print(json.dumps(readiness_report(load_catalog(opts.registry)), sort_keys=True))
+                return 2
+            if opts.artifact_root is None or opts.code_commit is None:
+                raise RegistryError(
+                    "fixture build requires an existing --artifact-root and --code-commit"
+                )
+            from deepnull.features.fixture_dataset import write_fixture_dataset
+            from deepnull.storage.manifests import ArtifactError
+
+            try:
+                artifact = write_fixture_dataset(opts.artifact_root, opts.code_commit)
+            except (ArtifactError, ValueError):
+                raise RegistryError("synthetic fixture dataset build refused") from None
+            print(
+                json.dumps(
+                    {
+                        "status": "FIXTURE_DATASET_WRITTEN",
+                        "data_mode": "FIXTURE",
+                        "grid_minutes": 30,
+                        "publication_mode": "COLLECT_ONLY",
+                        "dataset_id": artifact.dataset_id,
+                        "relative_directory": str(artifact.relative_directory),
+                    },
+                    sort_keys=True,
+                )
+            )
             return 0
     except (ConfigError, RegistryError, ArchiveError) as exc:
         print(f"deepnull: {exc}", file=sys.stderr)
