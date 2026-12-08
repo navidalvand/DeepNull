@@ -66,6 +66,14 @@ RUN python -c "import pyarrow, streamlit"
 CMD ["streamlit", "run", "src/deepnull/dashboard/main.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false", "--client.toolbarMode=viewer", "--client.showErrorDetails=none", "--client.disableDataExport=true"]
 
 FROM core AS checks
+# Optional offline receipt verification is exercised with a real vendor binary.
+# No OpenSSH client or server is added to the deployed profiles.
+USER 0:0
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-client \
+ && test -x /usr/bin/ssh-keygen \
+ && rm -rf /var/lib/apt/lists/*
+USER 10001:10001
 COPY --from=check-build /opt/venv /opt/venv
 COPY --from=build /opt/checks-lock.sha256 /opt/checks-lock.sha256
 COPY tests/ /app/tests/
