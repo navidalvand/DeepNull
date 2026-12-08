@@ -12,7 +12,7 @@ sources:
     timestamp: TEHRAN_LOCAL
     authentication: PUBLIC
     rights: PERSONAL_ONLY
-    parser_version: pricedb-history-v1
+    parser_version: "pricedb-tgju-hourly-json:v1"
     products:
       - {asset: GOLD_18K_IRR_PER_GRAM, symbol: geram18, unit: IRR_PER_GRAM, semantics: OBSERVED}
       - {asset: USD_IRR_FREE, symbol: price_dollar_rl, unit: IRR_PER_USD, semantics: OBSERVED}
@@ -32,7 +32,7 @@ sources:
     timestamp: TEHRAN_LOCAL
     authentication: PUBLIC
     rights: RESTRICTED
-    parser_version: hesabdari-snapshot-v1
+    parser_version: "hesabdari-tgju-rates-json:v1"
     products:
       - {asset: GOLD_18K_IRR_PER_GRAM, symbol: geram18, unit: IRR_PER_GRAM, semantics: OBSERVED}
       - {asset: USD_IRR_FREE, symbol: price_dollar_rl, unit: IRR_PER_USD, semantics: OBSERVED}
@@ -110,7 +110,7 @@ sources:
     rights: ATTRIBUTION
     requires_attribution: true
     expected_poll_seconds: 900
-    parser_version: standard-bullion-history-v1
+    parser_version: "sb-xau-history-json:v1"
     products:
       - {asset: XAUUSD_USD_PER_TROY_OZ, symbol: XAU, unit: USD_PER_TROY_OZ, semantics: AUXILIARY}
     evidence:

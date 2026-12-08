@@ -175,8 +175,9 @@ def public_probe(
     catalog: LoadedCatalog, source_id: str | None, registry_path: Path
 ) -> dict[str, object]:
     _authorize(catalog, source_id)
+    raw = _bounded_capture(registry_path, catalog.sha256)
     try:
-        result: object = json.loads(_bounded_capture(registry_path, catalog.sha256))
+        result: object = json.loads(raw)
     except (UnicodeError, ValueError, RecursionError):
         raise RegistryError("public source diagnostic returned a malformed receipt") from None
     if (

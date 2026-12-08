@@ -103,7 +103,7 @@ class Source(SourceModel):
     expected_poll_seconds: Annotated[int, Field(ge=15, le=86_400)] | None = None
     timeout_seconds: Annotated[int, Field(ge=1, le=15)] = 10
     max_attempts: Annotated[int, Field(ge=1, le=3)] = 3
-    parser_version: Slug
+    parser_version: Annotated[str, Field(pattern=r"^[a-z][a-z0-9:-]{0,62}$")]
     rights: Rights
     authentication: Literal["PUBLIC", "TOKEN", "SUBSCRIPTION", "UNCHECKED"] = "UNCHECKED"
     requires_attribution: bool = False

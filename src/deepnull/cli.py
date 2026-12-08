@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 import httpx
 from sqlalchemy.exc import SQLAlchemyError
 
+from deepnull.collectors.archive import ArchiveError
+from deepnull.collectors.backfill import preview_backfill
 from deepnull.collectors.probe import public_probe
 from deepnull.collectors.registry import (
     RegistryError,
@@ -88,8 +90,17 @@ def main(args: list[str] | None = None) -> int:
     probe.add_argument("--config", type=Path)
     probe.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
     data = commands.add_parser("data", help="inspect data-readiness gates")
-    audit = data.add_subparsers(dest="data_command", required=True).add_parser("audit")
+    data_commands = data.add_subparsers(dest="data_command", required=True)
+    audit = data_commands.add_parser("audit")
     audit.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
+    backfill = data_commands.add_parser("backfill", help="validate a local archive without writes")
+    backfill.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
+    backfill.add_argument("--source", required=True)
+    backfill.add_argument("--input", type=Path, required=True, help="local permitted JSON archive")
+    backfill.add_argument("--symbol")
+    backfill.add_argument("--from", dest="inclusive_start")
+    backfill.add_argument("--to", dest="exclusive_end")
+    backfill.add_argument("--expected-sha256")
     opts = parser.parse_args(args)
     try:
         if opts.command == "serve-check":
@@ -114,7 +125,19 @@ def main(args: list[str] | None = None) -> int:
         if opts.command == "data" and opts.data_command == "audit":
             print(json.dumps(readiness_report(load_catalog(opts.registry)), sort_keys=True))
             return 0
-    except (ConfigError, RegistryError) as exc:
+        if opts.command == "data" and opts.data_command == "backfill":
+            result = preview_backfill(
+                load_catalog(opts.registry),
+                opts.source,
+                opts.input,
+                symbol=opts.symbol,
+                expected_sha256=opts.expected_sha256,
+                inclusive_start=opts.inclusive_start,
+                exclusive_end=opts.exclusive_end,
+            )
+            print(json.dumps(result, sort_keys=True))
+            return 0
+    except (ConfigError, RegistryError, ArchiveError) as exc:
         print(f"deepnull: {exc}", file=sys.stderr)
         return 2
     except (SQLAlchemyError, ValueError):
