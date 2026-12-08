@@ -2455,7 +2455,7 @@
         "type": "object"
       },
       "SourceId": {
-        "pattern": "^(fixture:)?[a-z][a-z0-9-]{0,47}$",
+        "pattern": "^(?:(?:fixture:)?[a-z][a-z0-9-]{0,47}|fixture:archive-demo:v1)$",
         "type": "string"
       },
       "SourceItem": {

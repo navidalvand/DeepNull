@@ -359,6 +359,9 @@ def test_asgi_factory_loads_optional_registry_once_and_never_in_fixture(
         return startup_reader(path)
 
     monkeypatch.setattr(main, "load_source_port", counted)
+    monkeypatch.setattr(
+        "deepnull.api.sources.read_source_health", lambda _engine, *, fixture_mode: ()
+    )
     monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "false")
     with TestClient(main.app_from_env()) as client:
         assert client.get("/v1/sources", headers=HEADERS).json()["items"]

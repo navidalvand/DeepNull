@@ -162,7 +162,8 @@ services:
                 AND NOT (NOT a.is_grantable AND n.nspname='public' AND (
                   (r.rolname='deepnull_api' AND c.relkind='v' AND a.privilege_type='SELECT'
                     AND c.relname IN ('api_fixture_latest','api_schema_status','api_fixture_forecast_ledger',
-                      'api_fixture_series_sources','api_fixture_series_points','api_fixture_series_bars'))
+                      'api_fixture_series_sources','api_fixture_series_points','api_fixture_series_bars',
+                      'api_source_admissions'))
                   OR (r.rolname='deepnull_worker' AND (
                     (a.privilege_type='SELECT' AND c.relname IN ('assets','sources','source_groups',
                       'source_symbols','market_observations','ingest_runs','source_watermarks',

@@ -14,7 +14,7 @@ from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
-SCHEMA_REVISION: Final = "p09_0008"
+SCHEMA_REVISION: Final = "p09_0009"
 FIXTURE_SOURCE: Final = "fixture:p01"
 
 # Deliberately ancient, synthetic QA points. They cannot represent today's market.
@@ -116,6 +116,7 @@ def _is_api_connection_ready(conn: Connection, *, fixture_mode: bool) -> bool:
         AND NOT EXISTS (SELECT source_id FROM public.api_fixture_series_sources WHERE false)
         AND NOT EXISTS (SELECT event_at,price FROM public.api_fixture_series_points WHERE false)
         AND NOT EXISTS (SELECT starts_at,open_price FROM public.api_fixture_series_bars WHERE false)
+        AND NOT EXISTS (SELECT source_id,asset_ids FROM public.api_source_admissions WHERE false)
         AND NOT EXISTS (
           SELECT FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
           WHERE n.nspname IN ('public','deepnull_private','deepnull_job_api')
@@ -125,7 +126,8 @@ def _is_api_connection_ready(conn: Connection, *, fixture_mode: bool) -> bool:
                 has_sequence_privilege(current_user,c.oid,'USAGE,SELECT,UPDATE')
               WHEN n.nspname='public' AND c.relname IN (
                 'api_fixture_latest','api_schema_status','api_fixture_forecast_ledger',
-                'api_fixture_series_sources','api_fixture_series_points','api_fixture_series_bars') THEN
+                'api_fixture_series_sources','api_fixture_series_points','api_fixture_series_bars',
+                'api_source_admissions') THEN
                 has_table_privilege(current_user,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                 OR has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')
                 OR has_table_privilege(current_user,c.oid,'SELECT WITH GRANT OPTION')

@@ -69,6 +69,7 @@ from deepnull.api.sources import (
     SourceFilter,
     SourceReadPort,
     Sources,
+    database_source_port,
     load_source_port,
     source_response,
 )
@@ -513,10 +514,11 @@ def app_from_env() -> FastAPI:
             raise ValueError(key_error)
         cursor_codec = CursorCodec(key=decoded_key)
     registry = os.environ.get("DEEPNULL_SOURCE_REGISTRY")
-    source_reader = (
-        load_source_port(Path(registry)) if registry and not settings.fixture_mode else None
-    )
+    catalog = load_source_port(Path(registry)) if registry and not settings.fixture_mode else None
     engine = make_engine(settings.database_url.get_secret_value())
+    source_reader = database_source_port(
+        engine, fixture_mode=settings.fixture_mode, catalog=catalog
+    )
 
     def ready() -> bool:
         return is_api_ready(engine, fixture_mode=settings.fixture_mode)

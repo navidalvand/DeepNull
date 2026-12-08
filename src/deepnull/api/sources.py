@@ -6,13 +6,17 @@ from pathlib import Path
 from typing import Annotated, Final, Literal, Self
 
 from pydantic import AwareDatetime, ConfigDict, Field, model_validator
+from sqlalchemy import Engine
 
 from deepnull.api.schemas import DTO, DataMode, Envelope
 from deepnull.collectors.registry import LoadedCatalog, RegistryError, Rights, load_catalog
 from deepnull.domain.assets import Asset
+from deepnull.storage.source_health import read_source_health
 
 _MAX_SOURCES: Final = 60
-type SourceId = Annotated[str, Field(pattern=r"^(fixture:)?[a-z][a-z0-9-]{0,47}$")]
+type SourceId = Annotated[
+    str, Field(pattern=r"^(?:(?:fixture:)?[a-z][a-z0-9-]{0,47}|fixture:archive-demo:v1)$")
+]
 type Assets = Annotated[tuple[Asset, ...], Field(min_length=1, max_length=4)]
 type Admission = Literal["NOT_ADMITTED", "CONFIGURED_ONLY", "ADMITTED", "FIXTURE_ONLY"]
 type RightsVisibility = Rights | Literal["FIXTURE"]
@@ -156,6 +160,27 @@ def load_source_port(path: Path) -> SourceReadPort:
         return catalog_source_port(load_catalog(path))
     except RegistryError:
         raise ValueError("Unable to load source-health registry") from None
+
+
+def database_source_port(
+    engine: Engine, *, fixture_mode: bool, catalog: SourceReadPort | None = None
+) -> SourceReadPort:
+    """Combine static descriptions with the database's qualified admission, never telemetry."""
+    configured = catalog() if not fixture_mode and catalog is not None else ()
+
+    def read() -> tuple[SourceReadRecord, ...]:
+        admitted = {
+            row.source_id: SourceReadRecord(
+                source_id=row.source_id,
+                assets=row.assets,
+                admission=row.admission,
+                rights=row.rights,
+            )
+            for row in read_source_health(engine, fixture_mode=fixture_mode)
+        }
+        return (*admitted.values(), *(row for row in configured if row.source_id not in admitted))
+
+    return read
 
 
 def _utc(value: datetime | None) -> datetime | None:
