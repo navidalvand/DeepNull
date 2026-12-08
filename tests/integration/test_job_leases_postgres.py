@@ -34,6 +34,7 @@ from deepnull.storage.jobs import (
     is_lease_loss,
     scheduler_connection,
 )
+from deepnull.storage.postgres import SCHEMA_REVISION
 
 pytestmark = pytest.mark.integration
 _ROOT = Path(__file__).resolve().parents[2]
@@ -45,10 +46,43 @@ def _config(conn: Connection) -> Config:
     return config
 
 
+def _attest_test_login(conn: Connection, role: str) -> None:
+    name = conn.engine.url.database
+    if os.getenv("DEEPNULL_PROFILE") != "test" or not re.fullmatch(
+        r"deepnull_test(?:_[a-z0-9_]+)?", name or ""
+    ):
+        pytest.fail(
+            "Job lease integration requires the test profile and a disposable database name"
+        )
+    trusted: bool = conn.execute(
+        text("""
+          SELECT db.datname=:db AND session_user=:role AND current_user=session_user
+             AND pg_catalog.pg_get_userbyid(db.datdba)='deepnull_migrate'
+             AND r.rolcanlogin AND NOT (
+               r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication
+               OR r.rolbypassrls OR r.rolinherit
+             ) AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid)
+          FROM pg_catalog.pg_database db
+          JOIN pg_catalog.pg_roles r ON r.rolname=session_user
+          WHERE db.datname=pg_catalog.current_database()
+        """),
+        {"db": name, "role": role},
+    ).scalar_one()
+    if trusted is not True:
+        pytest.fail("Job lease integration requires an attested disposable DB and dedicated login")
+
+
+def _require_fixture_profile(conn: Connection) -> None:
+    if conn.execute(text("SELECT public.dn_fixture_db()")).scalar_one() is not True:
+        pytest.fail("Job lease integration requires the physical fixture database profile")
+
+
 @contextmanager
 def _rollback(engine: Engine) -> Iterator[Connection]:
     with engine.connect() as conn, conn.begin() as txn:
         try:
+            _attest_test_login(conn, "deepnull_migrate")
+            _require_fixture_profile(conn)
             yield conn
         finally:
             txn.rollback()
@@ -70,6 +104,7 @@ def databases() -> Iterator[tuple[Engine, Engine, Engine]]:
         or any(
             url.database != admin_url.database
             or url.host not in ("db", "127.0.0.1", "::1", "localhost")
+            or (url.host, url.port or 5432) != (admin_url.host, admin_url.port or 5432)
             for url in (admin_url, worker_url, api_url)
         )
         or [u.username for u in (admin_url, worker_url, api_url)]
@@ -78,12 +113,23 @@ def databases() -> Iterator[tuple[Engine, Engine, Engine]]:
         pytest.fail("Use only a disposable fixture database with three dedicated logins")
     admin, worker, api = (make_engine(url) for url in (admin_url, worker_url, api_url))
     try:
+        for engine, role in ((worker, "deepnull_worker"), (api, "deepnull_api")):
+            with engine.connect() as conn:
+                _attest_test_login(conn, role)
         with admin.begin() as conn:
-            assert conn.execute(
-                text("SELECT current_database()=:db AND public.dn_fixture_db()"),
-                {"db": admin_url.database},
-            ).scalar_one()
+            _attest_test_login(conn, "deepnull_migrate")
+            # The physical-mode helper is installed by the first migration;
+            # a blank database must pass the catalog/role checks instead.
+            if conn.execute(
+                text("SELECT pg_catalog.to_regprocedure('public.dn_fixture_db()') IS NOT NULL")
+            ).scalar_one():
+                _require_fixture_profile(conn)
             command.upgrade(_config(conn), "head")
+            _require_fixture_profile(conn)
+            if conn.execute(
+                text("SELECT version_num FROM public.alembic_version")
+            ).scalars().all() != [SCHEMA_REVISION]:
+                pytest.fail("Job lease integration requires the expected Alembic head")
         yield admin, worker, api
     finally:
         for engine in (admin, worker, api):
@@ -458,6 +504,8 @@ def test_database_caps_active_queue_but_retains_idempotent_and_missed_records(
         # Keep the capacity regression order-independent in the disposable
         # shared test database. Touch only this UUID prefix's synthetic jobs.
         with admin.begin() as conn:
+            _attest_test_login(conn, "deepnull_migrate")
+            _require_fixture_profile(conn)
             conn.execute(
                 text("""
                 UPDATE deepnull_private.job_runs
