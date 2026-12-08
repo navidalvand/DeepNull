@@ -158,6 +158,7 @@ def write_fixture_dataset(root: Path, code_commit: str) -> DatasetArtifact:
                     label=LabelRecord(
                         target_at=origin.target_at,
                         actual_target_at=outcome.target.event_at,
+                        label_available_at=outcome.checked_at,
                         direction=outcome.direction,
                         log_return=float(outcome.log_return),
                         horizon_error_us=outcome.horizon_error // timedelta(microseconds=1),

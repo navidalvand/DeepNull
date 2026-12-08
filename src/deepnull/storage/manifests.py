@@ -166,7 +166,7 @@ class FileEntry(_ManifestModel):
 
 
 class DatasetManifest(_ManifestModel):
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     parquet_writer: Version
     provenance: DatasetProvenance
     features: Annotated[tuple[FeatureField, ...], Field(min_length=1, max_length=MAX_FEATURES)]

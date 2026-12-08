@@ -24,8 +24,15 @@ from deepnull.storage.manifests import (
     FeatureField,
     FrozenSplit,
     SourceProvenance,
+    canonical_json,
 )
-from deepnull.storage.parquet import FeatureRecord, LabelRecord, verify_dataset, write_dataset
+from deepnull.storage.parquet import (
+    FeatureRecord,
+    LabelRecord,
+    read_verified_dataset,
+    verify_dataset,
+    write_dataset,
+)
 
 _T = datetime(2000, 1, 1, 8, tzinfo=UTC)
 _H = timedelta(hours=1)
@@ -85,6 +92,7 @@ def _row(origin: datetime, *, label: bool = True) -> FeatureRecord:
         label=LabelRecord(
             target_at=origin + _H,
             actual_target_at=origin + _H + timedelta(microseconds=5),
+            label_available_at=origin + _H + timedelta(minutes=5),
             direction=Direction.UP,
             log_return=0.004,
             horizon_error_us=5,
@@ -252,7 +260,7 @@ def test_refuse_remapping_fixture_into_authentic_namespace(tmp_path: Path) -> No
     fake.parent.mkdir(0o700)
     original.rename(fake)
     with pytest.raises(ArtifactError, match="different data mode"):
-        verify_dataset(tmp_path, mode=DataMode.AUTHENTIC, dataset_id=article.dataset_id)
+        read_verified_dataset(tmp_path, mode=DataMode.AUTHENTIC, dataset_id=article.dataset_id)
     with pytest.raises(ArtifactError, match="source provenance"):
         write_dataset(
             tmp_path,
@@ -388,8 +396,6 @@ def test_rehashed_parquet_still_rejects_noncanonical_order(tmp_path: Path) -> No
     _ml()
     import polars as pl
 
-    from deepnull.storage.manifests import canonical_json
-
     artifact = write_dataset(
         tmp_path, provenance=_provenance(), fields=_FIELDS, rows=(_row(_T), _row(_T + _H))
     )
@@ -427,3 +433,182 @@ def test_same_names_do_not_allow_symlink_or_hardlink(tmp_path: Path) -> None:
     os.link(external, original)
     with pytest.raises(ArtifactError, match="permissions"):
         verify_dataset(tmp_path, mode=DataMode.FIXTURE, dataset_id=artifact.dataset_id)
+
+
+def test_checked_read_preserves_revision_availability_and_reuses_loaded_bytes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ml()
+    import polars as pl
+
+    row = _row(_T)
+    assert row.label is not None
+    eastern = timezone(timedelta(hours=3, minutes=30))
+    exact = row.label.label_available_at + timedelta(microseconds=123)
+    artifact = write_dataset(
+        tmp_path,
+        provenance=_provenance(),
+        fields=_FIELDS,
+        rows=(
+            replace(row, label=replace(row.label, label_available_at=exact.astimezone(eastern))),
+        ),
+    )
+    shifted = write_dataset(
+        tmp_path,
+        provenance=_provenance(),
+        fields=_FIELDS,
+        rows=(
+            replace(row, label=replace(row.label, label_available_at=exact + timedelta(seconds=1))),
+        ),
+    )
+    assert artifact.manifest.feature_file == shifted.manifest.feature_file
+    assert artifact.manifest.label_file != shifted.manifest.label_file
+    assert artifact.dataset_id != shifted.dataset_id
+    opened: list[str] = []
+    original_read = pl.read_parquet
+
+    def track(source: object, *args: object, **kwargs: object) -> pl.DataFrame:
+        opened.append("read")
+        return original_read(source, *args, **kwargs)
+
+    monkeypatch.setattr(pl, "read_parquet", track)
+    checked, rows = read_verified_dataset(
+        tmp_path, mode=DataMode.FIXTURE, dataset_id=artifact.dataset_id
+    )
+    assert checked == artifact
+    assert opened == ["read", "read"]
+    assert checked.manifest.format_version == 2
+    assert len(rows) == 1 and rows[0].label is not None
+    assert rows[0].label.label_available_at.tzinfo is UTC
+    assert rows[0].label.label_available_at == exact
+    assert rows[0].features == row.features
+    assert "label_available_at" not in rows[0].features
+    with pytest.raises(TypeError):
+        rows[0].features["gold_age"] = 12.0
+
+
+@pytest.mark.parametrize("offset_us", [-300_000_000, -1])
+def test_label_revision_cannot_predate_maturity(tmp_path: Path, offset_us: int) -> None:
+    _ml()
+    row = _row(_T)
+    assert row.label is not None
+    timestamp = row.label.label_available_at + timedelta(microseconds=offset_us)
+    invalid = replace(row, label=replace(row.label, label_available_at=timestamp))
+    with pytest.raises(ArtifactError, match="window matures"):
+        write_dataset(tmp_path, provenance=_provenance(), fields=_FIELDS, rows=(invalid,))
+    assert not list(tmp_path.iterdir())
+
+
+def test_label_availability_must_carry_timezone(tmp_path: Path) -> None:
+    _ml()
+    row = _row(_T)
+    assert row.label is not None
+    invalid = replace(
+        row,
+        label=replace(
+            row.label, label_available_at=row.label.label_available_at.replace(tzinfo=None)
+        ),
+    )
+    with pytest.raises(ArtifactError, match="valid timezone"):
+        write_dataset(tmp_path, provenance=_provenance(), fields=_FIELDS, rows=(invalid,))
+
+
+@pytest.mark.parametrize("embargo_seconds", [0, 3900])
+def test_exact_label_availability_at_purge_boundary_is_rejected(
+    tmp_path: Path,
+    embargo_seconds: int,
+) -> None:
+    _ml()
+    row = _row(_T)
+    assert row.label is not None
+    next_at = _T + 4 * _H
+    boundary = next_at - timedelta(seconds=embargo_seconds)
+    early = replace(
+        row, label=replace(row.label, label_available_at=boundary - timedelta(microseconds=1))
+    )
+    late = replace(row, label=replace(row.label, label_available_at=boundary))
+    dev = FrozenSplit(
+        name="dev",
+        starts_at=_T,
+        ends_at=_T + timedelta(minutes=30),
+        embargo_seconds=embargo_seconds,
+    )
+    holdout = FrozenSplit(name="holdout", starts_at=next_at, ends_at=next_at + _H)
+    training = write_dataset(
+        tmp_path,
+        provenance=_provenance(),
+        fields=_FIELDS,
+        rows=(early, _row(next_at)),
+        splits=(dev, holdout),
+    )
+    assert training.manifest.splits[0].labeled_rows == 1
+    # The target window matured nearly three hours before the split. Only this
+    # late corrected outcome's exact availability can make it ineligible.
+    with pytest.raises(ArtifactError, match="late label"):
+        write_dataset(
+            tmp_path,
+            provenance=_provenance(),
+            fields=_FIELDS,
+            rows=(late, _row(next_at)),
+            splits=(dev, holdout),
+        )
+
+
+def test_legacy_manifest_and_label_column_absence_fail_closed(tmp_path: Path) -> None:
+    _ml()
+    import polars as pl
+
+    artifact = write_dataset(tmp_path, provenance=_provenance(), fields=_FIELDS, rows=(_row(_T),))
+    path = tmp_path / artifact.relative_directory
+    manifest = json.loads((path / "manifest.json").read_bytes())
+
+    def republish_for_test(previous: Path) -> tuple[Path, str]:
+        raw = canonical_json(manifest)
+        json_path = previous / "manifest.json"
+        json_path.chmod(0o600)
+        json_path.write_bytes(raw)
+        json_path.chmod(0o400)
+        digest = hashlib.sha256(raw).hexdigest()
+        new_path = previous.with_name(f"dataset={digest}")
+        previous.rename(new_path)
+        return new_path, digest
+
+    manifest["format_version"] = 1
+    path, digest = republish_for_test(path)
+    with pytest.raises(ArtifactError, match="Invalid dataset manifest"):
+        read_verified_dataset(tmp_path, mode=DataMode.FIXTURE, dataset_id=digest)
+    labels = path / "labels.parquet"
+    frame = pl.read_parquet(labels).drop("label_available_at")
+    labels.chmod(0o600)
+    frame.write_parquet(labels)
+    blob = labels.read_bytes()
+    labels.chmod(0o400)
+    manifest["format_version"] = 2
+    manifest["label_file"]["sha256"] = hashlib.sha256(blob).hexdigest()
+    manifest["label_file"]["size_bytes"] = len(blob)
+    _, digest = republish_for_test(path)
+    with pytest.raises(ArtifactError, match="physical schema"):
+        read_verified_dataset(tmp_path, mode=DataMode.FIXTURE, dataset_id=digest)
+
+
+def test_checked_read_fails_if_descriptor_changes_during_decode(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ml()
+    import polars as pl
+
+    artifact = write_dataset(tmp_path, provenance=_provenance(), fields=_FIELDS, rows=(_row(_T),))
+    featured = tmp_path / artifact.relative_directory / "features.parquet"
+    original = pl.read_parquet
+
+    def change_file_metadata(source: object, *args: object, **kwargs: object) -> pl.DataFrame:
+        frame = original(source, *args, **kwargs)
+        meta = featured.stat()
+        os.utime(featured, ns=(meta.st_atime_ns, meta.st_mtime_ns + 1_000_000_000))
+        return frame
+
+    monkeypatch.setattr(pl, "read_parquet", change_file_metadata)
+    with pytest.raises(ArtifactError, match="changed during checked read"):
+        read_verified_dataset(tmp_path, mode=DataMode.FIXTURE, dataset_id=artifact.dataset_id)

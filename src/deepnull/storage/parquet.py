@@ -20,6 +20,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, BinaryIO, Final, Literal
 from uuid import uuid4
 
@@ -55,6 +56,7 @@ _LABEL_COLUMNS: Final = (
     "origin_utc",
     "target_at",
     "actual_target_at",
+    "label_available_at",
     "direction",
     "log_return",
     "horizon_error_us",
@@ -67,10 +69,15 @@ _HOUR: Final = timedelta(hours=1)
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LabelRecord:
-    """A mature, resolved outcome, never the source of a feature column."""
+    """A mature resolved revision, with the time this exact revision became known.
+
+    Use the frozen resolver's checked_at, never the market target event timestamp
+    or a later retrospective reconstruction of when it might have been known.
+    """
 
     target_at: datetime
     actual_target_at: datetime
+    label_available_at: datetime
     direction: Direction
     log_return: float
     horizon_error_us: int
@@ -245,6 +252,7 @@ def _label_values(
 ) -> tuple[object, ...]:
     target = utc(label.target_at)
     actual = utc(label.actual_target_at)
+    available = utc(label.label_available_at)
     if (
         target != origin + _HOUR
         or abs(_us(actual - target)) > tolerance * 1_000_000
@@ -258,10 +266,15 @@ def _label_values(
         or not _safe_id(label.target_payload_sha256)
     ):
         raise ArtifactError("Invalid resolved label horizon, schema or benchmark provenance")
+    if available < max(actual, target + timedelta(seconds=tolerance)):
+        raise ArtifactError(
+            "Resolved label is unavailable before the target/tolerance window matures"
+        )
     return (
         origin,
         target,
         actual,
+        available,
         label.direction.value,
         label.log_return,
         label.horizon_error_us,
@@ -282,7 +295,7 @@ class _Validated:
 def _splits(
     intervals: tuple[FrozenSplit, ...],
     origins: list[datetime],
-    targets: Mapping[datetime, datetime],
+    label_availability: Mapping[datetime, datetime],
     tolerance: int,
 ) -> tuple[SplitEntry, ...]:
     if len(intervals) > 24 or len({s.name for s in intervals}) != len(intervals):
@@ -294,17 +307,23 @@ def _splits(
         upper = bisect_left(origins, current.ends_at)
         if lower == upper:
             raise ArtifactError("A frozen split cannot claim an empty interval")
-        labels = [targets[origin] for origin in origins[lower:upper] if origin in targets]
+        labels = [
+            label_availability[origin]
+            for origin in origins[lower:upper]
+            if origin in label_availability
+        ]
         if i + 1 < len(ordered):
             next_start = ordered[i + 1].starts_at
             embargo = timedelta(seconds=current.embargo_seconds)
             if (
                 current.ends_at + embargo > next_start
                 or (embargo and current.embargo_seconds < 3600 + tolerance)
-                or any(target + timedelta(seconds=tolerance) >= next_start for target in labels)
+                # Every stored availability is at/after maturity, so this also
+                # covers the complete scheduled target/tolerance window.
+                or any(available >= next_start - embargo for available in labels)
             ):
                 raise ArtifactError(
-                    "Frozen split overlaps, violates embargo or leaks a target window"
+                    "Frozen split overlaps, violates embargo or leaks a target window or late label"
                 )
         entries.append(SplitEntry(interval=current, rows=upper - lower, labeled_rows=len(labels)))
     return tuple(entries)
@@ -328,7 +347,7 @@ def _prepare(
     targets = {source.source_id for source in provenance.sources if source.target_eligible}
     features: list[tuple[object, ...]] = []
     labels: list[tuple[object, ...]] = []
-    time_targets: dict[datetime, datetime] = {}
+    label_availability: dict[datetime, datetime] = {}
     origins: list[datetime] = []
     for origin, row in origin_rows:
         if origins and origin == origins[-1]:
@@ -340,8 +359,8 @@ def _prepare(
             labels.append(
                 _label_values(origin, row, row.label, targets, provenance.target_tolerance_seconds)
             )
-            time_targets[origin] = utc(row.label.target_at)
-    splits = _splits(intervals, origins, time_targets, provenance.target_tolerance_seconds)
+            label_availability[origin] = utc(row.label.label_available_at)
+    splits = _splits(intervals, origins, label_availability, provenance.target_tolerance_seconds)
     return _Validated(features, labels, origins, splits)
 
 
@@ -363,7 +382,18 @@ def _label_schema() -> dict[str, pl.DataType | type[pl.DataType]]:
     return dict(
         zip(
             _LABEL_COLUMNS,
-            (stamp, stamp, stamp, pl.String, pl.Float64, pl.Int64, pl.String, pl.String, pl.String),
+            (
+                stamp,
+                stamp,
+                stamp,
+                stamp,
+                pl.String,
+                pl.Float64,
+                pl.Int64,
+                pl.String,
+                pl.String,
+                pl.String,
+            ),
             strict=True,
         )
     )
@@ -396,6 +426,7 @@ def _read_frame(
     import polars as pl  # type: ignore[import-not-found, unused-ignore]
 
     with _read_file(fd, entry.path, size_cap=MAX_ARTIFACT_BYTES) as stream:
+        before = os.fstat(stream.fileno())
         if _fingerprint(stream) != (entry.sha256, entry.size_bytes):
             raise ArtifactError("Parquet artifact checksum or size mismatch")
         try:
@@ -408,12 +439,21 @@ def _read_frame(
             )
         except pl.exceptions.PolarsError as exc:
             raise ArtifactError("Parquet artifact could not be decoded") from exc
+        after = os.fstat(stream.fileno())
+        if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+            after.st_size,
+            after.st_mtime_ns,
+            after.st_ctime_ns,
+        ):
+            raise ArtifactError("Parquet artifact changed during checked read")
     if frame.height != entry.rows:
         raise ArtifactError("Parquet row count mismatch")
     return frame
 
 
-def _verify_fd(fd: int, *, mode: DataMode, dataset_id: str) -> DatasetManifest:
+def _verify_fd(
+    fd: int, *, mode: DataMode, dataset_id: str
+) -> tuple[DatasetManifest, tuple[FeatureRecord, ...]]:
     with _read_file(fd, _MANIFEST, size_cap=MAX_MANIFEST_BYTES) as stream:
         manifest = manifest_from_bytes(
             stream.read(MAX_MANIFEST_BYTES + 1), mode=mode, dataset_id=dataset_id
@@ -432,7 +472,18 @@ def _verify_fd(fd: int, *, mode: DataMode, dataset_id: str) -> DatasetManifest:
     )
     labels: dict[datetime, LabelRecord] = {}
     prior_label: datetime | None = None
-    for origin, at, actual, direction, result, error, source, base, observed in label_rows:
+    for (
+        origin,
+        at,
+        actual,
+        available,
+        direction,
+        result,
+        error,
+        source,
+        base,
+        observed,
+    ) in label_rows:
         origin = utc(origin)
         if prior_label is not None and prior_label >= origin:
             raise ArtifactError("Label origins must be strictly increasing")
@@ -442,8 +493,9 @@ def _verify_fd(fd: int, *, mode: DataMode, dataset_id: str) -> DatasetManifest:
         except ValueError as exc:
             raise ArtifactError("Invalid stored label direction") from exc
         labels[origin] = LabelRecord(
-            target_at=at,
-            actual_target_at=actual,
+            target_at=utc(at),
+            actual_target_at=utc(actual),
+            label_available_at=utc(available),
             direction=typed_direction,
             log_return=result,
             horizon_error_us=error,
@@ -466,8 +518,8 @@ def _verify_fd(fd: int, *, mode: DataMode, dataset_id: str) -> DatasetManifest:
             FeatureRecord(
                 origin_utc=origin,
                 mode=mode,
-                features=dict(
-                    zip((field.name for field in manifest.features), values, strict=True)
+                features=MappingProxyType(
+                    dict(zip((field.name for field in manifest.features), values, strict=True))
                 ),
                 snapshot_sha256=sha,
                 source_ids=tuple(sources),
@@ -488,11 +540,21 @@ def _verify_fd(fd: int, *, mode: DataMode, dataset_id: str) -> DatasetManifest:
         or verified.splits != manifest.splits
     ):
         raise ArtifactError("Manifest date or split bounds do not match Parquet")
-    return manifest
+    return manifest, tuple(rows)
 
 
-def verify_dataset(root: Path, *, mode: DataMode, dataset_id: str) -> DatasetArtifact:
-    """Verify a pinned digest, mode, permissions, bytes, schemas and causal splits."""
+def read_verified_dataset(
+    root: Path,
+    *,
+    mode: DataMode,
+    dataset_id: str,
+) -> tuple[DatasetArtifact, tuple[FeatureRecord, ...]]:
+    """Read pinned owner-produced Parquet from one checked set of descriptors.
+
+    This offline helper returns the selected immutable dataset, including any
+    label artifact, to a caller already authorized to read that local root.
+    A valid manifest does not authorize public export or source reuse.
+    """
     if not _safe_id(dataset_id):
         raise ArtifactError("Dataset ID must be a lowercase SHA-256 digest")
     try:
@@ -500,12 +562,18 @@ def verify_dataset(root: Path, *, mode: DataMode, dataset_id: str) -> DatasetArt
             _mode_dir(root, mode, create=False) as parent,
             _open_dir(parent, f"dataset={dataset_id}", create=False, private=True) as fd,
         ):
-            manifest = _verify_fd(fd, mode=mode, dataset_id=dataset_id)
+            manifest, rows = _verify_fd(fd, mode=mode, dataset_id=dataset_id)
     except ModuleNotFoundError as exc:
         raise ArtifactError("Verifying offline datasets requires the optional ml extra") from exc
     except OSError as exc:
         raise ArtifactError("Dataset directory or file is unavailable or unsafe") from exc
-    return DatasetArtifact(dataset_id, _directory(mode, dataset_id), manifest)
+    return DatasetArtifact(dataset_id, _directory(mode, dataset_id), manifest), rows
+
+
+def verify_dataset(root: Path, *, mode: DataMode, dataset_id: str) -> DatasetArtifact:
+    """Verify a pinned digest, mode, permissions, bytes, schemas and causal splits."""
+    artifact, _ = read_verified_dataset(root, mode=mode, dataset_id=dataset_id)
+    return artifact
 
 
 def write_dataset(
