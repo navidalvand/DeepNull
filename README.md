@@ -4,7 +4,7 @@ CPU-first probabilistic intelligence and forecasting platform for the Iranian go
 
 **Engineering preview, not a financial signal.** The default deployment runs in `COLLECT_ONLY` mode. No provider, trained model, or signal is approved. The offline fixture profile is explicitly synthetic and isolated; authentic mode does not silently substitute fixture quotes.
 
-The [V3 specification](docs/specifications/DeepNull_Master_Product_Engineering_Specification_v3.md) is authoritative; the [V2 roadmap](docs/specifications/DeepNull_Final_Engineering_Roadmap_v2.md) supplements it. See [task ledger](docs/task-ledger.md), [verification](docs/verification-report.md) and [blockers](docs/blockers.md).
+The [V3 specification](docs/specifications/DeepNull_Master_Product_Engineering_Specification_v3.md) is authoritative; the [V2 roadmap](docs/specifications/DeepNull_Final_Engineering_Roadmap_v2.md) supplements it. See [task ledger](docs/task-ledger.md), [verification](docs/verification-report.md) and [blockers](docs/blockers.md). The [data card](docs/data-card.md), [feature dictionary](docs/feature-dictionary.md) and [model card](docs/model-card.md) distinguish verified fixture behavior from blocked authentic use.
 
 ## Private development
 
