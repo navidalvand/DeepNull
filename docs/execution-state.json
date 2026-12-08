@@ -17,7 +17,7 @@
   },
   "blockers": [
     "Check exact hosted patched-image scan before G1 or main promotion",
-    "Approved authentic historical diamond: observed Iran gold and USD/XAU plus defensible availability not admitted",
+    "Authorized and aligned Iran gold, USD and XAU history with defensible availability is not admitted",
     "No owner production/publication approval"
   ],
   "next": "Check the finished dev CI run; promote only a passing exact commit to main, then fast-forward dev to work/p02-verified and verify its hosted suite. Wire authorized CLI append/resume with fixture data while G2 remains blocked; continue P03 causal dataset enforcement.",

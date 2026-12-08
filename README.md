@@ -28,3 +28,13 @@ make fixture-down
 ```
 
 Developer CLI commands available now: `deepnull --help`, `deepnull config-check`, `deepnull serve-check`, and `deepnull fixtures ingest`. This is not a finished product or approved release; additional CLI/API contracts are tracked in the ledger.
+
+## Archive preflight (research development)
+
+```sh
+uv run --locked deepnull sources probe --config configs/defaults.yaml
+uv run --locked deepnull data audit
+uv run --locked deepnull data backfill --source pricedb --input ./permitted-history.json --from 2023-08-15
+```
+
+These workflows report rights, provenance, coverage and input checks without writing market observations or starting background collection. The archive validator reads a user-supplied local file, reports metadata only, and does not establish historical first availability. The optional `sources probe --source standard-bullion --live` performs one bounded public check; it is not ingestion or source admission. It may fail closed when a deployment network does not allow access.
