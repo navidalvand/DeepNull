@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Push docs-only descendant of exact dd20546 to private dev; integrate independently reviewed worker fenced result/commit pair. Wait for bounded fixture news writer correction and disk-capacity review. Do not enable authentic feeds/forecast, promotion or shadow without evidence. Separate exact fixture soak still incomplete.",
+  "next": "Verify exact dev ed5b2ce hosted CI before any main fast-forward. Worker result/commit pair integrated locally, focused proof running. Verify port-local fixture news write/lock safety, disk guard and matched fixture news benchmark independently. Keep authentic gates disabled; elapsed fixture soak still incomplete.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Exact private main and current remote dev b3019f4 hosted green. Newer local dd20546: 1814 tests passed with signed PostgreSQL 17 and deployed reader-only default, hosted run pending push.",
-  "last_verified_push": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
+  "ci": "Private main b3019f4 hosted green. Exact remote dev ed5b2ce confirmed under navidalvand, own strict PostgreSQL 16/Docker CI run 48187890159 in progress.",
+  "last_verified_push": "ed5b2ceb18968903ab8ab01d82bbaf5fb344cbde",
   "last_integrated_test_commit": "dd20546cd20d9d70908bc32e91454b6090173e46",
   "test_count": 1814,
   "local_fixture_integration": "PASS",
@@ -79,9 +79,10 @@
     "Actual read-only PostgreSQL audit-sidecars command refuses an absent pointer before protected carrier read; complete local 1785 pass with read-only-default profile.",
     "Owner-only P05 fixture metadata diagnostic uses one read-only snapshot and exact historical recorded time, explicitly not past commit visibility; no real news reader or source retention grant.",
     "Strict read-only whole-bundle native marker/checksum verified on actual synthetic CatBoost bytes; no model loaded. Worker transaction candidate remains unmerged until its raw-result leak and deferred failure are corrected.",
-    "Exact dd20546: full 1814 pass; includes private owner news recorded snapshot, offline audit refusal and native byte inspection. Independently re-reviewed worker fenced value/commit corrections, pending integrated check."
+    "Exact dd20546: full 1814 pass; includes private owner news recorded snapshot, offline audit refusal and native byte inspection. Independently re-reviewed worker fenced value/commit corrections, pending integrated check.",
+    "Owner GitHub remote dev ed5b2ce, same code as local dd20546; exact GitHub verification started. Worker output/failure fencing added unregistered at 9ceb453 after independent review."
   ],
-  "local_checkpoint": "dd20546cd20d9d70908bc32e91454b6090173e46",
+  "local_checkpoint": "9ceb453b76831d9cd90a6532214bb0a38bb7f0a7",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48186102510",
   "test_skips": 0,
@@ -94,8 +95,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
-  "remote_dev": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
-  "last_progress_utc": "2026-12-08T23:33:39Z",
+  "remote_dev": "ed5b2ceb18968903ab8ab01d82bbaf5fb344cbde",
+  "last_progress_utc": "2026-12-08T23:34:20Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -103,5 +104,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb"
+  "remote_checkpoint": "ed5b2ceb18968903ab8ab01d82bbaf5fb344cbde"
 }
