@@ -12,10 +12,13 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Final, Literal
 
 from deepnull.clock import HORIZON, as_utc, utc_iso
 from deepnull.domain.forecast import Direction
+
+# Cap intake before sorting/materialization, including for a generator with no end.
+_MAX_ORIGINS: Final = 150_000
 
 
 def _canonical(value: object) -> bytes:
@@ -26,8 +29,19 @@ def _digest(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
 
 
+def _sequence_digest(rows: Iterable[object]) -> str:
+    # Hash a canonical JSON array in a single pass rather than materializing its serialization.
+    digest = hashlib.sha256(b"[")
+    for i, row in enumerate(rows):
+        if i:
+            digest.update(b",")
+        digest.update(_canonical(row))
+    digest.update(b"]")
+    return digest.hexdigest()
+
+
 def _origins_digest(origins: tuple[datetime, ...]) -> str:
-    return _digest(_canonical([utc_iso(origin) for origin in origins]))
+    return _sequence_digest(utc_iso(origin) for origin in origins)
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,7 +90,9 @@ class Partition:
             "late": self.late,
             "kept": len(self.origins),
             "last_to_boundary_us": (self.boundary - self.origins[-1]) // timedelta(microseconds=1),
-            "origins": [utc_iso(origin) for origin in self.origins],
+            "first_kept": utc_iso(self.origins[0]),
+            "last_kept": utc_iso(self.origins[-1]),
+            "kept_origins_sha256": _origins_digest(self.origins),
         }
 
 
@@ -102,6 +118,7 @@ class FrozenSplits:
     data_mode: Literal["FIXTURE", "AUTHENTIC"]
     policy: SplitPolicy
     origins_sha256: str
+    development_label_timing_sha256: str
     folds: tuple[Fold, ...]
     final_fit: Partition  # combine all eligible development rows only after dev model selection
     calibration: Partition
@@ -115,6 +132,7 @@ class FrozenSplits:
                 "dataset_sha256": self.dataset_sha256,
                 "data_mode": self.data_mode,
                 "eligible_origins_sha256": self.origins_sha256,
+                "pre_holdout_label_timing_sha256": self.development_label_timing_sha256,
                 "horizon_minutes": 60,
                 "class_order": [direction.value for direction in Direction],
                 "policy": asdict(self.policy),
@@ -162,7 +180,9 @@ def freeze_splits(
         raise ValueError("expected canonical dataset SHA-256")
     if data_mode not in ("FIXTURE", "AUTHENTIC"):
         raise ValueError("unknown dataset mode")
-    ordered = tuple(sorted(as_utc(t) for t in origins))
+    ordered = tuple(sorted(as_utc(t) for t in itertools.islice(origins, _MAX_ORIGINS + 1)))
+    if len(ordered) > _MAX_ORIGINS:
+        raise ValueError("eligible-origin count exceeds the snapshot row cap")
     if len(ordered) != len(set(ordered)):
         raise ValueError("duplicate eligible origin: expected one canonical target/grid snapshot")
     count = len(ordered)
@@ -206,6 +226,9 @@ def freeze_splits(
         data_mode,
         policy,
         _origins_digest(ordered),
+        _sequence_digest(
+            (utc_iso(t), utc_iso(known[t]) if t in known else None) for t in ordered[:hold]
+        ),
         folds,
         partition(0, cal),
         partition(cal, hold),

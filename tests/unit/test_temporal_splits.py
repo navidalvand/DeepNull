@@ -1,6 +1,7 @@
 """Synthetic timing metadata only: no market data, trained model or holdout evaluation."""
 
 import hashlib
+import itertools
 import json
 from collections.abc import Iterator, Mapping
 from dataclasses import FrozenInstanceError, replace
@@ -185,7 +186,11 @@ def test_irregular_grid_no_train_or_validation_dependency_crosses_its_boundary(
     ts = [BASE]
     for step in steps:
         ts.append(ts[-1] + step * MINUTE)
-    meta = {t: t + (65 + delays[i % len(delays)]) * MINUTE for i, t in enumerate(ts)}
+    # Keep a punctual anchor every seventh origin so *every* generated block has a
+    # nonempty solution, even if all other revisions arrive several hours late.
+    meta = {
+        t: t + (65 + (delays[i % len(delays)] if i % 7 else 0)) * MINUTE for i, t in enumerate(ts)
+    }
     policy = SplitPolicy(folds=3, embargo_minutes=embargo)
     plan = build(ts, meta, policy=policy)
     old: set[datetime] = set()
@@ -210,3 +215,27 @@ def test_irregular_grid_no_train_or_validation_dependency_crosses_its_boundary(
     ):
         assert all(t + embargo * MINUTE < p.boundary and meta[t] < p.boundary for t in p.origins)
         assert tuple(sorted(set(p.origins))) == p.origins
+
+
+def test_unchanged_membership_binds_revision_timing_without_holdout_access():
+    ts = grid(200)
+    meta = resolved(ts)
+    a = build(ts, meta)
+    b = build(ts, meta | {ts[0]: meta[ts[0]] + MINUTE})
+    assert a.folds == b.folds and a.calibration == b.calibration
+    assert a.development_label_timing_sha256 != b.development_label_timing_sha256
+    assert a.sha256 != b.sha256
+    # Manifest size tracks number of partitions rather than number of disclosed origin strings.
+    many = grid(5000, 5)
+    manifest = build(many, resolved(many)).manifest_bytes()
+    assert len(manifest) < 10_000
+
+
+def test_unbounded_input_is_stopped_before_any_label_lookup():
+    with pytest.raises(ValueError, match="row cap"):
+        freeze_splits(
+            itertools.repeat(BASE),
+            dataset_sha256=DATASET,
+            data_mode="FIXTURE",
+            label_available_at=GuardedMetadata(BASE, {}),
+        )
