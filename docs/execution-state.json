@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Push corrected exact dev, monitor strict hosted outcome before promotion; exact local 3ef5be5 passed 1715 and test-only ACL clarification was retested under deployed readonly default. Finish current protected offline sidecar/holdout authorization assembly and safe P05/workers only; meaningful actual data and approvals remain missing.",
+  "next": "Collect exact local 3b9f635 with the CI-like reader default and exact hosted 48184639538; only promote that safe SHA if hosted success. Continue private metadata-only news persistence, reviewed read-only registry evidence CLI, and lawful live-data barriers. No genuine provider admitted, forecast, release claim, or repeat of 24h soak.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Stable main 64fce1b passed exact Actions and stays unchanged. Dev ac54a6d hosted 48183174686 failed two test-only assertions due to Compose's real reader-only default, not an ACL grant; fail-closed code remains. Local correction 6e10469 passed all 12 receipt tests under the exact reader default and enforces 42501 for every underlying operation; next hosted verification needed.",
-  "last_verified_push": "61e0b31b1b5bce54998b0cb26796ea35da8c152e",
+  "ci": "Private main 64fce1b exact hosted green. Corrected private dev 3b9f635 verified owner attribution; strict hosted run 48184639538 and exact same-code local read-only-default regression in progress.",
+  "last_verified_push": "3b9f635ae57896e2da061babec8ff326094e4952",
   "last_integrated_test_commit": "3ef5be5539c0771cb089fc14c344b5820a76cb8d",
   "test_count": 1715,
   "local_fixture_integration": "PASS",
@@ -74,7 +74,7 @@
     "Strict metadata-only frozen split and current operator-pinned public signer enrollment are independently tested. No unapproved access or real signer enrollment; holdout writers still require original concrete inputs.",
     "Corrected hosted ACL assertion mismatch without role/default changes; genuine physical API default-read-only + exact lower-level ACL both acted. Complete local 1715 tests and exact targeted 12 cases passed."
   ],
-  "local_checkpoint": "61e0b31b1b5bce54998b0cb26796ea35da8c152e",
+  "local_checkpoint": "3b9f635ae57896e2da061babec8ff326094e4952",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48181479119",
   "test_skips": 0,
@@ -87,8 +87,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "64fce1b0a2e944663c816c189916f71e2bbe08e1",
-  "remote_dev": "ac54a6ded4c7f8a42615c4f3abf7a4cf86c4bb0c",
-  "last_progress_utc": "2026-12-08T23:13:38Z",
+  "remote_dev": "3b9f635ae57896e2da061babec8ff326094e4952",
+  "last_progress_utc": "2026-12-08T23:15:00Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -96,6 +96,6 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "61e0b31b1b5bce54998b0cb26796ea35da8c152e",
-  "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48183174686"
+  "remote_checkpoint": "3b9f635ae57896e2da061babec8ff326094e4952",
+  "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48184639538"
 }
