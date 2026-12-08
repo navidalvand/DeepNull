@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 import httpx
 from sqlalchemy.exc import SQLAlchemyError
 
+from deepnull.collectors.probe import public_probe
 from deepnull.collectors.registry import (
     RegistryError,
     load_catalog,
@@ -102,9 +103,13 @@ def main(args: list[str] | None = None) -> int:
             return _fixture_ingest()
         if opts.command == "sources" and opts.source_command == "probe":
             load_config(opts.config)
-            print(
-                json.dumps(source_report(load_catalog(opts.registry), opts.source), sort_keys=True)
+            catalog = load_catalog(opts.registry)
+            report = (
+                public_probe(catalog, opts.source, opts.registry)
+                if opts.live
+                else source_report(catalog, opts.source)
             )
+            print(json.dumps(report, sort_keys=True))
             return 0
         if opts.command == "data" and opts.data_command == "audit":
             print(json.dumps(readiness_report(load_catalog(opts.registry)), sort_keys=True))

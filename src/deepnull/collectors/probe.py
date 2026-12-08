@@ -9,10 +9,11 @@ import sys
 from datetime import UTC, datetime
 from hashlib import sha256
 from ipaddress import IPv4Address, IPv6Address, ip_address
+from pathlib import Path
 from time import monotonic
 from typing import Final
 
-from deepnull.collectors.registry import LoadedCatalog, RegistryError
+from deepnull.collectors.registry import LoadedCatalog, RegistryError, load_catalog
 
 _ID: Final = "standard-bullion"
 _HOST: Final = "standardbullion.com"
@@ -103,13 +104,18 @@ def _read_public_body() -> bytes:
         conn.close()
 
 
-def _bounded_capture() -> bytes:
-    # Per-socket timeouts cannot bound DNS resolution, HTTP headers, or chunk framing.
-    # Run this fixed one-shot worker under an end-to-end process deadline and reap it
-    # on timeout; this is only a local CLI diagnostic, never a request-path worker.
+def _bounded_capture(registry_path: Path, expected_hash: str) -> bytes:
+    # A process deadline covers DNS, HTTP headers, and body/chunk framing.
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "deepnull.collectors.probe"],
+            [
+                sys.executable,
+                "-m",
+                "deepnull.collectors.probe",
+                "--live-receipt",
+                str(registry_path),
+                expected_hash,
+            ],
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             timeout=_TIMEOUT_SECONDS + 1,
@@ -119,12 +125,12 @@ def _bounded_capture() -> bytes:
         raise RegistryError("public source exceeded the end-to-end probe deadline") from None
     except OSError:
         raise RegistryError("unable to start the bounded source diagnostic") from None
-    if result.returncode != 0 or len(result.stdout) > _MAX_BYTES:
-        raise RegistryError("bounded public source diagnostic did not return a valid response")
+    if result.returncode != 0 or len(result.stdout) > 4096:
+        raise RegistryError("bounded public source diagnostic did not return a valid receipt")
     return result.stdout
 
 
-def public_probe(catalog: LoadedCatalog, source_id: str | None) -> dict[str, object]:
+def _authorize(catalog: LoadedCatalog, source_id: str | None) -> None:
     record = next((s for s in catalog.content.sources if s.source_id == source_id), None)
     if (
         source_id != _ID
@@ -134,7 +140,9 @@ def public_probe(catalog: LoadedCatalog, source_id: str | None) -> dict[str, obj
         or _URL not in record.endpoints
     ):
         raise RegistryError("choose a source approved for a one-time public probe")
-    raw = _bounded_capture()
+
+
+def _receipt(catalog: LoadedCatalog, raw: bytes) -> dict[str, object]:
     try:
         obj: object = json.loads(raw)
     except (UnicodeError, ValueError, RecursionError):
@@ -163,13 +171,39 @@ def public_probe(catalog: LoadedCatalog, source_id: str | None) -> dict[str, obj
     }
 
 
-def _child_main() -> int:
+def public_probe(
+    catalog: LoadedCatalog, source_id: str | None, registry_path: Path
+) -> dict[str, object]:
+    _authorize(catalog, source_id)
     try:
-        sys.stdout.buffer.write(_read_public_body())
+        result: object = json.loads(_bounded_capture(registry_path, catalog.sha256))
+    except (UnicodeError, ValueError, RecursionError):
+        raise RegistryError("public source diagnostic returned a malformed receipt") from None
+    if (
+        not isinstance(result, dict)
+        or result.get("catalog_sha256") != catalog.sha256
+        or result.get("source_id") != _ID
+        or result.get("admitted") is not False
+        or result.get("network_attempted") is not True
+    ):
+        raise RegistryError("public source diagnostic failed receipt verification")
+    return dict(result)
+
+
+def _child_main(args: list[str]) -> int:
+    if len(args) != 3 or args[0] != "--live-receipt":
+        return 2
+    try:
+        catalog = load_catalog(Path(args[1]))
+        if catalog.sha256 != args[2]:
+            return 2
+        _authorize(catalog, _ID)
+        # Re-check policy in the child and expose only a bounded metadata receipt.
+        print(json.dumps(_receipt(catalog, _read_public_body()), sort_keys=True))
     except RegistryError:
         return 2
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(_child_main())
+    raise SystemExit(_child_main(sys.argv[1:]))
