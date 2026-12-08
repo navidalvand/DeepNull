@@ -243,6 +243,8 @@ services:
       DEEPNULL_FIXTURE_MODE: ${DEEPNULL_FIXTURE_MODE:-false}
       DEEPNULL_READ_TOKEN: ${DEEPNULL_READ_TOKEN:?run make bootstrap}
       DEEPNULL_OPS_TOKEN: ${DEEPNULL_OPS_TOKEN:?run make bootstrap}
+      DEEPNULL_CURSOR_KEY: ${DEEPNULL_CURSOR_KEY:-}
+      DEEPNULL_SOURCE_REGISTRY: /app/configs/sources.yaml
     command: [uvicorn, --factory, "deepnull.api.main:app_from_env", --host, "0.0.0.0", --port, "8000", --workers, "1", --no-access-log, --no-proxy-headers]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2).close()"]

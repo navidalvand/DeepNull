@@ -4,13 +4,13 @@ COMPOSE ?= docker compose
 UV ?= uv
 RUN := $(UV) run --offline --no-sync
 PG_IMAGE := deepnull-local-postgres:16-alpine3.25
-FIXTURE := DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true DEEPNULL_API_PORT=18000 $(COMPOSE) -p deepnull-fixture
+FIXTURE := DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true DEEPNULL_API_PORT=18000 DEEPNULL_DASHBOARD_PORT=18501 $(COMPOSE) -p deepnull-fixture
 CRITICAL := deepnull/domain/observations.py deepnull/domain/forecast.py deepnull/clock.py deepnull/features/labels.py deepnull/policy/quality.py
 PYTEST_FLAGS := -o cache_dir=/tmp/pytest-deepnull --cov=deepnull --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=80
 # Enforce line coverage independently of pytest-cov's combined line/branch score.
 COVERAGE_GATE := import json,sys; c=json.load(sys.stdin); s=c["totals"]; files=c["files"]; names=sys.argv[1:]; match=lambda n:[v["summary"] for k,v in files.items() if k.endswith(n)]; ok=lambda v,p:v["num_statements"]>0 and 100*v["covered_lines"]>=p*v["num_statements"]; bad=[n for n in names if len(match(n))!=1 or not ok(match(n)[0],90)]; print("Critical line coverage (90% each):", "FAIL "+", ".join(bad) if bad else "PASS"); sys.exit(bool(bad) or not ok(s,80))
 
-.PHONY: help bootstrap bootstrap-db initialize-secrets check check-static check-tests check-local-db check-container-db secrets audit up migrate down fixture-up fixture-down dashboard-up
+.PHONY: help bootstrap bootstrap-db initialize-secrets check check-static check-tests check-local-db check-container-db secrets audit up migrate down fixture-up fixture-down dashboard-up fixture-dashboard-up
 
 help:
 	@printf '%s\n' 'make bootstrap   Set up locked dependencies, local secrets and test image (requires uv, Python 3, Docker Engine 28+ with Compose v2).' \
@@ -20,11 +20,12 @@ help:
 	 'make migrate     Apply forward migrations; never implicitly downgrade.' \
 	 'make down        Stop services, preserving data volumes.' \
 	 'make fixture-up  Start isolated test API at 127.0.0.1:18000 with labeled fixture rows.' \
+	 'make fixture-dashboard-up  Add its isolated Persian dashboard at 127.0.0.1:18501.' \
 	 'make dashboard-up  Add optional API-only dashboard at 127.0.0.1:8501.'
 
 # Only generate credentials on first setup; do not overwrite or echo an existing .env.
 initialize-secrets:
-	@python3 -c 'import os,re,secrets,pathlib; p=pathlib.Path(".env"); t=pathlib.Path(".env.example").read_text(); t=re.sub(r"(?m)^(POSTGRES_PASSWORD|DEEPNULL_(?:MIGRATE_PASSWORD|WORKER_PASSWORD|API_PASSWORD|READ_TOKEN|OPS_TOKEN))=$$",lambda m:m[1]+"="+secrets.token_hex(32),t); f=None if p.exists() else os.fdopen(os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w"); f and f.write(t); f and f.close()'
+	@python3 -c 'import os,re,secrets,pathlib; p=pathlib.Path(".env"); t=pathlib.Path(".env.example").read_text(); t=re.sub(r"(?m)^(POSTGRES_PASSWORD|DEEPNULL_(?:MIGRATE_PASSWORD|WORKER_PASSWORD|API_PASSWORD|READ_TOKEN|OPS_TOKEN|CURSOR_KEY))=$$",lambda m:m[1]+"="+secrets.token_hex(32),t); f=None if p.exists() else os.fdopen(os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w"); f and f.write(t); f and f.close()'
 
 bootstrap: initialize-secrets
 	$(UV) sync --locked --all-extras --group dev
@@ -91,7 +92,10 @@ fixture-up: initialize-secrets
 	$(FIXTURE) run --rm --no-deps -e DEEPNULL_FIXTURE_MODE=true worker deepnull fixtures ingest
 
 fixture-down:
-	$(FIXTURE) down --remove-orphans
+	$(FIXTURE) --profile dashboard down --remove-orphans
+
+fixture-dashboard-up: fixture-up
+	$(FIXTURE) --profile dashboard up --build --detach --wait --wait-timeout 150 dashboard-ingress
 
 dashboard-up: up
 	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) --profile dashboard up --build --detach --wait --wait-timeout 150 dashboard-ingress
