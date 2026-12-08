@@ -8,6 +8,7 @@
 !migrations/**
 !configs/
 !configs/defaults.yaml
+!configs/sources.yaml
 !src/
 !src/**
 !tests/
