@@ -78,9 +78,16 @@ jobs:
 
       - name: Scan core image for known high/critical vulnerabilities
         run: |
-          mkdir -p "$RUNNER_TEMP/deepnull-scan"
-          docker save -o "$RUNNER_TEMP/deepnull-scan/image.tar" deepnull-local-core:0.1
-          docker run --rm --cap-drop ALL --security-opt=no-new-privileges \
-            -v "$RUNNER_TEMP/deepnull-scan:/scan:ro" \
+          umask 077
+          scan_dir="$(mktemp -d "$RUNNER_TEMP/deepnull-scan.XXXXXXXX")"
+          trap 'rm -rf "$scan_dir"' EXIT
+          # Let the runner own the private archive and run the scanner as that UID.
+          # Root with all Linux capabilities dropped cannot read a different UID's 0600 archive.
+          docker save deepnull-local-core:0.1 > "$scan_dir/image.tar"
+          test "$(stat -c %u:%g:%a "$scan_dir/image.tar")" = "$(id -u):$(id -g):600"
+          docker run --rm --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
+            --security-opt=no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
+            -v "$scan_dir:/scan:ro" \
             aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
-            image --disable-telemetry --input /scan/image.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+            --cache-dir /tmp/trivy-cache image --disable-telemetry --input /scan/image.tar \
+            --scanners vuln --severity HIGH,CRITICAL --exit-code 1
