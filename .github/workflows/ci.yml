@@ -31,7 +31,7 @@ jobs:
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
             -v "$GITHUB_WORKSPACE:/repo:ro" \
             zricethezav/gitleaks:v8.24.2@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 \
-            git --redact=100 --no-banner --log-opts="--all" /repo
+            git --redact=100 --no-banner --gitleaks-ignore-path=/repo/.gitleaksignore --log-opts="--all" /repo
 
       - name: Install pinned uv
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0

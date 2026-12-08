@@ -14,3 +14,7 @@ This is a living engineering record, not a penetration-test certification. P01 h
 | Backup/logging | private data, retained secrets, lost provenance | local secrets ignored and mode 0600 for generated .env; no default auth logs | production secret mounts, runbook, retention policy, restore and rotation tests pending |
 
 Do not forward provider credentials to users, telemetry or hosted news tools. Only add outbound hosts after an adapter and its rights and failure behavior are reviewed.
+
+## Exact historical false positive in the secret check
+
+Gitleaks 8.24.2 flagged the Python test argument assignment `holdout_access_id=wrong_access`, where the right side is a variable referencing a disposable synthetic reservation UUID, not a string or access credential. The repository records one exact historical commit/path/rule/line fingerprint in `.gitleaksignore`; no rule, directory, file, prefix or current token value is suppressed. Test source now calls it `wrong_id`. Keep the redacted all-history scan and nonzero exit gate. Recheck any new finding independently.

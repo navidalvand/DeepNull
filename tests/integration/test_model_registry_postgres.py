@@ -287,7 +287,7 @@ def test_exact_holdout_linkage_and_stale_lifecycle_edits(auth_db):
         c, frozen = _reg(conn, scope)
         assert read_pointer(conn, scope).paused
     access, review = _holdout(auth_db, c, frozen)
-    wrong_access, wrong_review = _holdout(
+    wrong_id, wrong_review = _holdout(
         auth_db,
         c,
         frozen,
@@ -301,7 +301,7 @@ def test_exact_holdout_linkage_and_stale_lifecycle_edits(auth_db):
         _refused(
             conn,
             lambda: persist_candidate(
-                conn, wrong_version, holdout_access_id=wrong_access, frozen_split=frozen
+                conn, wrong_version, holdout_access_id=wrong_id, frozen_split=frozen
             ),
             pattern="not bound",
         )  # matching receipt and report do not fix a mismatched split
