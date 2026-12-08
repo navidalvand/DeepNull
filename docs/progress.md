@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [64fce1b](https://github.com/navidalvand/DeepNull/commit/64fce1b0a2e944663c816c189916f71e2bbe08e1), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48181479119) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
+The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [3b9f635](https://github.com/navidalvand/DeepNull/commit/3b9f635ae57896e2da061babec8ff326094e4952), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48184639538) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -18,4 +18,4 @@ The open fixture history can now be seeded explicitly, and authentic history rem
 
 The native fixture-only replay uses pinned inputs and a distinct later synthetic cohort. It did not open holdout outcomes or create an active bundle. The local integration and newest hosted stages are recorded separately in the [verification report](verification-report.md).
 
-The stable snapshot includes bounded source admission, an optional offline receipt verifier and the above-fold gold quote fix. The [previous hosted check](https://github.com/navidalvand/DeepNull/actions/runs/48183174686) exposed a test-harness mismatch: the actual reader-only default rejected earlier than the separately expected ACL denial. The corrective [dev revision 3b9f635](https://github.com/navidalvand/DeepNull/commit/3b9f635ae57896e2da061babec8ff326094e4952) explicitly tests the underlying ACL without changing production privileges. Its [new exact hosted run](https://github.com/navidalvand/DeepNull/actions/runs/48184639538) is in progress.
+The stable snapshot includes bounded source admission, an optional offline receipt verifier and the above-fold gold quote fix. The [previous hosted check](https://github.com/navidalvand/DeepNull/actions/runs/48183174686) exposed a test-harness mismatch: the actual reader-only default rejected earlier than the separately expected ACL denial. The correction explicitly tests the underlying ACL without changing production privileges and passed both local and hosted verification. Stable now includes bounded fixture-only operator CSV, while newer private news metadata and offline audit are under verification.
