@@ -1475,3 +1475,118 @@ def test_fixture_evaluation_hides_bad_cohort_and_never_uses_dates_in_authentic_m
     assert not app.exception and not app.toggle and not app.table
     assert requests == [{"limit": "10"}, {"limit": "10"}, _OLD_EVAL_QUERY, {"limit": "10"}]
     assert "گروه ارزیابی: نمونهٔ توسعه" in _values(app, "text")
+
+
+_OLD_SERIES_QUERY = {
+    "asset": _GOLD.value,
+    "from": "2000-01-01T00:00:00Z",
+    "to": "2000-01-01T06:00:00Z",
+    "grid": "native",
+    "limit": "240",
+}
+
+
+def _old_series_response(request: httpx.Request) -> dict[str, Any]:
+    params = dict(request.url.params)
+    assert params == _OLD_SERIES_QUERY
+    first = datetime(2000, 1, 1, 4, tzinfo=UTC)
+    second = first + timedelta(minutes=59, seconds=48)
+    return market_series(
+        SeriesQuery.model_validate(params),
+        cutoff=_NOW + timedelta(seconds=1),
+        data_mode="FIXTURE",
+        port=lambda _: SeriesProjection(
+            status="AVAILABLE",
+            source_id="fixture:p01",
+            items=(
+                SeriesPoint(
+                    kind="QUOTE", event_at=first, available_at=first, price="100000.1250000000"
+                ),
+                SeriesPoint(
+                    kind="QUOTE", event_at=second, available_at=second, price="100405.5000000000"
+                ),
+            ),
+        ),
+    ).model_dump(mode="json", by_alias=True)
+
+
+def test_old_fixture_chart_is_explicit_and_preserves_returned_quote_points(
+    offline: Callable[..., Any],
+) -> None:
+    requests: list[dict[str, str]] = []
+
+    def fixture_series(request: httpx.Request) -> dict[str, Any]:
+        params = dict(request.url.params)
+        requests.append(params)
+        if params == _OLD_SERIES_QUERY:
+            return _old_series_response(request)
+        return _series_response(
+            request,
+            projection=SeriesProjection(
+                status="NO_OBSERVATIONS",
+                source_id="fixture:p01",
+            ),
+        )
+
+    offline(
+        {_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _SERIES: fixture_series}
+    )
+    app = _select(_start(), _SERIES_VIEW)
+    assert not app.exception and len(requests) == 1 and requests[0]["to"] == utc_iso(_NOW)
+    assert not _chart_elements(app)
+    assert not app.toggle(key="series_old_fixture").value
+    app.toggle(key="series_old_fixture").set_value(True).run()
+    assert not app.exception and requests == [requests[0], requests[0], _OLD_SERIES_QUERY]
+    assert any("نه قیمت فعلی یا واقعی" in value for value in _values(app, "caption"))
+    assert any("بازار واقعی مربوط نیست" in value for value in _values(app, "warning"))
+    assert "2000-01-01 03:30:00+03:30" in _values(app, "code")
+    assert "2000-01-01 09:30:00+03:30" in _values(app, "code")
+    assert app.table[0].value["قیمت"].tolist() == [
+        "100,000.1250000000 IRR_PER_GRAM",
+        "100,405.5000000000 IRR_PER_GRAM",
+    ]
+    assert app.table[0].value["نوع مشاهده"].tolist() == ["نرخ اعلامی", "نرخ اعلامی"]
+    assert json.loads(_chart_elements(app)[0].proto.spec)["encoding"]["x"]["scale"]["domain"] == [
+        0,
+        360,
+    ]
+
+
+def test_old_fixture_chart_refuses_a_mixed_response_and_never_uses_old_dates_in_authentic(
+    offline: Callable[..., Any],
+) -> None:
+    requests: list[dict[str, str]] = []
+
+    def inconsistent_series(request: httpx.Request) -> dict[str, Any]:
+        params = dict(request.url.params)
+        requests.append(params)
+        if params == _OLD_SERIES_QUERY:
+            mismatched = _old_series_response(request)
+            mismatched["data_mode"] = "AUTHENTIC"
+            return mismatched
+        fixture = len(requests) < 4
+        return _series_response(
+            request, fixture=fixture, projection=SeriesProjection(status="NO_ADMITTED_SOURCE")
+        )
+
+    offline(
+        {
+            _STATUS: [
+                _status(fixture=True),
+                _status(fixture=True),
+                _status(fixture=True),
+                _status(),
+            ],
+            _MARKET: _market(fixture=True),
+            _SERIES: inconsistent_series,
+        }
+    )
+    app = _select(_start(), _SERIES_VIEW)
+    app.toggle(key="series_old_fixture").set_value(True).run()
+    assert not app.exception and not _chart_elements(app) and not app.table
+    assert any(
+        "منشأ یا بازهٔ نمودار قدیمی آزمایشی تأیید نشد" in msg for msg in _values(app, "warning")
+    )
+    app.button[0].click().run()
+    assert not app.exception and not app.toggle and not _chart_elements(app)
+    assert requests == [requests[0], requests[0], _OLD_SERIES_QUERY, requests[0]]

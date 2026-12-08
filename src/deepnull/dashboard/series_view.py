@@ -1,7 +1,7 @@
 """Private market chart and exact observation table, never client interpolation."""
 
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Final, Protocol
 
@@ -25,6 +25,10 @@ from deepnull.domain.assets import Asset, Unit, canonical_unit
 SERIES_VIEW: Final = "نمودار بازار"
 _LIMIT: Final = 240
 _HOURS: Final = (6, 1, 24)
+_OLD_FIXTURE_WINDOW: Final = (
+    datetime(2000, 1, 1, tzinfo=UTC),
+    datetime(2000, 1, 1, 6, tzinfo=UTC),
+)
 _GRIDS: tuple[Grid, ...] = ("native", "30", "60")
 _GRIDS_FA: Mapping[Grid, str] = {
     "native": "مشاهدات خام",
@@ -257,6 +261,38 @@ def render_series(
     if not _valid_series(series, status, query):
         st.warning("منشأ، زمان یا وضعیت دادهٔ نمودار تأیید نشد؛ قیمت‌ها نمایش داده نمی‌شوند.")
         return
+    if (
+        series.data_mode == "FIXTURE"
+        and asset is Asset.GOLD_18K_IRR_PER_GRAM
+        and grid == "native"
+        and end >= _OLD_FIXTURE_WINDOW[1]
+        and st.toggle(
+            "نمایش نمودار قدیمی آزمایشی",
+            key="series_old_fixture",
+            help="فقط مشاهدات خام آزمایشی طلای ۱۸ عیار در بازهٔ ثابتِ ۱ ژانویهٔ ۲۰۰۰.",
+        )
+    ):
+        old_start, old_end = _OLD_FIXTURE_WINDOW
+        old_params = {
+            **params,
+            "from": utc_iso(old_start),
+            "to": utc_iso(old_end),
+            "grid": "native",
+        }
+        old_query = SeriesQuery.model_validate(old_params)
+        old = reader(client, path, PointSeries, params=old_params)
+        if old is None:
+            st.warning("نمودار قدیمی آزمایشی در دسترس نیست.")
+            return
+        if (
+            old.data_mode != "FIXTURE"
+            or old.server_time < series.server_time
+            or not _valid_series(old, status, old_query)
+        ):
+            st.warning("منشأ یا بازهٔ نمودار قدیمی آزمایشی تأیید نشد.")
+            return
+        series = old
+        st.caption("این بازه فقط نمونهٔ قدیمیِ مشاهدات خام آزمایشی است، نه قیمت فعلی یا واقعی.")
     time_field("ابتدای بازه به وقت تهران", series.from_at)
     time_field("انتهای بازه به وقت تهران", series.to_at)
     if series.status != "AVAILABLE":
