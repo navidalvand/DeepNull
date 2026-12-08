@@ -76,18 +76,30 @@ jobs:
       - name: Audit locked dependencies against current advisories
         run: make audit
 
-      - name: Scan core image for known high/critical vulnerabilities
+      - name: Scan deployed images for known high/critical vulnerabilities
         run: |
+          set -eu
           umask 077
           scan_dir="$(mktemp -d "$RUNNER_TEMP/deepnull-scan.XXXXXXXX")"
           trap 'rm -rf "$scan_dir"' EXIT
-          # Let the runner own the private archive and run the scanner as that UID.
-          # Root with all Linux capabilities dropped cannot read a different UID's 0600 archive.
-          docker save deepnull-local-core:0.1 > "$scan_dir/image.tar"
-          test "$(stat -c %u:%g:%a "$scan_dir/image.tar")" = "$(id -u):$(id -g):600"
-          docker run --rm --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
-            --security-opt=no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
-            -v "$scan_dir:/scan:ro" \
-            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
-            --cache-dir /tmp/trivy-cache image --disable-telemetry --input /scan/image.tar \
-            --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+          mkdir "$scan_dir/cache"
+          docker compose --profile dashboard build dashboard
+          # Runner-owned archive and cache; scanner runs as that UID with no capabilities.
+          # Reuse a single advisory cache and archive slot; check all images even if one fails.
+          status=0
+          for image in deepnull-local-core:0.1 deepnull-local-postgres:16-alpine3.25 \
+            deepnull-local-dashboard:0.1 \
+            haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61
+          do
+            echo "Scanning $image"
+            image_id="$(docker image inspect --format '{{.Id}}' "$image")"
+            docker save "$image_id" > "$scan_dir/image.tar"
+            test "$(stat -c %u:%g:%a "$scan_dir/image.tar")" = "$(id -u):$(id -g):600"
+            docker run --rm --user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
+              --security-opt=no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
+              -v "$scan_dir/image.tar:/scan/image.tar:ro" -v "$scan_dir/cache:/trivy-cache" \
+              aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+              --cache-dir /trivy-cache image --disable-telemetry --input /scan/image.tar \
+              --scanners vuln --severity HIGH,CRITICAL --exit-code 1 || status=1
+          done
+          exit "$status"

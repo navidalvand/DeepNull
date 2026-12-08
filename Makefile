@@ -3,7 +3,7 @@ SHELL := /bin/sh
 COMPOSE ?= docker compose
 UV ?= uv
 RUN := $(UV) run --offline --no-sync
-PG_IMAGE := postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+PG_IMAGE := deepnull-local-postgres:16-alpine3.25
 FIXTURE := DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true DEEPNULL_API_PORT=18000 $(COMPOSE) -p deepnull-fixture
 CRITICAL := deepnull/domain/observations.py deepnull/domain/forecast.py deepnull/clock.py
 PYTEST_FLAGS := -o cache_dir=/tmp/pytest-deepnull --cov=deepnull --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=80
@@ -32,8 +32,7 @@ bootstrap: initialize-secrets
 
 bootstrap-db: initialize-secrets
 	$(COMPOSE) --profile checks config --quiet
-	$(COMPOSE) pull db
-	$(COMPOSE) --profile checks build checks
+	$(COMPOSE) --profile checks build db checks
 
 secrets:
 	@set -eu; found=$$(git ls-files -- '.env' '.env.*' '**/.env' '**/.env.*' '*.pem' '*.key' 'secrets/**' ':!.env.example' ':!**/.env.example'); \
@@ -79,7 +78,7 @@ up: initialize-secrets
 	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) up --build --detach --wait --wait-timeout 150 db worker api-ingress
 
 migrate: initialize-secrets
-	$(COMPOSE) build migrate
+	$(COMPOSE) build db migrate
 	$(COMPOSE) up --detach --wait --wait-timeout 90 db
 	$(COMPOSE) run --rm --no-deps db-roles
 	$(COMPOSE) run --rm --no-deps migrate

@@ -1,6 +1,16 @@
 # Named production stages never contain test fixtures, development tools or Git history.
 # Manifest-list digests verified against Docker Hub / GHCR. Refresh only after CI.
 FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
+# The deploy path always starts as UID 70. Remove the unused root-to-user
+# helper to eliminate its vulnerable Go dependencies, not suppress findings.
+FROM postgres:16-alpine3.25@sha256:8b1bbf3ac5d470303d7527c747efb286ceda32b3eded14a0af0f5be860c1f8c6 AS database
+USER 0:0
+RUN test -x /usr/local/bin/gosu \
+ && rm /usr/local/bin/gosu \
+ && test "$(id -u postgres):$(id -g postgres)" = "70:70" \
+ && test -r "$(pg_config --sharedir)/extension/btree_gist.control"
+USER 70:70
+
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS python-base
 # Noble's patched system CPython keeps wheel ABI compatibility with CPython 3.12.
 # Pull current Ubuntu security fixes at build time; keep dpkg's full inventory for

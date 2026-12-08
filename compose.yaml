@@ -1,7 +1,5 @@
 name: deepnull
 
-x-postgres-image: &postgres-image postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
-
 x-sandbox: &sandbox
   read_only: true
   cap_drop: [ALL]
@@ -12,6 +10,14 @@ x-sandbox: &sandbox
   logging:
     driver: json-file
     options: {max-size: "10m", max-file: "3"}
+
+x-postgres: &postgres
+  <<: *sandbox
+  build: {context: ".", target: database}
+  image: deepnull-local-postgres:16-alpine3.25
+  pull_policy: never
+  user: "70:70"
+  networks: [database]
 
 x-core: &core
   <<: *sandbox
@@ -66,19 +72,19 @@ x-migrator-env: &migrator-env
 
 services:
   db:
-    <<: *sandbox
-    image: *postgres-image
-    user: postgres
+    <<: *postgres
     environment:
       POSTGRES_DB: ${DEEPNULL_DB_NAME:-deepnull}
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make bootstrap}
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=peer"
     command: ["postgres", "-c", "max_connections=60", "-c", "shared_buffers=128MB"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    # Do not mount the previous Debian/glibc cluster into this Alpine image.
+    # Preserve the old volume; existing data needs a verified logical dump/restore.
+    volumes: [pgdata_alpine:/var/lib/postgresql/data]
     tmpfs:
       - /tmp:size=64m,mode=1777,nosuid,nodev
-      - /var/run/postgresql:size=8m,uid=999,gid=999,mode=3775,nosuid,nodev
+      - /var/run/postgresql:size=8m,uid=70,gid=70,mode=3775,nosuid,nodev
     networks: [database]
     healthcheck:
       test: ["CMD-SHELL", 'pg_isready -q -h 127.0.0.1 -U postgres -d "$$POSTGRES_DB"']
@@ -94,9 +100,7 @@ services:
   # Login separation is an explicit, idempotent bootstrap job, not application code.
   # psql variable quoting preserves SQL/data boundaries. No submitted SQL or passwords echoed.
   db-roles:
-    <<: *sandbox
-    image: *postgres-image
-    user: postgres
+    <<: *postgres
     depends_on: {db: {condition: service_healthy}}
     networks: [database]
     environment:
@@ -291,6 +295,6 @@ networks:
   api_clients: {internal: true}
 
 volumes:
-  pgdata:
+  pgdata_alpine:
   rawdata:
   artifacts:
