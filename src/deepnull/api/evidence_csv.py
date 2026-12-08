@@ -3,17 +3,19 @@
 import csv
 import io
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import islice
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
-from deepnull.api.forecast_history import ForecastReadRecord
-from deepnull.api.schemas import DataMode
+from deepnull.api.forecast_history import ForecastReadRecord, Identifier, UTCQuery
+from deepnull.api.schemas import DTO, DataMode
 from deepnull.clock import as_utc, utc_iso
+from deepnull.domain.forecast import ForecastStatus
 
 MAX_EXPORT_ROWS = 10_000
 _MAX_BYTES = 16_000_000
@@ -50,6 +52,14 @@ class ExportRefused(ValueError):
     """Fixed diagnostic. Never expose a row or entitlement payload in errors."""
 
 
+class ExportQuery(DTO):
+    from_at: UTCQuery = Field(alias="from")
+    to_at: UTCQuery = Field(alias="to")
+    model: Identifier | None = None
+    status: ForecastStatus | None = None
+    limit: Annotated[int, Field(ge=1, le=MAX_EXPORT_ROWS)] = MAX_EXPORT_ROWS
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ExportGrant:
     """Trusted entitlement projection for this exact stored record and revision.
@@ -68,6 +78,39 @@ class ExportGrant:
 class ExportRow:
     record: ForecastReadRecord
     grant: ExportGrant
+
+
+type ExportReadPort = Callable[[ExportQuery, DataMode, datetime], Iterable[ExportRow]]
+
+
+def validate_range(start: datetime, stop: datetime, now: datetime) -> None:
+    if not start < stop <= now or stop - start > timedelta(days=90):
+        raise ExportRefused("invalid evidence export range")
+
+
+def export_from_port(
+    port: ExportReadPort, query: ExportQuery, *, data_mode: DataMode, cutoff: datetime
+) -> bytes:
+    """A server-injected port must bind permits to the exact returned row and revision."""
+
+    def matching() -> Iterable[ExportRow]:
+        for row in port(query, data_mode, cutoff):
+            if (
+                not isinstance(row, ExportRow)
+                or (query.status is not None and row.record.forecast.status is not query.status)
+                or (query.model is not None and row.record.forecast.model_bundle != query.model)
+            ):
+                raise ExportRefused("evidence export row does not match the authorized selection")
+            yield row
+
+    return render_evidence_csv(
+        matching(),
+        data_mode=data_mode,
+        from_at=query.from_at,
+        to_at=query.to_at,
+        server_time=cutoff,
+        limit=query.limit,
+    )
 
 
 def csv_text(value: str | None) -> str:
@@ -92,12 +135,11 @@ def render_evidence_csv(
 ) -> bytes:
     """All-or-nothing limits/rights; no truncation, live lookups, or raw source fields."""
     start, stop, now = map(as_utc, (from_at, to_at, server_time))
+    validate_range(start, stop, now)
     if (
         data_mode not in ("AUTHENTIC", "FIXTURE")
         or type(limit) is not int
         or not 1 <= limit <= MAX_EXPORT_ROWS
-        or not start < stop <= now
-        or stop - start > timedelta(days=90)
     ):
         raise ExportRefused("invalid evidence export range")
     buffer = io.StringIO(newline="")

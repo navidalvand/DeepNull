@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import unquote_to_bytes
 from uuid import UUID, uuid4
 
@@ -20,6 +20,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from deepnull.api.access import Access
 from deepnull.api.cursor import CursorCodec
+from deepnull.api.evidence_csv import (
+    ExportQuery,
+    ExportReadPort,
+    ExportRefused,
+    export_from_port,
+    validate_range,
+)
 from deepnull.api.forecast_history import (
     ForecastDetail,
     ForecastPage,
@@ -100,6 +107,7 @@ def create_app(
     source_reader: SourceReadPort | None = None,
     series_reader: SeriesReadPort | None = None,
     forecast_reader: ForecastReadPort | None = None,
+    export_reader: ExportReadPort | None = None,
     cursor_codec: CursorCodec | None = None,
     read_token: str | None = None,
     ops_token: str | None = None,
@@ -184,10 +192,10 @@ def create_app(
     def authenticated(
         request: Request,
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-    ) -> None:
+    ) -> Literal["read", "ops"]:
         if len(request.headers.getlist("authorization")) != 1:
             raise HTTPException(401, headers={"WWW-Authenticate": "Bearer"})
-        access.authorize(None if credentials is None else credentials.credentials)
+        return access.authorize(None if credentials is None else credentials.credentials)
 
     def check_ready() -> None:
         if fixture_mode and fixture_reader is None:
@@ -279,6 +287,43 @@ def create_app(
             )
         except Exception:
             raise HTTPException(503) from None
+
+    @protected.get(
+        "/v1/exports/forecasts.csv",
+        response_class=Response,
+        responses={
+            200: {"content": {"text/csv": {"schema": {"type": "string"}}}},
+            403: {"model": ErrorEnvelope},
+        },
+    )
+    def export_forecasts(
+        request: Request,
+        query: Annotated[ExportQuery, Query()],
+        scope: Annotated[Literal["read", "ops"], Depends(authenticated)],
+    ) -> Response:
+        if scope != "ops" or export_reader is None:
+            raise HTTPException(403)
+        if len(request.query_params) != len(request.query_params.multi_items()):
+            raise HTTPException(422)
+        check_ready()
+        cutoff = now()
+        try:
+            validate_range(query.from_at, query.to_at, cutoff)
+        except ExportRefused:
+            raise HTTPException(400) from None
+        try:
+            content = export_from_port(export_reader, query, data_mode=data_mode, cutoff=cutoff)
+        except ExportRefused:
+            raise HTTPException(403) from None
+        except Exception:
+            raise HTTPException(503) from None
+        return Response(
+            content,
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": 'attachment; filename="deepnull-forecast-evidence.csv"'
+            },
+        )
 
     @protected.get("/v1/forecasts")
     def archive_list(request: Request, query: Annotated[ForecastQuery, Query()]) -> ForecastPage:

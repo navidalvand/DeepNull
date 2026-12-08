@@ -122,3 +122,78 @@ def test_shadow_and_replay_are_never_exposed_even_with_grant() -> None:
         record = ForecastReadRecord(cohort=cohort, forecast=_record().forecast)
         with pytest.raises(ExportRefused, match="lawful"):
             _render((ExportRow(record, _grant()),), data_mode="AUTHENTIC")
+
+
+def test_http_export_requires_operator_scope_and_a_private_rights_port() -> None:
+    from fastapi.testclient import TestClient
+
+    from deepnull.api.main import create_app
+
+    opts = {
+        "from": "2026-10-04T09:00:00Z",
+        "to": "2026-10-04T11:00:00Z",
+    }
+    reader, operator = "a" * 32, "b" * 32
+    calls: list[object] = []
+
+    def port(query: object, mode: object, cutoff: object) -> tuple[ExportRow, ...]:
+        calls.append((query, mode, cutoff))
+        return (ExportRow(_record(), _grant()),)
+
+    app = create_app(
+        ready=lambda: True,
+        fixture_mode=True,
+        fixture_reader=lambda: (),
+        read_token=reader,
+        ops_token=operator,
+        export_reader=port,
+        clock=lambda: _T + 2 * _H,
+        requests_per_minute=1,
+    )
+    path = "/v1/exports/forecasts.csv"
+    with TestClient(app) as client:
+        assert client.get(path, params=opts).status_code == 401
+        r = client.get(path, params=opts, headers={"Authorization": "Bearer " + reader})
+        assert r.status_code == 403
+        assert calls == []
+        r = client.get(path, params=opts, headers={"Authorization": "Bearer " + operator})
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+        assert r.headers["cache-control"] == "no-store"
+        assert r.headers["content-disposition"].startswith("attachment;")
+        assert "FIXTURE,FIXTURE" in r.text and len(calls) == 1
+        assert (
+            client.get(
+                path, params=opts, headers={"Authorization": "Bearer " + operator}
+            ).status_code
+            == 429
+        )
+    with TestClient(create_app(ready=lambda: True, ops_token=operator)) as empty:
+        assert (
+            empty.get(
+                path, params=opts, headers={"Authorization": "Bearer " + operator}
+            ).status_code
+            == 403
+        )
+
+
+def test_http_export_refuses_wrong_range_or_unproven_model_filter() -> None:
+    from fastapi.testclient import TestClient
+
+    from deepnull.api.main import create_app
+
+    operator = "b" * 32
+    app = create_app(
+        ready=lambda: True,
+        fixture_mode=True,
+        fixture_reader=lambda: (),
+        ops_token=operator,
+        export_reader=lambda *_: (ExportRow(_record(), _grant()),),
+        clock=lambda: _T + 2 * _H,
+    )
+    path = "/v1/exports/forecasts.csv"
+    q = {"from": "2026-10-04T09:00:00Z", "to": "2026-10-04T11:00:00Z"}
+    headers = {"Authorization": "Bearer " + operator}
+    with TestClient(app) as client:
+        assert client.get(path, params={**q, "model": "wrong"}, headers=headers).status_code == 403
+        assert client.get(path, params={**q, "to": q["from"]}, headers=headers).status_code == 400
+        assert client.get(path, params={**q, "limit": 10001}, headers=headers).status_code == 422
