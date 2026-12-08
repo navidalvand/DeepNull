@@ -3,7 +3,6 @@
 import os
 from collections.abc import Mapping
 from datetime import datetime, timedelta
-from decimal import Decimal, InvalidOperation
 from typing import Final
 from urllib.parse import urlsplit
 
@@ -26,8 +25,11 @@ from deepnull.api.schemas import (
     MissingQuote,
 )
 from deepnull.api.sources import SourceItem, Sources
-from deepnull.clock import TEHRAN
-from deepnull.domain.assets import Asset, Unit, canonical_unit, irr_to_toman, positive_price
+from deepnull.dashboard.formatters import amount as _amount
+from deepnull.dashboard.formatters import tehran as _tehran
+from deepnull.dashboard.formatters import time_field as _time_field
+from deepnull.dashboard.series_view import SERIES_VIEW, render_series
+from deepnull.domain.assets import Asset, Unit
 from deepnull.domain.forecast import Direction, ForecastStatus
 
 _ASSET: Mapping[Asset, str] = {
@@ -35,11 +37,6 @@ _ASSET: Mapping[Asset, str] = {
     Asset.USD_IRR_FREE: "دلار بازار آزاد",
     Asset.XAUUSD_USD_PER_TROY_OZ: "اونس جهانی",
     Asset.USDT_IRR: "تتر",
-}
-_TOMAN: Mapping[Unit, Unit] = {
-    Unit.IRR_PER_GRAM: Unit.TMN_PER_GRAM,
-    Unit.IRR_PER_USD: Unit.TMN_PER_USD,
-    Unit.IRR_PER_USDT: Unit.TMN_PER_USDT,
 }
 _ADMISSION: Mapping[str, str] = {
     "NOT_ADMITTED": "پذیرفته نشده",
@@ -147,6 +144,7 @@ _RETRYABLE: Final = frozenset({502, 503, 504})
 _STYLE: Final = """
 <style>
 main, article { direction: rtl; text-align: start; }
+main h1, main h2, main h3 { direction: rtl; text-align: right !important; }
 pre, code { direction: ltr; text-align: left; unicode-bidi: isolate; }
 </style>
 """
@@ -204,18 +202,6 @@ def _read[D: DTO](
     return None
 
 
-def _tehran(when: datetime) -> str:
-    return when.astimezone(TEHRAN).isoformat(sep=" ")
-
-
-def _time_field(label: str, when: datetime | None) -> None:
-    st.caption(label)
-    if when is None:
-        st.text(_UNKNOWN)
-    else:
-        st.code(_tehran(when), language=None, wrap_lines=True)
-
-
 def _fixture_banner(*responses: Envelope | ForecastPage | None) -> None:
     if any(response is not None and response.data_mode == "FIXTURE" for response in responses):
         st.warning(_FIXTURE)
@@ -223,18 +209,6 @@ def _fixture_banner(*responses: Envelope | ForecastPage | None) -> None:
 
 def _cohorts_match(status: MarketStatus | None, response: Envelope | ForecastPage) -> bool:
     return status is None or status.data_mode == response.data_mode
-
-
-def _amount(raw: str, unit: Unit, asset: Asset, *, in_toman: bool) -> str:
-    if len(raw) > 48 or unit is not canonical_unit(asset):
-        raise ValueError("unexpected quote representation")
-    try:
-        value = positive_price(Decimal(raw))
-    except InvalidOperation:
-        raise ValueError("invalid Decimal price") from None
-    if in_toman and unit in _TOMAN:
-        value, unit = irr_to_toman(value), _TOMAN[unit]
-    return f"{value:,f} {unit.value}"
 
 
 def _render_quote(
@@ -621,7 +595,7 @@ def render() -> None:
     st.title("DeepNull")
     view = st.radio(
         "بخش داشبورد",
-        (_VIEW_MARKET, _VIEW_HISTORY, _VIEW_SOURCES, _VIEW_METHOD),
+        (_VIEW_MARKET, SERIES_VIEW, _VIEW_HISTORY, _VIEW_SOURCES, _VIEW_METHOD),
         key="dashboard_view",
     )
     if view == _VIEW_METHOD:
@@ -631,7 +605,9 @@ def render() -> None:
     try:
         with _private_client() as client:
             status = _read(client, "/v1/status", MarketStatus)
-            if view == _VIEW_HISTORY:
+            if view == SERIES_VIEW:
+                render_series(client, status, reader=_read, asset_labels=_ASSET)
+            elif view == _VIEW_HISTORY:
                 _history(client, status)
             elif view == _VIEW_SOURCES:
                 _sources(status, _read(client, "/v1/sources", Sources))
