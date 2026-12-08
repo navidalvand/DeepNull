@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,9 +55,9 @@ def chronological_split(
     if not validation_starts or any(x.utcoffset() is None for x in boundaries):
         raise ValueError("explicit aware validation, calibration and holdout boundaries required")
     times = tuple(x.astimezone(UTC) for x in boundaries)
-    if any(a >= b for a, b in zip(times, times[1:], strict=False)):
+    if any(a >= b for a, b in pairwise(times)):
         raise ValueError("boundaries must be strictly increasing")
-    if not origins or any(a.as_of >= b.as_of for a, b in zip(origins, origins[1:], strict=False)):
+    if not origins or any(a.as_of >= b.as_of for a, b in pairwise(origins)):
         raise ValueError("origins must be nonempty, unique and chronological")
     cal, hold = times[-2:]
     embargo = timedelta(hours=1) + tolerance
@@ -72,7 +73,7 @@ def chronological_split(
     if not development or not calibration or not holdout:
         raise ValueError("insufficient eligible origins for all three partitions")
     folds = []
-    for start, end in zip(times[:-2], times[1:-1], strict=True):
+    for start, end in pairwise(times[:-1]):
         train = tuple(i for i in development if before(origins[i], start))
         validation = tuple(
             i for i in development if start <= origins[i].as_of and before(origins[i], end)
