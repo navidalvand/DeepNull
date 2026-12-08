@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Push fully locally verified fixture metadata/offline audit checkpoint to private dev. Strict hosted CI still gates main. Continue independently reviewed protected registry operator entrypoint, licensed source gates, safe P05 projections and worker prerequisites; no genuine activation and no 24h pass before END.",
+  "next": "Wait for exact hosted b3019f4 before promotion. Independently review and locally verify protected read-only audit CLI and fixture as-of news reader when ready. Do not start provider workloads or infer actual evidence; the independent 24h soak remains incomplete.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Stable main 3b9f635 passed strict hosted 48184639538. Current defended P05/offline audit source passed 1758 local PostgreSQL tests; staged for new exact hosted CI.",
-  "last_verified_push": "3b9f635ae57896e2da061babec8ff326094e4952",
+  "ci": "Stable private main 3b9f635 passed exact hosted 48184639538. Owner-authored dev b3019f4 (1,758 verified local tests) has hosted run 48186102510 in progress.",
+  "last_verified_push": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
   "last_integrated_test_commit": "16fec089b49d9e93c8d6665e9c5647cae5e9f853",
   "test_count": 1758,
   "local_fixture_integration": "PASS",
@@ -76,7 +76,7 @@
     "Private P05 metadata-only fixture ledger integrated p05_0011: 119 focused signed PostgreSQL integration cases passed; AUTHENTIC news, raw content, runtime roles and read projection still not enabled.",
     "Protected offline audit wrapper integrated; 149 focused checks passed. Read-only snapshot and signed sidecars are composed, but genuine approvals/model/artifacts/live health and mutation remain disabled."
   ],
-  "local_checkpoint": "df6038adfe2f9c62fae3099ed10b7f57bbb42cd7",
+  "local_checkpoint": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48184639538",
   "test_skips": 0,
@@ -89,8 +89,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "3b9f635ae57896e2da061babec8ff326094e4952",
-  "remote_dev": "3b9f635ae57896e2da061babec8ff326094e4952",
-  "last_progress_utc": "2026-12-08T23:22:23Z",
+  "remote_dev": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
+  "last_progress_utc": "2026-12-08T23:22:55Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -98,5 +98,6 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "3b9f635ae57896e2da061babec8ff326094e4952"
+  "remote_checkpoint": "b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb",
+  "pending_ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48186102510"
 }
