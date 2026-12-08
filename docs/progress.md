@@ -1,9 +1,9 @@
 # Progress
 
-## P01 Foundation, verification in flight
+## P01 Foundation, hardened hosted gate passed
 
 - Private GitHub repository verified. `main` is stable and has not been promoted past unchecked code. `dev` contains the foundation plus the source registry and archive parsers. New pushes are attributed to the owner's GitHub account.
-- Full hosted Docker functional checks, secret history, real PostgreSQL, dependency audit and coverage passed on previous images. The Bookworm image gate identified upstream vulnerabilities; the patched Ubuntu Noble and nonroot PostgreSQL Alpine candidate images then passed local artifact preflights, without waivers. Current exact hosted images must pass the four-image check.
+- Full hosted Docker functional checks, secret history, real PostgreSQL, dependency audit and coverage passed on previous images. The Bookworm image gate identified upstream vulnerabilities; the patched Ubuntu Noble and nonroot PostgreSQL Alpine candidate images then passed local artifact preflights, without waivers. The final hardened images passed the hosted four-image check. The newer integrated code checkpoint requires its own CI before main promotion.
 - Python 3.12.16 locked full imports, clean remote clone, fixture/read separation, private API, Compose, and offline dashboard are implemented. The worker deliberately remains idle when no real source is admitted.
 
 ## P02 independent work, verified locally

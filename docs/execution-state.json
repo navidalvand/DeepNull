@@ -1,10 +1,10 @@
 {
-  "phase": "P01 security closure + independent P02",
+  "phase": "P02 source engineering",
   "publication_mode": "COLLECT_ONLY",
   "local_branch": "dev",
   "remote_verified": true,
   "gates": {
-    "G1": "BLOCKED",
+    "G1": "PASS",
     "G2": "BLOCKED",
     "G3": "BLOCKED",
     "G4": "BLOCKED",
@@ -20,11 +20,11 @@
     "Authorized and aligned Iran gold, USD and XAU history with defensible availability is not admitted",
     "No owner production/publication approval"
   ],
-  "next": "Check the finished dev CI run; promote only a passing exact commit to main, then fast-forward dev to work/p02-verified and verify its hosted suite. Wire authorized CLI append/resume with fixture data while G2 remains blocked; continue P03 causal dataset enforcement.",
+  "next": "Verify the newest dev CI that includes the hardened admission migration and private probe fix before promoting to main. Complete authorized archive apply/resume and continue P03 independently with clearly separated fixture data.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "hosted full runtime image scan pending",
+  "ci": "hosted hardened runtime gate passed; exact newer integrated dev checkpoint CI required before main",
   "last_verified_push": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
   "last_integrated_test_commit": "54164fb",
   "test_count": 191,
@@ -42,5 +42,7 @@
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "test_skips": 0,
   "combined_coverage_percent": 88.76,
-  "auth_ingest_guard_local": "PASS"
+  "auth_ingest_guard_local": "PASS",
+  "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
+  "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4"
 }
