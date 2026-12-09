@@ -38,9 +38,11 @@ with httpx.Client(base_url="http://127.0.0.1:18000", timeout=3.0, trust_env=Fals
     assert status["data_mode"] == "FIXTURE" and status["mode"] == "COLLECT_ONLY"
     latest = api.get("/v1/forecast/latest", headers=headers).raise_for_status().json()
     assert latest["forecast"] is None
-    page = api.get(
-        "/v1/forecasts", params={"from": from_at, "to": to_at}, headers=headers
-    ).raise_for_status().json()
+    page = (
+        api.get("/v1/forecasts", params={"from": from_at, "to": to_at}, headers=headers)
+        .raise_for_status()
+        .json()
+    )
     states = sorted(item["outcome_state"] for item in page["items"])
     assert states == ["PENDING", "RESOLVED", "UNRESOLVED"]
     print(*states)

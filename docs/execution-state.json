@@ -21,11 +21,11 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Recheck hosted de5c13e exact before stable promotion or dev replacement. Continue independent fixture causal lifecycle and bounded news cluster proposals in isolated branches, no automatic onboarding/writing or production. Separate signed 24h fixture still running and has its own check. History/CSV 600s and native database-only restore/comparator scope passed; do not duplicate them. Authentic collection, approved model and publication remain off.",
+  "next": "Verify Markdown formatting and rerun combined signed native PG17 and fixture/API proofs on the corrected private descendant. Then submit exact corrected dev and checkpoint while keeping main unchanged until hosted passes. Isolated causal fixture end-to-end guard correction and nonadmitted news/FX preview work continue; no real collection or publication.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Main exact 12a3b6f hosted green (48190656058) and private. Dev exact de5c13e verified from owner-author GitHub, strict hosted run 48191841261 in progress. Source 296704f fully signed native 2,096 pass with two actual fixture/empty authentic checks.",
+  "ci": "Private main still exact hosted-green 12a3b6f (48190656058). Exact de5c13e dev 48191841261 failed before integration because one new Markdown Python fence was not Ruff-formatted. Corrected docs-only with no production or scope change. New exact local suite/hosted check required.",
   "last_verified_push": "de5c13ecc7f0f4597924d72d799cd8616c50330c",
   "last_integrated_test_commit": "296704f756acb64040413d92bfad737d59c1fa24",
   "test_count": 2096,
@@ -112,7 +112,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "12a3b6f4ae4fb851ee55d74445299edd83e7e7d5",
   "remote_dev": "de5c13ecc7f0f4597924d72d799cd8616c50330c",
-  "last_progress_utc": "2026-12-09T00:00:57Z",
+  "last_progress_utc": "2026-12-09T00:02:54Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
