@@ -21,14 +21,14 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Finish exact protected native and hosted checks for the offline fixture soak consistency validator. Independent disposable exact lease phase in review; no generic type claim or runtime callback. Real 24h witness still incomplete.",
+  "next": "Verify corrected checks-only image copy in hosted CI, including new real exact fixture lease. The previous audit hosted failed at collection; main stays on verified 08bee7a until a full corrected run passes. No live handlers or authentic changes.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main/dev/checkpoint 08bee7a, exact candidate hosted 48213726869 completed green (2,601/92.65%, physical fixture deploy and security). Separate main run 48215309803 was in progress at first observation.",
-  "last_verified_push": "08bee7a3ec0cbfc4780ec005595963017e0a6142",
-  "last_integrated_test_commit": "2249f9aa4dfc30b19f5f8d3c2b5c2397f4b5ee79",
-  "test_count": 2601,
+  "ci": "Private main 08bee7a exact hosted 48213726869 and 48215309803 green. Private dev/checkpoint 529a55e exact 48216722217 failed collection because checks image omitted new offline test tool. Correction verified in staged local copy; new hosted run still pending.",
+  "last_verified_push": "529a55edcb89382e9dcd480b9fa9fffb4aa5a20d",
+  "last_integrated_test_commit": "0350eaeaf7bdc8d7dceff1eb50c6ec75b7fecd5f",
+  "test_count": 2747,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
   "g1_local_test_status": "PASS",
@@ -163,13 +163,18 @@
     "Private dev/work verified at owner commit 08bee7a3ec0cbfc4780ec005595963017e0a6142; local 6664ab4b482415ca4f51bc505ff384478af033b0 and remote 08bee7a3ec0cbfc4780ec005595963017e0a6142 are byte-identical Git tree 12440f8a4fb258c8e1436d694dbe0042f565b3e7, not identical commit IDs. Fresh 2,601 protected/native tests and static/secret scans passed before push; ordinary fixture preview main unchanged pending exact hosted result.",
     "Exact owner private 08bee7a passed hosted 48213726869 (2,601/92.65%, real PostgreSQL 16, authentic mode isolation, ordinary and opt-in evaluation Docker, dependency/image scans). Stable main compare-and-fast-forward observed under navidalvand.",
     "DN-035 bounded pinned offline soak auditor checks JSONL chronology, rows and recomputes the footer. Existing real smoke pin exits 0; actual 164-of-1,440 witness without END exits 1. Independent adversarial tests exposed impossible bunched timing, mid-read interruption and status mismatches, corrected with regressions. No restart or new elapsed or production claim.",
-    "DN-030 exact lease cannot be safely layered over generic type-only SQL. Narrow exact disposable queue schema/ACL prerequisite in a separate worktree. No authentic grants, arbitrary job, runtime dispatch or release."
+    "DN-030 exact lease cannot be safely layered over generic type-only SQL. Narrow exact disposable queue schema/ACL prerequisite in a separate worktree. No authentic grants, arbitrary job, runtime dispatch or release.",
+    "Exact secondary private main 08bee7a hosted 48215309803 completed success: 2,601 tests, 92.65%, ordinary and evaluation Docker, empty authentic, locked advisories and image scan.",
+    "Fresh exact signed native 7c336b7 with pinned offline evidence auditor passed 2,655/no skips/92.65% and five critical gates plus separate authentic TCP; exact static and redacted history clean. Private dev/checkpoint 529a55e owner-authored+committed, tree c8749c20472703b9664f2b410aef88ee86997af0 identical to 7c336b7. Exact 48216722217 started, stable main unchanged.",
+    "Local 3dcff5f integrates p09_0014 exact disposable fixture lease; separate source fb148ab 28 real PG cases, independent 6360e3e 115 real queue and unit cases, independent populated upgrade/downgrade. No normal/authentic runtime grants, generic claim, handler or forecast; exact integrated run pending.",
+    "Fresh exact integrated p09_0014 fixture lease 0350eae: 2,747/no skips/92.68%, signed PG17.12 and protected GNU Make4.3, five critical gates and actual separate empty authentic TCP; SHA 01c001433a12250685a32277f755e8d68acc8c5b944c35d9751bd2edb5f9c307.",
+    "Exact 529a55e GitHub run 48216722217 failed early at PostgreSQL checks-image test collection: tools.audit_fixture_soak was omitted from the explicit Dockerfile and .dockerignore COPY sets. No hosted tests or later scans were credited. Checks-only 613327d copies offline auditor and the exact Compose payload the new fixture lease tests require. Staged local pre-fix module failure reproduced, corrected clean environment imports audit and 112 focused pass, exact static and history clean; real image evidence still pending."
   ],
   "local_checkpoint": "6664ab4b482415ca4f51bc505ff384478af033b0",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48213726869",
   "test_skips": 0,
-  "combined_coverage_percent": 92.65,
+  "combined_coverage_percent": 92.68,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
@@ -178,8 +183,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "08bee7a3ec0cbfc4780ec005595963017e0a6142",
-  "remote_dev": "08bee7a3ec0cbfc4780ec005595963017e0a6142",
-  "last_progress_utc": "2026-12-09T02:46:43Z",
+  "remote_dev": "529a55edcb89382e9dcd480b9fa9fffb4aa5a20d",
+  "last_progress_utc": "2026-12-09T03:00:29Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -187,5 +192,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "08bee7a3ec0cbfc4780ec005595963017e0a6142"
+  "remote_checkpoint": "529a55edcb89382e9dcd480b9fa9fffb4aa5a20d"
 }

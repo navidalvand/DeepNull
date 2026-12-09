@@ -180,11 +180,16 @@ services:
                   AND p.proowner=(SELECT oid FROM pg_roles WHERE rolname='deepnull_migrate')
                   AND n.nspowner=p.proowner
                   AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp']::text[]
-                  AND p.oid IN (
-                    to_regprocedure('deepnull_job_api.enqueue_job(uuid,text,text,timestamptz,timestamptz,integer)'),
-                    to_regprocedure('deepnull_job_api.claim_job(text,uuid,integer)'),
-                    to_regprocedure('deepnull_job_api.settle_job(uuid,uuid,bigint,text,text,integer)'),
-                    to_regprocedure('deepnull_job_api.reconcile_jobs(integer)'))
+                  AND (
+                    p.oid IN (
+                      to_regprocedure('deepnull_job_api.enqueue_job(uuid,text,text,timestamptz,timestamptz,integer)'),
+                      to_regprocedure('deepnull_job_api.claim_job(text,uuid,integer)'),
+                      to_regprocedure('deepnull_job_api.settle_job(uuid,uuid,bigint,text,text,integer)'),
+                      to_regprocedure('deepnull_job_api.reconcile_jobs(integer)'))
+                    OR (current_database()::text COLLATE "C" ~ '^deepnull_test_queue_[a-z0-9]'
+                      AND current_database()::text COLLATE "C" !~ '[^a-z0-9_]'
+                      AND p.oid=to_regprocedure('deepnull_job_api.claim_fixture_forecast_slot(uuid,text,timestamptz,timestamptz,uuid,integer)'))
+                  )
                   AND NOT has_function_privilege(r.oid,p.oid,'EXECUTE WITH GRANT OPTION')
                   AND NOT EXISTS (SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
                     WHERE a.grantee NOT IN (p.proowner,r.oid))

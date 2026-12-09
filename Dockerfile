@@ -82,10 +82,12 @@ COPY tools/load_read_api.py /app/tools/load_read_api.py
 COPY tools/load_fixture_history_export.py /app/tools/load_fixture_history_export.py
 COPY tools/release_source_manifest.py /app/tools/release_source_manifest.py
 COPY tools/soak_fixture.py /app/tools/soak_fixture.py
+COPY tools/audit_fixture_soak.py /app/tools/audit_fixture_soak.py
+COPY compose.yaml /app/compose.yaml
 COPY pyproject.toml /app/pyproject.toml
 COPY Makefile /app/Makefile
 ENV COVERAGE_FILE=/tmp/.coverage HYPOTHESIS_STORAGE_DIRECTORY=/tmp/hypothesis
-RUN python -c "import catboost, polars, sklearn"
+RUN python -c "from pathlib import Path; import catboost, polars, sklearn; import tools.audit_fixture_soak; assert Path('/app/compose.yaml').is_file()"
 # Use identical pytest and critical-coverage commands to the host without installing make in prod.
 # `checks` is never started by make up; DB schema is disposable.
 CMD ["python", "-m", "pytest", "-o", "cache_dir=/tmp/pytest-cache", "--cov=deepnull", "--cov-branch", "--cov-report=term-missing:skip-covered", "--cov-fail-under=80"]

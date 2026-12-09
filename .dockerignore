@@ -1,6 +1,7 @@
 # Explicit allowlist. No Git history, local envs, keys, data/artifacts or notebooks.
 **
 !Dockerfile
+!compose.yaml
 !pyproject.toml
 !uv.lock
 !alembic.ini
@@ -19,6 +20,7 @@
 !tools/load_fixture_history_export.py
 !tools/release_source_manifest.py
 !tools/soak_fixture.py
+!tools/audit_fixture_soak.py
 !Makefile
 **/__pycache__/
 **/*.py[cod]
