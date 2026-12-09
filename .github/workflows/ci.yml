@@ -57,10 +57,12 @@ jobs:
           make up
           uv run --offline --no-sync deepnull serve-check
           make migrate
-          make fixture-up
+          make fixture-check-local-docker
+          make fixture-archive
+          make fixture-dashboard-up
           uv run --offline --no-sync deepnull serve-check --url http://127.0.0.1:18000
           python3 - <<'PY'
-          import json, pathlib, urllib.request
+          import json, pathlib, urllib.parse, urllib.request
           token = next(line.partition("=")[2] for line in pathlib.Path(".env").read_text().splitlines() if line.startswith("DEEPNULL_READ_TOKEN="))
           for port, mode in [(8000, "AUTHENTIC"), (18000, "FIXTURE")]:
               origin = f"http://127.0.0.1:{port}"
@@ -73,6 +75,11 @@ jobs:
                   assert quotes and all(row.get("origin_kind") == "FIXTURE" for row in quotes)
               else:
                   assert not quotes, "unadmitted price in clean authentic profile"
+          query = urllib.parse.urlencode({"from": "2000-01-01T00:00:00Z", "to": "2000-01-01T06:00:00Z"})
+          req = urllib.request.Request(f"http://127.0.0.1:18000/v1/forecasts?{query}", headers={"Authorization": "Bearer " + token})
+          with urllib.request.urlopen(req, timeout=5) as response:
+              states = sorted(item["outcome_state"] for item in json.load(response)["items"])
+              assert states == ["PENDING", "RESOLVED", "UNRESOLVED"]
           PY
 
           # Only the disposable fixture stack receives one separately pinned synthetic report.

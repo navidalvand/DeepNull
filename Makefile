@@ -5,13 +5,13 @@ UV ?= uv
 # Evaluate user-selected runners only in the targets that actually use them.
 RUN = $(UV) run --offline --no-sync
 PG_IMAGE := deepnull-local-postgres:16-alpine3.25
-FIXTURE = DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true DEEPNULL_API_PORT=18000 DEEPNULL_DASHBOARD_PORT=18501 $(COMPOSE) -p deepnull-fixture
+override FIXTURE_TARGETS := fixture-up fixture-dashboard-up fixture-archive fixture-down fixture-check-local-docker fixture-evaluation-dashboard-up
 CRITICAL := deepnull/domain/observations.py deepnull/domain/forecast.py deepnull/clock.py deepnull/features/labels.py deepnull/policy/quality.py
 PYTEST_FLAGS := -o cache_dir=/tmp/pytest-deepnull --cov=deepnull --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=80
 # Enforce line coverage independently of pytest-cov's combined line/branch score.
 COVERAGE_GATE := import json,sys; c=json.load(sys.stdin); s=c["totals"]; files=c["files"]; names=sys.argv[1:]; match=lambda n:[v["summary"] for k,v in files.items() if k.endswith(n)]; ok=lambda v,p:v["num_statements"]>0 and 100*v["covered_lines"]>=p*v["num_statements"]; bad=[n for n in names if len(match(n))!=1 or not ok(match(n)[0],90)]; print("Critical line coverage (90% each):", "FAIL "+", ".join(bad) if bad else "PASS"); sys.exit(bool(bad) or not ok(s,80))
 
-.PHONY: help bootstrap bootstrap-db initialize-secrets check check-static check-tests check-local-db check-container-db secrets audit up migrate down fixture-up fixture-down dashboard-up fixture-dashboard-up fixture-evaluation-dashboard-up fixture-archive
+.PHONY: help bootstrap bootstrap-db initialize-secrets check check-static check-tests check-local-db check-container-db secrets audit up migrate down dashboard-up $(FIXTURE_TARGETS)
 
 help:
 	@printf '%s\n' 'make bootstrap   Set up locked dependencies, local secrets and test image (requires uv, Python 3, Docker Engine 28+ with Compose v2).' \
@@ -20,6 +20,7 @@ help:
 	 'make up          Start localhost-only collect-only API and worker with migrations.' \
 	 'make migrate     Apply forward migrations; never implicitly downgrade.' \
 	 'make down        Stop services, preserving data volumes.' \
+	 'make fixture-check-local-docker  Check the active Docker context before local fixture setup.' \
 	 'make fixture-up  Start isolated test API at 127.0.0.1:18000 with labeled fixture rows.' \
 	 'make fixture-dashboard-up  Add its isolated Persian dashboard at 127.0.0.1:18501.' \
 	 'make fixture-evaluation-dashboard-up  Start the fixture dashboard with one verified, explicitly pinned synthetic report.' \
@@ -90,15 +91,15 @@ migrate: initialize-secrets
 down:
 	$(COMPOSE) --profile dashboard down --remove-orphans
 
-fixture-up: initialize-secrets
-	$(FIXTURE) up --build --detach --wait --wait-timeout 150 api-ingress
-	$(FIXTURE) run --rm --no-deps -e DEEPNULL_FIXTURE_MODE=true worker deepnull fixtures ingest
-
-fixture-down:
-	$(FIXTURE) --profile dashboard down --remove-orphans
-
-fixture-dashboard-up: fixture-up
-	$(FIXTURE) --profile dashboard up --build --detach --wait --wait-timeout 150 dashboard-ingress
+# Fixture operations and their secret-initialization prerequisite do not use
+# caller-selected runners or expand caller-selected Compose arguments.
+$(FIXTURE_TARGETS): override SHELL := /bin/sh
+$(FIXTURE_TARGETS): override .SHELLFLAGS := -ec
+$(FIXTURE_TARGETS): override COMPOSE :=
+$(FIXTURE_TARGETS): override FIXTURE :=
+fixture-up fixture-dashboard-up fixture-archive: initialize-secrets
+fixture-up fixture-dashboard-up fixture-archive fixture-down fixture-check-local-docker:
+	@/bin/sh tools/fixture_local_compose.sh $@
 
 # Scope the inline preflight to this recipe only. No path, timestamp, or hash
 # from the environment is interpolated into shell code or a bind source.
@@ -166,42 +167,13 @@ endef
 
 # The protected target cannot use or expand caller-selected runner variables,
 # even if Make would otherwise export them. Ordinary targets keep their overrides.
-fixture-evaluation-dashboard-up: private override SHELL := /bin/sh
-fixture-evaluation-dashboard-up: private override .SHELLFLAGS := -ec
-fixture-evaluation-dashboard-up: private override COMPOSE :=
-fixture-evaluation-dashboard-up: private override FIXTURE :=
 fixture-evaluation-dashboard-up: private override FIXTURE_EVAL :=
 fixture-evaluation-dashboard-up: private override UV :=
 fixture-evaluation-dashboard-up: private override RUN :=
 fixture-evaluation-dashboard-up: private override export _DEEPNULL_FIXTURE_EVAL_PREFLIGHT := $(FIXTURE_EVAL_PREFLIGHT)
 fixture-evaluation-dashboard-up:
 	@uv run --offline --no-sync python -I -c "$$_DEEPNULL_FIXTURE_EVAL_PREFLIGHT"
-	@set -eu; export LC_ALL=C; \
-	 local_only() { printf '%s\n' 'Fixture evaluation requires a local Unix Docker context with no DOCKER_HOST or DOCKER_CONTEXT override.' >&2; exit 2; }; \
-	 [ -z "$${DOCKER_HOST+x}" ] && [ -z "$${DOCKER_CONTEXT+x}" ] || local_only; \
-	 context=$$(docker context show 2>/dev/null) || local_only; \
-	 case "$$context" in ''|[!a-zA-Z0-9]*|*[!a-zA-Z0-9_.-]*) local_only ;; esac; \
-	 [ "$${#context}" -le 64 ] || local_only; \
-	 endpoint=$$(docker context inspect --format '{{.Endpoints.docker.Host}}' "$$context" 2>/dev/null) || local_only; \
-	 case "$$endpoint" in unix:///*) socket=$${endpoint#unix://} ;; *) local_only ;; esac; \
-	 case "$$socket" in *[!a-zA-Z0-9_./-]*) local_only ;; esac; \
-	 [ "$${#socket}" -le 255 ] && [ -S "$$socket" ] || local_only; \
-	 repo=$$(pwd -P); \
-	 [ -f "$$repo/.env" ] && [ ! -L "$$repo/.env" ] || { printf '%s\n' 'Run make bootstrap to create the private .env first.' >&2; exit 2; }; \
-	 fixture_compose() { \
-	   PWD="$$repo" DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true \
-	     DEEPNULL_API_PORT=18000 DEEPNULL_DASHBOARD_PORT=18501 \
-	     docker --context "$$context" compose -p deepnull-fixture --project-directory "$$repo" \
-	       --env-file "$$repo/.env" -f "$$repo/compose.yaml" -f "$$repo/compose.fixture-evaluation.yaml" \
-	       --profile dashboard "$$@"; \
-	 }; \
-	 fixture_compose config --quiet; \
-	 fixture_compose up --build --detach --wait --wait-timeout 150 api-ingress; \
-	 fixture_compose run --rm --no-deps -e DEEPNULL_FIXTURE_MODE=true worker deepnull fixtures ingest; \
-	 fixture_compose up --build --detach --wait --wait-timeout 150 dashboard-ingress
-
-fixture-archive: fixture-up
-	$(FIXTURE) run --rm --no-deps -e DEEPNULL_FIXTURE_MODE=true migrate deepnull fixtures archive-demo
+	@/bin/sh tools/fixture_local_compose.sh $@
 
 dashboard-up: up
 	DEEPNULL_FIXTURE_MODE=false $(COMPOSE) --profile dashboard up --build --detach --wait --wait-timeout 150 dashboard-ingress

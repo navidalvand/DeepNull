@@ -66,17 +66,18 @@ RUN python -c "import pyarrow, streamlit"
 CMD ["streamlit", "run", "src/deepnull/dashboard/main.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false", "--client.toolbarMode=viewer", "--client.showErrorDetails=none", "--client.disableDataExport=true"]
 
 FROM core AS checks
-# Optional offline receipt verification is exercised with a real vendor binary.
-# No OpenSSH client or server is added to the deployed profiles.
+# Test offline receipt verification and the fixture Makefile entry points.
+# No OpenSSH client, server or make is added to deployed profiles.
 USER 0:0
 RUN apt-get update \
- && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-client \
- && test -x /usr/bin/ssh-keygen \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-client make \
+ && test -x /usr/bin/ssh-keygen && test -x /usr/bin/make \
  && rm -rf /var/lib/apt/lists/*
 USER 10001:10001
 COPY --from=check-build /opt/venv /opt/venv
 COPY --from=build /opt/checks-lock.sha256 /opt/checks-lock.sha256
 COPY tests/ /app/tests/
+COPY tools/fixture_local_compose.sh /app/tools/fixture_local_compose.sh
 COPY tools/load_read_api.py /app/tools/load_read_api.py
 COPY tools/load_fixture_history_export.py /app/tools/load_fixture_history_export.py
 COPY tools/soak_fixture.py /app/tools/soak_fixture.py

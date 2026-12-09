@@ -4,20 +4,19 @@ This verifies the private preview on a disposable synthetic namespace. It is not
 
 ## Start the isolated preview
 
-From the private checkout with Docker, Compose, uv and Make available:
+From the private checkout with Docker, Compose, uv and Make available, select a trusted local Unix Docker context. Keep that context active for setup and teardown; unset `DOCKER_HOST` and `DOCKER_CONTEXT`.
 
 ```sh
-make bootstrap
-make fixture-archive
-make fixture-dashboard-up
+make fixture-check-local-docker && make bootstrap && \
+  make fixture-archive && make fixture-dashboard-up
 ```
 
-Open the Persian dashboard on the same host at `http://127.0.0.1:18501`. Its read API is `http://127.0.0.1:18000`. Leave both on loopback. `make fixture-down` stops the fixture processes without deleting their volumes.
+Open the Persian dashboard on the same host at `http://127.0.0.1:18501`. Its read API is `http://127.0.0.1:18000`. Leave both on loopback. `make fixture-down` stops the fixture processes without deleting their volumes. Fixture launch and teardown pin the inspected context on each call. A Unix socket can still forward elsewhere: use an engine you control on this host.
 
 ## What the preview should show
 
 - The first view labels data as synthetic and shows exactly one primary gold price with its time, units and source; no forecast is active. Use the IRR/toman toggle and check that switching units changes the same gold quote by exactly a factor of ten.
-- Navigate by keyboard at a narrow screen size. Check that the selected panel and fixture notice remain visible and the chart does not convert unavailable periods into observations.
+- Navigate by keyboard at a narrow screen size. In forecast history, Tab to the forecast picker, use Down to open it and highlight a record, and press Enter to select it. Opening the picker alone must not load a forecast detail. Check that the fixture notice stays visible and the chart does not convert unavailable periods into observations.
 - In forecast history, use the historical **UTC** range `2000-01-01T00:00:00Z` to `2000-01-01T06:00:00Z` (exclusive end). Three deliberately old examples distinguish `PENDING`, `UNRESOLVED` and `RESOLVED`. None has a trading direction. A latest-slot query must not display an old archive record as active.
 - The sample archive starts without invalidations. If a separate local fixture review has recorded an invalidation, the selected record shows **دلایل بی‌اعتبارسازی**, with the reason and Tehran time. That audit note does not change the original `NO_SIGNAL` decision, evidence, or recorded outcome. No invalidation command or extra database access is required for this walkthrough.
 - In **اخبار**, turn on **نمایش خبرهای قدیمی آزمایشی** to see three dated, labeled synthetic news cards from January 2–3, 2025. The ordinary recent fixture view remains empty. No publisher link, real news feed or forecast is implied.
@@ -92,7 +91,7 @@ Open `http://127.0.0.1:18501`, go to **ارزیابی**, then turn on **نمای
 
 ## Minimal authenticated API example
 
-Set `DEEPNULL_READ_TOKEN` privately for the **fixture reader**, not the operator or authentic deployment. The following prints only the three outcome-state strings; it does not display a URL with credentials, save a token, export data or issue a forecast.
+Set `DEEPNULL_READ_TOKEN` privately for the **fixture reader**, not the operator or authentic deployment. Run this with `uv run --offline --no-sync python` so it uses the locked `httpx` installed by bootstrap. The example prints only the three outcome-state strings; it does not display a URL with credentials, save a token, export data or issue a forecast.
 
 ```python
 import os
