@@ -4,14 +4,14 @@ This verifies the private preview on a disposable synthetic namespace. It is not
 
 ## Start the isolated preview
 
-From the private checkout with Docker, Compose, uv and Make available, select a trusted local Unix Docker context. Keep that context active for setup and teardown; unset `DOCKER_HOST` and `DOCKER_CONTEXT`.
+From the private checkout with Docker, Compose, uv and Make available, select a trusted local Unix Docker context with the default builder. Keep that context active for setup and teardown. Unset `DOCKER_HOST`, `DOCKER_CONTEXT`, and Buildx/Bake overrides. Run only one DeepNull fixture preview per engine: checkouts share its fixed Compose project name and ports.
 
 ```sh
-make fixture-check-local-docker && make bootstrap && \
+make fixture-check-local-docker && uv sync --locked --all-extras --group dev && \
   make fixture-archive && make fixture-dashboard-up
 ```
 
-Open the Persian dashboard on the same host at `http://127.0.0.1:18501`. Its read API is `http://127.0.0.1:18000`. Leave both on loopback. `make fixture-down` stops the fixture processes without deleting their volumes. Fixture launch and teardown pin the inspected context on each call. A Unix socket can still forward elsewhere: use an engine you control on this host.
+The fixture setup generates a private `.env` if needed. Open the Persian dashboard at `http://127.0.0.1:18501`. Its read API is `http://127.0.0.1:18000`. Leave both on loopback. `make fixture-down` stops the fixture processes without deleting their volumes. Fixture launch and teardown pin the inspected Unix socket on each call. A Unix socket can still forward elsewhere: use an engine and Docker CLI configuration you control on this host.
 
 ## What the preview should show
 
@@ -24,7 +24,7 @@ Open the Persian dashboard on the same host at `http://127.0.0.1:18501`. Its rea
 
 ## Check the offline synthetic dataset
 
-After `make bootstrap`, the following does not require the database, running apps, network, or a token:
+After the locked `uv sync`, the following does not require the database, running apps, network, or a token:
 
 ```sh
 uv run --offline --no-sync deepnull data audit-fixture
@@ -34,7 +34,7 @@ Expect `data_mode=FIXTURE`, three eligible quotes at all 104 declared cutoffs, a
 
 ## Opt in to the measured fixture evaluation dashboard
 
-Use a private checkout on the same local Linux host as Docker, with the locked ML dependencies and private `.env` prepared by `make bootstrap`. The default fixture dashboard does not load a report. This opt-in uses the same isolated fixture project, database and loopback ports; it never enables a model or other data mode. Use a trusted local Docker CLI and active context, with `DOCKER_HOST` and `DOCKER_CONTEXT` unset. The launcher checks the context for an existing local Unix socket and pins that context for all Compose commands. It cannot tell whether a Unix socket forwards elsewhere: use an engine you control on this host.
+Use the same private local Linux checkout, locked ML dependencies and fixture `.env` from the setup above. If you have not started the preview, `make initialize-secrets` prepares the `.env` without calling Docker. The default fixture dashboard does not load a report. This opt-in uses the same isolated fixture project, database and loopback ports; it never enables a model or other data mode. It uses the same trusted local Docker CLI and inspected Unix socket.
 
 Generate a real benchmark report from the built-in synthetic dataset and record its actual completion time. Run this from the checkout root in one shell:
 
@@ -91,7 +91,7 @@ Open `http://127.0.0.1:18501`, go to **ارزیابی**, then turn on **نمای
 
 ## Minimal authenticated API example
 
-Set `DEEPNULL_READ_TOKEN` privately for the **fixture reader**, not the operator or authentic deployment. Run this with `uv run --offline --no-sync python` so it uses the locked `httpx` installed by bootstrap. The example prints only the three outcome-state strings; it does not display a URL with credentials, save a token, export data or issue a forecast.
+Set `DEEPNULL_READ_TOKEN` privately for the **fixture reader**, not the operator or authentic deployment. Run this with `uv run --offline --no-sync python` so it uses the locked `httpx` installed during setup. The example prints only the three outcome-state strings; it does not display a URL with credentials, save a token, export data or issue a forecast.
 
 ```python
 import os

@@ -13,7 +13,9 @@ _FAKE_DOCKER = """#!/usr/bin/env python3
 import json, os, sys
 
 keys = ('DEEPNULL_DB_NAME', 'DEEPNULL_PROFILE', 'DEEPNULL_FIXTURE_MODE',
-        'DEEPNULL_API_PORT', 'DEEPNULL_DASHBOARD_PORT', 'COMPOSE_PROFILES')
+        'DEEPNULL_API_PORT', 'DEEPNULL_DASHBOARD_PORT', 'COMPOSE_PROFILES',
+        'DOCKER_BUILDKIT', 'BUILDX_BUILDER', 'COMPOSE_BAKE', 'DEEPNULL_READ_TOKEN',
+        'POSTGRES_PASSWORD')
 with open(os.environ['FAKE_TRACE'], 'a', encoding='utf-8') as stream:
     stream.write(json.dumps({'args': sys.argv[1:], 'env': [os.getenv(key) for key in keys]}) + '\\n')
 match sys.argv[1:]:
@@ -23,7 +25,7 @@ match sys.argv[1:]:
     case ['context', 'inspect', '--format', _, _]:
         print(os.environ['FAKE_ENDPOINT'])
         sys.exit(int(os.environ.get('FAKE_INSPECT_EXIT', '0')))
-    case ['--context', _, 'compose', *_]:
+    case ['--host', _, 'compose', *_]:
         if os.environ.get('FAKE_FAIL_VERB', '') in sys.argv[1:]:
             sys.exit(23)
     case _:
@@ -87,6 +89,8 @@ def harness(tmp_path: Path) -> Harness:
         "DEEPNULL_FIXTURE_MODE": "false",
         "DEEPNULL_API_PORT": "10080",
         "DEEPNULL_DASHBOARD_PORT": "10081",
+        "DEEPNULL_READ_TOKEN": "ambient-authentic-test-only",
+        "POSTGRES_PASSWORD": "ambient-password-test-only",
     }
     return Harness(tmp_path, trace, env)
 
@@ -121,7 +125,14 @@ _PROFILE = ["--profile", "dashboard"]
 def test_make_pins_context_and_exact_fixture_project(
     harness: Harness, target: str, expected: list[list[str]]
 ) -> None:
-    result = harness.run(target, "COMPOSE=$(shell touch unexpected)", "FIXTURE=wrong", make=True)
+    result = harness.run(
+        target,
+        "COMPOSE=$(shell touch unexpected)",
+        "FIXTURE=wrong",
+        "UV=$(shell touch unexpected)",
+        "RUN=$(shell touch unexpected)",
+        make=True,
+    )
     assert result.returncode == 0, result.stderr
     assert not (harness.root / "unexpected").exists()
     calls = harness.calls()
@@ -137,8 +148,8 @@ def test_make_pins_context_and_exact_fixture_project(
     repo = str(harness.root.resolve())
     for call, tail in zip(calls[2:], expected, strict=True):
         assert call["args"] == [
-            "--context",
-            "local-test.1",
+            "--host",
+            harness.env["FAKE_ENDPOINT"],
             "compose",
             "-p",
             "deepnull-fixture",
@@ -150,7 +161,19 @@ def test_make_pins_context_and_exact_fixture_project(
             f"{repo}/compose.yaml",
             *tail,
         ]
-        assert call["env"] == ["deepnull_fixture", "test", "true", "18000", "18501", None]
+        assert call["env"] == [
+            "deepnull_fixture",
+            "test",
+            "true",
+            "18000",
+            "18501",
+            "",
+            "1",
+            "default",
+            "false",
+            None,
+            None,
+        ]
 
 
 def test_evaluation_applies_only_the_explicit_override(harness: Harness) -> None:
@@ -165,7 +188,19 @@ def test_evaluation_applies_only_the_explicit_override(harness: Harness) -> None
     ]
 
 
-@pytest.mark.parametrize("var", ["DOCKER_HOST", "DOCKER_CONTEXT"])
+@pytest.mark.parametrize(
+    "var",
+    [
+        "DOCKER_HOST",
+        "DOCKER_CONTEXT",
+        "BUILDX_BUILDER",
+        "BUILDX_CONFIG",
+        "BUILDKIT_HOST",
+        "COMPOSE_BAKE",
+        "DOCKER_BUILDKIT",
+        "COMPOSE_DOCKER_CLI_BUILD",
+    ],
+)
 def test_ambient_docker_override_fails_before_invoking_cli(harness: Harness, var: str) -> None:
     harness.env[var] = ""
     result = harness.run("fixture-down")
@@ -202,6 +237,21 @@ def test_symlink_env_is_never_passed_to_compose(harness: Harness) -> None:
     (harness.root / ".env").unlink()
     (harness.root / ".env").symlink_to(harness.root / ".env.example")
     result = harness.run("fixture-dashboard-up")
+    assert result.returncode == 2
+    assert all(call["args"][0] == "context" for call in harness.calls())
+
+
+def test_existing_dotenv_must_not_be_group_readable(harness: Harness) -> None:
+    (harness.root / ".env").chmod(0o640)
+    result = harness.run("fixture-dashboard-up")
+    assert result.returncode == 2
+    assert "owner-only private .env" in result.stderr
+    assert all(call["args"][0] == "context" for call in harness.calls())
+
+
+def test_existing_dotenv_must_not_be_hard_linked(harness: Harness) -> None:
+    (harness.root / "other.env").hardlink_to(harness.root / ".env")
+    result = harness.run("fixture-down")
     assert result.returncode == 2
     assert all(call["args"][0] == "context" for call in harness.calls())
 

@@ -97,6 +97,8 @@ $(FIXTURE_TARGETS): override SHELL := /bin/sh
 $(FIXTURE_TARGETS): override .SHELLFLAGS := -ec
 $(FIXTURE_TARGETS): override COMPOSE :=
 $(FIXTURE_TARGETS): override FIXTURE :=
+$(FIXTURE_TARGETS): override UV :=
+$(FIXTURE_TARGETS): override RUN :=
 fixture-up fixture-dashboard-up fixture-archive: initialize-secrets
 fixture-up fixture-dashboard-up fixture-archive fixture-down fixture-check-local-docker:
 	@/bin/sh tools/fixture_local_compose.sh $@
@@ -168,8 +170,6 @@ endef
 # The protected target cannot use or expand caller-selected runner variables,
 # even if Make would otherwise export them. Ordinary targets keep their overrides.
 fixture-evaluation-dashboard-up: private override FIXTURE_EVAL :=
-fixture-evaluation-dashboard-up: private override UV :=
-fixture-evaluation-dashboard-up: private override RUN :=
 fixture-evaluation-dashboard-up: private override export _DEEPNULL_FIXTURE_EVAL_PREFLIGHT := $(FIXTURE_EVAL_PREFLIGHT)
 fixture-evaluation-dashboard-up:
 	@uv run --offline --no-sync python -I -c "$$_DEEPNULL_FIXTURE_EVAL_PREFLIGHT"

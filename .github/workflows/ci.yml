@@ -63,12 +63,23 @@ jobs:
           uv run --offline --no-sync deepnull serve-check --url http://127.0.0.1:18000
           python3 - <<'PY'
           import json, pathlib, urllib.parse, urllib.request
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
           token = next(line.partition("=")[2] for line in pathlib.Path(".env").read_text().splitlines() if line.startswith("DEEPNULL_READ_TOKEN="))
+
+          def read(port, path):
+              req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"Authorization": "Bearer " + token})
+              with opener.open(req, timeout=5) as response:
+                  body = response.read(262145)
+                  assert len(body) <= 262144, "fixture smoke response exceeded its bound"
+                  return json.loads(body)
+
           for port, mode in [(8000, "AUTHENTIC"), (18000, "FIXTURE")]:
-              origin = f"http://127.0.0.1:{port}"
-              req = urllib.request.Request(origin + "/v1/market/latest", headers={"Authorization": "Bearer " + token})
-              with urllib.request.urlopen(req, timeout=5) as response:
-                  data = json.load(response)
+              data = read(port, "/v1/market/latest")
               assert data["data_mode"] == mode, "crossed data profiles"
               quotes = [row for row in data["items"] if row.get("price") is not None]
               if mode == "FIXTURE":
@@ -76,10 +87,11 @@ jobs:
               else:
                   assert not quotes, "unadmitted price in clean authentic profile"
           query = urllib.parse.urlencode({"from": "2000-01-01T00:00:00Z", "to": "2000-01-01T06:00:00Z"})
-          req = urllib.request.Request(f"http://127.0.0.1:18000/v1/forecasts?{query}", headers={"Authorization": "Bearer " + token})
-          with urllib.request.urlopen(req, timeout=5) as response:
-              states = sorted(item["outcome_state"] for item in json.load(response)["items"])
-              assert states == ["PENDING", "RESOLVED", "UNRESOLVED"]
+          archive = read(18000, f"/v1/forecasts?{query}")
+          assert archive["data_mode"] == "FIXTURE" and archive["mode"] == "COLLECT_ONLY"
+          assert all(row["status"] == "NO_SIGNAL" and row["direction"] is None for row in archive["items"])
+          assert sorted(row["outcome_state"] for row in archive["items"]) == ["PENDING", "RESOLVED", "UNRESOLVED"]
+          assert read(18000, "/v1/forecast/latest")["forecast"] is None
           PY
 
           # Only the disposable fixture stack receives one separately pinned synthetic report.
