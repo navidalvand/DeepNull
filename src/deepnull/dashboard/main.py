@@ -3,7 +3,7 @@
 import os
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Final
+from typing import Final, Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -16,6 +16,7 @@ from deepnull.api.forecast_history import (
     ForecastPage,
     ForecastReadRecord,
     ForecastSummary,
+    ResolutionState,
 )
 from deepnull.api.models_read import ModelPage
 from deepnull.api.news_read import NewsPage
@@ -107,6 +108,19 @@ _VIEW_SOURCES: Final = "سلامت منابع"
 _VIEW_METHOD: Final = "روش‌شناسی"
 _VIEW_HISTORY: Final = "تاریخچهٔ پیش‌بینی"
 _HISTORY_LIMIT: Final = 20
+_HISTORY_DEFAULT_WINDOW: Final = timedelta(days=30)
+_HISTORY_FILTER_WIDGET: Final = "history_outcome_filter"
+_HISTORY_FILTER_VALUE: Final = "history_applied_outcome"
+_HISTORY_SELECTION: Final = "history_forecast_selection"
+_HISTORY_CONTEXT: Final = "history_selection_context"
+type _OutcomeFilter = ResolutionState | Literal["ALL"]
+
+_HISTORY_OUTCOME_FILTERS: Mapping[_OutcomeFilter, str] = {
+    "ALL": "همه",
+    "PENDING": "در انتظار",
+    "UNRESOLVED": "بدون نتیجه",
+    "RESOLVED": "نتیجه‌دار",
+}
 _OLD_FIXTURE_WINDOW: Final = (
     datetime(2000, 1, 1, 0, tzinfo=UTC),
     datetime(2000, 1, 1, 6, tzinfo=UTC),
@@ -441,12 +455,30 @@ def _cohort_allowed(record: ForecastSummary, *, fixture: bool) -> bool:
     )
 
 
-def _history_consistent(page: ForecastPage, status: MarketStatus | None) -> bool:
+def _history_consistent(
+    page: ForecastPage,
+    status: MarketStatus | None,
+    *,
+    resolution: ResolutionState | None,
+    window: tuple[datetime, datetime] | None = None,
+) -> bool:
+    filters = page.filters
+    matches_window = (
+        (filters.from_at, filters.to_at) == window
+        if window is not None
+        else (
+            filters.to_at == page.generated_at
+            and filters.to_at - filters.from_at == _HISTORY_DEFAULT_WINDOW
+        )
+    )
     if (
         not _cohorts_match(status, page)
-        or page.filters.limit != _HISTORY_LIMIT
-        or not page.filters.from_at < page.filters.to_at <= page.generated_at
-        or page.filters.to_at - page.filters.from_at > timedelta(days=90)
+        or filters.limit != _HISTORY_LIMIT
+        or filters.status is not None
+        or filters.bundle is not None
+        or filters.resolved_state != resolution
+        or not filters.from_at < filters.to_at <= page.generated_at
+        or not matches_window
         or len(page.items) > _HISTORY_LIMIT
         or len({record.forecast_id for record in page.items}) != len(page.items)
     ):
@@ -456,7 +488,8 @@ def _history_consistent(page: ForecastPage, status: MarketStatus | None) -> bool
         key = (record.as_of, record.forecast_id.int)
         if (
             not _cohort_allowed(record, fixture=page.data_mode == "FIXTURE")
-            or not page.filters.from_at <= record.as_of < page.filters.to_at
+            or not filters.from_at <= record.as_of < filters.to_at
+            or (resolution is not None and record.outcome_state != resolution)
             or record.issued_at > page.generated_at
             or (last is not None and key >= last)
         ):
@@ -473,6 +506,10 @@ def _detail_consistent(
         detail.data_mode != page.data_mode
         or f.model_dump(exclude={"outcome_state"}) != selected.model_dump(exclude={"outcome_state"})
         or f.outcome_state != (outcome.state if outcome is not None else "PENDING")
+        or (
+            page.filters.resolved_state is not None
+            and f.outcome_state != page.filters.resolved_state
+        )
         or (selected.outcome_state != "PENDING" and outcome is None)
         or cutoff < page.generated_at
         or f.issued_at > cutoff
@@ -580,14 +617,40 @@ def _history_detail(detail: ForecastDetail) -> None:
     _outcome(detail.outcome, fixture=detail.data_mode == "FIXTURE")
 
 
+def _clear_history_selection() -> None:
+    st.session_state.pop(_HISTORY_SELECTION, None)
+    st.session_state.pop(_HISTORY_CONTEXT, None)
+
+
+def _history_filter() -> ResolutionState | None:
+    if _HISTORY_FILTER_WIDGET not in st.session_state:
+        st.session_state[_HISTORY_FILTER_WIDGET] = st.session_state.get(
+            _HISTORY_FILTER_VALUE, "ALL"
+        )
+    choice = st.selectbox(
+        "وضعیت نتیجه",
+        tuple(_HISTORY_OUTCOME_FILTERS),
+        format_func=_HISTORY_OUTCOME_FILTERS.__getitem__,
+        key=_HISTORY_FILTER_WIDGET,
+    )
+    st.session_state[_HISTORY_FILTER_VALUE] = choice or "ALL"
+    return None if choice is None or choice == "ALL" else choice
+
+
 def _history(client: httpx.Client, status: MarketStatus | None) -> None:
     st.header(_VIEW_HISTORY)
-    page = _read(client, "/v1/forecasts", ForecastPage, params={"limit": str(_HISTORY_LIMIT)})
+    resolution = _history_filter()
+    params = {"limit": str(_HISTORY_LIMIT)}
+    if resolution is not None:
+        params["resolved_state"] = resolution
+    page = _read(client, "/v1/forecasts", ForecastPage, params=params)
     _fixture_banner(status, page)
     if page is None:
+        _clear_history_selection()
         st.warning("تاریخچه در دسترس نیست؛ نتیجه‌ای از نبود پاسخ استنباط نمی‌شود.")
         return
-    if not _history_consistent(page, status):
+    if not _history_consistent(page, status, resolution=resolution):
+        _clear_history_selection()
         st.warning("منشأ یا ترتیب تاریخچه تأیید نشد؛ رکوردها نمایش داده نمی‌شوند.")
         return
     show_old_fixture = page.data_mode == "FIXTURE" and st.toggle(
@@ -601,18 +664,20 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
             client,
             "/v1/forecasts",
             ForecastPage,
-            params={"limit": str(_HISTORY_LIMIT), "from": utc_iso(start), "to": utc_iso(end)},
+            params={**params, "from": utc_iso(start), "to": utc_iso(end)},
         )
         if sample is None:
+            _clear_history_selection()
             st.warning("نمونهٔ قدیمی آزمایشی در دسترس نیست.")
             return
         if (
             sample.data_mode != "FIXTURE"
             or sample.generated_at < page.generated_at
-            or sample.filters.from_at != start
-            or sample.filters.to_at != end
-            or not _history_consistent(sample, status)
+            or not _history_consistent(
+                sample, status, resolution=resolution, window=_OLD_FIXTURE_WINDOW
+            )
         ):
+            _clear_history_selection()
             st.warning("منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد.")
             return
         page = sample
@@ -620,7 +685,12 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
         st.code(f"{_tehran(start)} → {_tehran(end)}", language=None, wrap_lines=True)
     _time_field("زمان پاسخ API به وقت تهران", page.generated_at)
     if not page.items:
-        st.info("در بازهٔ تاریخچه، رکورد پیش‌بینی ثبت‌شده‌ای برای نمایش وجود ندارد.")
+        _clear_history_selection()
+        st.info(
+            "رکورد پیش‌بینی برای وضعیت نتیجهٔ انتخاب‌شده در این بازه وجود ندارد."
+            if resolution is not None
+            else "در بازهٔ تاریخچه، رکورد پیش‌بینی ثبت‌شده‌ای برای نمایش وجود ندارد."
+        )
         return
     st.caption(
         "حداکثر ۲۰ رکورد آزمایشی از این بازه، از تازه‌ترین به قدیمی‌ترین."
@@ -630,6 +700,17 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
     if page.next_cursor is not None:
         st.caption("رکوردهای قدیمی‌تری وجود دارد که در این نما نمایش داده نمی‌شوند.")
     index = {str(record.forecast_id): record for record in page.items}
+    # The default range rolls with the server clock. Reset on a meaningful
+    # cohort/window/filter change or when the selected identity is no longer listed.
+    context = (page.data_mode, show_old_fixture, resolution)
+    selection_key = st.session_state.get(_HISTORY_SELECTION)
+    if (
+        st.session_state.get(_HISTORY_CONTEXT) != context
+        or not isinstance(selection_key, str)
+        or selection_key not in index
+    ):
+        _clear_history_selection()
+    st.session_state[_HISTORY_CONTEXT] = context
 
     def label(key: str) -> str:
         record = index[key]
@@ -644,9 +725,9 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
         index=None,
         placeholder="یک رکورد را انتخاب کنید",
         format_func=label,
-        key="history_forecast_selection",
+        key=_HISTORY_SELECTION,
     )
-    if selection is None:
+    if selection is None or selection not in index:
         return
     detail = _read(client, f"/v1/forecasts/{index[selection].forecast_id}", ForecastDetail)
     if detail is None:
@@ -709,6 +790,8 @@ def render() -> None:
         )
         or _VIEW_MARKET
     )
+    if view != _VIEW_HISTORY:
+        _clear_history_selection()
     if view == _VIEW_METHOD:
         _methodology()
         return
@@ -766,6 +849,8 @@ def render() -> None:
             else:
                 _market(status, _read(client, "/v1/market/latest", LatestMarket), primary=primary)
     except (ValueError, httpx.InvalidURL):
+        if view == _VIEW_HISTORY:
+            _clear_history_selection()
         if view == _VIEW_MARKET:
             with primary.container():
                 st.header(_VIEW_MARKET)

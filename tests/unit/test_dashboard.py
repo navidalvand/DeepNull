@@ -87,10 +87,14 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, Any]], list[
             assert request.method == "GET"
             path = request.url.path
             if path == "/v1/forecasts":
-                assert dict(request.url.params) in (
-                    {"limit": "20"},
-                    {"limit": "20", "from": "2000-01-01T00:00:00Z", "to": "2000-01-01T06:00:00Z"},
+                history_params = dict(request.url.params)
+                assert history_params.pop("resolved_state", None) in (
+                    None,
+                    "PENDING",
+                    "UNRESOLVED",
+                    "RESOLVED",
                 )
+                assert history_params in ({"limit": "20"}, _OLD_HISTORY_QUERY)
             elif path == "/v1/evaluation":
                 assert dict(request.url.params) in ({"limit": "10"}, _OLD_EVAL_QUERY)
             elif path == "/v1/news":
@@ -499,6 +503,13 @@ def test_dashboard_refuses_encoded_inputs_and_duplicates_without_a_fake_price(
 
 _HISTORY = "/v1/forecasts"
 _HIST_VIEW = "تاریخچهٔ پیش‌بینی"
+_OUTCOME_FILTER = "history_outcome_filter"
+_FORECAST_SELECTION = "history_forecast_selection"
+_OLD_HISTORY_QUERY = {
+    "limit": "20",
+    "from": "2000-01-01T00:00:00Z",
+    "to": "2000-01-01T06:00:00Z",
+}
 _SAMPLE_ID = UUID(int=211)
 _SAMPLE_PATH = f"{_HISTORY}/{_SAMPLE_ID}"
 _ORIGIN = _NOW - timedelta(days=1)
@@ -537,7 +548,10 @@ def _summary(
 
 
 def _history(
-    *rows: ForecastSummary, fixture: bool = True, cursor: str | None = None
+    *rows: ForecastSummary,
+    fixture: bool = True,
+    cursor: str | None = None,
+    resolved_state: ResolutionState | None = None,
 ) -> dict[str, Any]:
     filters = ForecastFilters.model_validate(
         {
@@ -545,7 +559,7 @@ def _history(
             "to": _NOW,
             "status": None,
             "bundle": None,
-            "resolved_state": None,
+            "resolved_state": resolved_state,
             "limit": 20,
         }
     )
@@ -605,6 +619,179 @@ def test_history_empty_and_transport_unavailable_are_distinct(offline: Callable[
     assert (
         not any(box.key == "history_forecast_selection" for box in app.selectbox) and not app.info
     )
+
+
+@pytest.mark.parametrize(
+    ("state", "label"),
+    [
+        ("PENDING", "در انتظار نتیجهٔ ثبت‌شده"),
+        ("UNRESOLVED", "نتیجه قابل تعیین نبود"),
+        ("RESOLVED", "نتیجه ثبت شده است"),
+    ],
+)
+def test_outcome_filter_uses_exact_server_query_without_selecting_detail(
+    offline: Callable[..., Any], state: ResolutionState, label: str
+) -> None:
+    queries: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        query = dict(request.url.params)
+        queries.append(query)
+        if query == {"limit": "20", "resolved_state": state}:
+            return _history(_summary(state=state), resolved_state=state)
+        return _history()
+
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: history,
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    assert not app.exception and calls == [_STATUS, _MARKET, _STATUS, _HISTORY]
+    selector = app.selectbox(key=_OUTCOME_FILTER)
+    assert selector.label == "وضعیت نتیجه" and selector.value == "ALL"
+    assert selector.options == ["همه", "در انتظار", "بدون نتیجه", "نتیجه‌دار"]
+    selector.set_value(state).run()
+    assert not app.exception
+    assert queries == [{"limit": "20"}, {"limit": "20", "resolved_state": state}]
+    assert calls[-2:] == [_STATUS, _HISTORY]
+    forecast = app.selectbox(key=_FORECAST_SELECTION)
+    assert forecast.value is None and any(label in option for option in forecast.options)
+    assert any("بازار واقعی مربوط نیست" in msg for msg in _values(app, "warning"))
+    app.selectbox(key=_OUTCOME_FILTER).set_value("ALL").run()
+    assert not app.exception and queries[-1] == {"limit": "20"}
+    assert calls[-2:] == [_STATUS, _HISTORY]
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "wrong_echo",
+        "wrong_row",
+        "unexpected_status",
+        "unexpected_bundle",
+        "wrong_window",
+        "foreign_row",
+        "foreign_envelope",
+    ],
+)
+def test_filtered_history_rejects_entire_inconsistent_page(
+    offline: Callable[..., Any], fault: str
+) -> None:
+    bad = _history(_summary(state="PENDING"), resolved_state="PENDING")
+    if fault == "wrong_echo":
+        bad["filters"]["resolved_state"] = None
+    elif fault == "wrong_row":
+        bad["items"][0]["outcome_state"] = "RESOLVED"
+    elif fault == "unexpected_status":
+        bad["filters"]["status"] = "NO_SIGNAL"
+    elif fault == "unexpected_bundle":
+        bad["filters"]["bundle"] = "test-bundle"
+    elif fault == "wrong_window":
+        bad["filters"]["from"] = utc_iso(_NOW - timedelta(days=15))
+    elif fault == "foreign_row":
+        bad["items"][0]["archive_cohort"] = "PUBLISHED"
+    else:
+        bad = _history(_summary(fixture=False), fixture=False, resolved_state="PENDING")
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: [_history(), bad],
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    app.selectbox(key=_OUTCOME_FILTER).set_value("PENDING").run()
+    assert not app.exception and calls[-2:] == [_STATUS, _HISTORY]
+    assert any("رکوردها نمایش داده نمی‌شوند" in msg for msg in _values(app, "warning"))
+    assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
+    assert not app.info
+
+
+def test_filtered_history_empty_is_not_an_api_failure(offline: Callable[..., Any]) -> None:
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: [_history(), _history(resolved_state="RESOLVED"), 503, 503],
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    app.selectbox(key=_OUTCOME_FILTER).set_value("RESOLVED").run()
+    assert not app.exception and calls[-2:] == [_STATUS, _HISTORY]
+    assert any("برای وضعیت نتیجهٔ انتخاب‌شده" in msg for msg in _values(app, "info"))
+    assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
+    app.button[0].click().run()
+    assert not app.exception and calls[-3:] == [_STATUS, _HISTORY, _HISTORY]
+    assert any("تاریخچه در دسترس نیست" in msg for msg in _values(app, "warning"))
+    assert not app.info
+
+
+def test_history_new_filter_or_navigation_clears_even_same_id_and_keeps_filter(
+    offline: Callable[..., Any],
+) -> None:
+    row = _summary()
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        current = request.url.params.get("resolved_state")
+        assert current in (None, "PENDING")
+        return _history(row, resolved_state=current)
+
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: history,
+            _SAMPLE_PATH: _detail(row),
+        }
+    )
+    app = _pick_history(_select(_start(), _HIST_VIEW))
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    app.selectbox(key=_OUTCOME_FILTER).set_value("PENDING").run()
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    assert app.selectbox(key=_FORECAST_SELECTION).value is None
+    app = _pick_history(app)
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 2
+    assert "در انتظار نتیجهٔ ثبت‌شده" in _values(app, "text")
+    app = _select(_select(app, "روش‌شناسی"), _HIST_VIEW)
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 2
+    assert app.selectbox(key=_OUTCOME_FILTER).value == "PENDING"
+    assert app.selectbox(key=_FORECAST_SELECTION).value is None
+
+
+def test_filtered_detail_cannot_display_an_outcome_outside_its_filter(
+    offline: Callable[..., Any],
+) -> None:
+    pending = _summary()
+    resolved_later = _detail(
+        _summary(state="UNRESOLVED"),
+        outcome=ArchivedOutcome(
+            state="UNRESOLVED",
+            revision=1,
+            resolved_at=_TARGET + timedelta(minutes=7),
+            reason_codes=("BASE_UNAVAILABLE",),
+        ),
+    )
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: [
+                _history(),
+                _history(pending, resolved_state="PENDING"),
+                _history(pending, resolved_state="PENDING"),
+            ],
+            _SAMPLE_PATH: resolved_later,
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    app.selectbox(key=_OUTCOME_FILTER).set_value("PENDING").run()
+    app = _pick_history(app)
+    assert not app.exception and calls[-1] == _SAMPLE_PATH
+    assert any("جزئیات با رکورد انتخاب‌شده سازگار نیست" in msg for msg in _values(app, "warning"))
+    assert "نتیجهٔ ثبت‌شده" not in _values(app, "subheader")
 
 
 def test_history_explicit_abstention_and_pending_until_single_selected_uuid(
@@ -1639,9 +1826,9 @@ def test_models_are_metadata_only_and_approved_is_not_active_or_published(
     assert any("کارت مدل تأییدشده‌ای برای نمایش ثبت نشده" in msg for msg in _values(app, "info"))
 
 
-def _old_fixture_page() -> dict[str, Any]:
+def _old_fixture_page(*, resolved_state: ResolutionState | None = None) -> dict[str, Any]:
     start = datetime(2000, 1, 1, tzinfo=UTC)
-    row = _summary().model_copy(
+    row = _summary(state=resolved_state or "PENDING").model_copy(
         update={
             "as_of": start,
             "issued_at": start + timedelta(seconds=2),
@@ -1649,7 +1836,7 @@ def _old_fixture_page() -> dict[str, Any]:
             "reference_quote_at": start - timedelta(minutes=1),
         }
     )
-    page = _history(row)
+    page = _history(row, resolved_state=resolved_state)
     page["filters"]["from"], page["filters"]["to"] = (
         utc_iso(start),
         utc_iso(start + timedelta(hours=6)),
@@ -1698,6 +1885,53 @@ def test_old_fixture_archive_lookup_requires_explicit_fixture_only_selection(
     app.button[0].click().run()  # AUTHENTIC must not inherit the selected fixture state.
     assert not app.exception and looked_up[-1] == {"limit": "20"}
     assert len(looked_up) == 4 and not app.toggle
+
+
+def test_filter_reaches_old_fixture_window_and_resets_selection_for_same_id(
+    offline: Callable[..., Any],
+) -> None:
+    queries: list[dict[str, str]] = []
+    omit_old_echo = False
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        params = dict(request.url.params)
+        queries.append(params)
+        resolution = params.get("resolved_state")
+        assert resolution in (None, "PENDING")
+        if "from" in params:
+            return _old_fixture_page(resolved_state=None if omit_old_echo else resolution)
+        return _history(_summary(), resolved_state=resolution)
+
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: history,
+            _SAMPLE_PATH: _detail(_summary()),
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    app.selectbox(key=_OUTCOME_FILTER).set_value("PENDING").run()
+    app = _pick_history(app)
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    assert all("from" not in query for query in queries)
+    app.toggle(key="history_old_fixture").set_value(True).run()
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    assert queries[-2:] == [
+        {"limit": "20", "resolved_state": "PENDING"},
+        {**_OLD_HISTORY_QUERY, "resolved_state": "PENDING"},
+    ]
+    assert any("نه تاریخچهٔ فعلی یا واقعی" in msg for msg in _values(app, "caption"))
+    picker = app.selectbox(key=_FORECAST_SELECTION)
+    assert picker.value is None and any("2000-01-01" in option for option in picker.options)
+
+    omit_old_echo = True
+    app.button[0].click().run()
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
+    assert any(
+        "منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد" in msg for msg in _values(app, "warning")
+    )
 
 
 def test_old_fixture_archive_hides_an_unbound_secondary_response(
