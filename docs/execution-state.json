@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "After pushing this signed verified integration, confirm the new exact private hosted dev run with Node24 pins; main moves only after completed exact success. Continue independent source-only disable operator migration and CLI work on disposable/authentic-shaped QA only, no production calls. No repeat of scoped loads, separated database-only restore, Parquet artifact-only recovery or ongoing 24-hour fixture soak.",
+  "next": "Verify exact GitHub 48196074777 for owner-authored e1243c1 before stable promotion or dev replacement. Independent source-only disable migration and operator CLI must be combined and reviewed on isolated disposable databases; no production calls or new source admission. No repeat of completed scoped tests or active 24-hour fixture soak.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main and dev exact 5fe5948 completed strict hosted 48193969712, owner author and refs observed. Verified private checkpoint 1ad6fc8 is newer.",
-  "last_verified_push": "1ad6fc835df4dc554e58624891e12641601a8909",
+  "ci": "Private main exact 5fe5948 last hosted-green 48193969712. Owner-authored private dev and work/p03-verified e1243c1 exact strict run 48196074777 started.",
+  "last_verified_push": "e1243c1b723105a7fd6d2f9640c2e341660fa08b",
   "last_integrated_test_commit": "7633a538a5fbaf88b95ff56156182fc6d9bc27a3",
   "test_count": 2239,
   "local_fixture_integration": "PASS",
@@ -114,11 +114,12 @@
     "Node 24 actions tested locally statically; new supported checkout 7.0.1 and setup-uv 10.4.2 pins, original distribution origin, dependency binary/version and least privilege unchanged. Actual new hosted run not yet started.",
     "Exact native 7633a53: 2239 pass, 0 skips, 92.36% combined, static, five critical coverage checks and separate authenticated empty authentic TCP. Source combines scoped UI repair, offline CLI, Node 24 candidate pins and artifact-only synthetic rehearsal. Independent exact workflow YAML, shell syntax, isolated profiles configuration and redacted reachable Gitleaks also passed.",
     "Synthetic Parquet-only recovery at 7633a53: same exact 104 typed rows after three-file restore while original unavailable; no database, loss-domain diversity, model/config/calendar/secret recovery, operational approval or RPO/RTO. The manifest pin is explicitly synthetic.",
-    "F13 disable-only source operator independent development with scoped append-only audit and dedicated migration-role CLI boundary begun. No authority to create/enable a source; no runtime or database coupling on current stable; test only in physically disposable profiles."
+    "F13 disable-only source operator independent development with scoped append-only audit and dedicated migration-role CLI boundary begun. No authority to create/enable a source; no runtime or database coupling on current stable; test only in physically disposable profiles.",
+    "Private owner-attributed dev/work checkpoint e1243c1 confirmed on GitHub after exact static, redacted current history, and 2239 exact source tests. Exact hosted 48196074777 started. Stable main remains verified at 5fe5948; no source mode, release or visibility change."
   ],
   "local_checkpoint": "7633a538a5fbaf88b95ff56156182fc6d9bc27a3",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48193969712",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48196074777",
   "test_skips": 0,
   "combined_coverage_percent": 92.36,
   "auth_ingest_guard_local": "PASS",
@@ -129,8 +130,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6",
-  "remote_dev": "5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6",
-  "last_progress_utc": "2026-12-09T00:26:25Z",
+  "remote_dev": "e1243c1b723105a7fd6d2f9640c2e341660fa08b",
+  "last_progress_utc": "2026-12-09T00:27:03Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -138,5 +139,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "1ad6fc835df4dc554e58624891e12641601a8909"
+  "remote_checkpoint": "e1243c1b723105a7fd6d2f9640c2e341660fa08b"
 }
