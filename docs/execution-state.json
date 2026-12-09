@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "F07 final local native impact and independent real browser verification passed. After exact static and owner-attributed private dev push, wait for that exact hosted CI before stable promotion; review F15 native forecast-picker keyboard evidence and DN-038 packaging preflight separately. No live forecasts or publication change.",
+  "next": "Check exact 47c0b39 hosted 48204188080 before promoting F07 or replacing dev. The reviewed fixture Docker guard and offline package are exact bc7e81c; 53 focused tests and two byte-identical exact Git packages passed, 2,487-case signed integration still in progress as of this note. Continue independent populated p09_0012\u2192p09_0013 migration and measured UI timing; no production or release changes.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main/dev exact 36d81fd hosted green at 48202719567, with locked checks, real PostgreSQL 16, Docker and security; next F07 candidate locally tested, not yet hosted.",
-  "last_verified_push": "36d81fdb2810f5299f017371e40f0e92a6dc257b",
+  "ci": "Private stable 36d81fd exact hosted pass 48202719567. Private dev/checkpoint 47c0b39 exact run 48204188080 not yet completed at this observation. New local bc7e81c CI not started.",
+  "last_verified_push": "47c0b394264c997b3061c54a0bb789fcc991947c",
   "last_integrated_test_commit": "3c7c2286ffad61f9dd697804d4269cb77e29f3c4",
   "test_count": 2434,
   "local_fixture_integration": "PASS",
@@ -141,11 +141,14 @@
     "F07 optional historical fixture invalidation detail split into isolated storage, API and CLI worktrees. Same-time SQL cutoff, append-only event, exact fixture migrator/reader and no changes to quote history, outcomes, lists/exports/authentic mode. No migration or new grants integrated yet.",
     "F07 signed native exact c95db91 2434 pass, 0 skips, 92.56% combined, CLI\u2192fixture detail 10 real scoped postgres cases, fixed missing app fixture reader in original test, no product readiness relaxation. Owner QA CLI loopback-only, blocks unresolved db alias before connection. A final separate hosted vs true loopback test version is in exact combined verification.",
     "Observed private owner-authored 36d81fd hosted exact completed success (PostgreSQL 16 tests, deployed Docker, dependencies and image security); main/dev/work checkpoint independently verified at that SHA before replacing dev.",
-    "Exact 3c7c228 final F07 source/hosted-alias regression fresh signed native PG17.12 integration: 2,434 pass, zero skipped, 92.56%, all static and critical coverage, separate authenticated empty authentic TCP. Independent native paired fixture/auth TCP and 360px Chromium actual append preserves original record. One pointer fallback in archive selection; F15 follow-up open. No real data, real operation, release tag or market change."
+    "Exact 3c7c228 final F07 source/hosted-alias regression fresh signed native PG17.12 integration: 2,434 pass, zero skipped, 92.56%, all static and critical coverage, separate authenticated empty authentic TCP. Independent native paired fixture/auth TCP and 360px Chromium actual append preserves original record. One pointer fallback in archive selection; F15 follow-up open. No real data, real operation, release tag or market change.",
+    "Observed exact owner-attributed private 47c0b39 dev/checkpoint after native F07, with 48204188080 hosted still active at record time. Exact c95db91 independent keyboard test traced older pointer fallback to a stale harness locator and actually committed the selection by keys with one private detail read.",
+    "Reviewed selected Unix fixture Docker context boundary and exact source package at bc7e81c. 28 local Make/fake-Docker and 25 packaging tests (53 combined) pass; actual exact source archive verified byte-for-byte across two independent generations. Fresh 2,487-case native suite and hosted launch/packaging remain unverified here.",
+    "24h fixture soak witness stopped updating after successful sample 164 at 2026-12-09T01:27:10.132362Z, elapsed 9780.071 seconds; no END/completion. Next independent scheduled check still pending; no pass, no restart or fabricated duration."
   ],
-  "local_checkpoint": "3c7c2286ffad61f9dd697804d4269cb77e29f3c4",
+  "local_checkpoint": "bc7e81cd1c8305b777de954534485e8e144e726f",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48202719567",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48204188080",
   "test_skips": 0,
   "combined_coverage_percent": 92.56,
   "auth_ingest_guard_local": "PASS",
@@ -156,8 +159,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "36d81fdb2810f5299f017371e40f0e92a6dc257b",
-  "remote_dev": "36d81fdb2810f5299f017371e40f0e92a6dc257b",
-  "last_progress_utc": "2026-12-09T01:21:17Z",
+  "remote_dev": "47c0b394264c997b3061c54a0bb789fcc991947c",
+  "last_progress_utc": "2026-12-09T01:30:53Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -165,5 +168,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "36d81fdb2810f5299f017371e40f0e92a6dc257b"
+  "remote_checkpoint": "47c0b394264c997b3061c54a0bb789fcc991947c"
 }
