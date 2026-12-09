@@ -1,9 +1,10 @@
 """Private Persian read-only dashboard. All runtime observations come via the API."""
 
 import os
+import re
 from collections.abc import Mapping
-from datetime import UTC, datetime, timedelta
-from typing import Final, Literal
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Final, Literal, NamedTuple
 from urllib.parse import urlsplit
 
 import httpx
@@ -30,7 +31,7 @@ from deepnull.api.schemas import (
     ObservedQuote,
 )
 from deepnull.api.sources import SourceItem, Sources
-from deepnull.clock import utc_iso
+from deepnull.clock import TEHRAN, utc_iso
 from deepnull.dashboard.formatters import amount as _amount
 from deepnull.dashboard.formatters import tehran as _tehran
 from deepnull.dashboard.formatters import time_field as _time_field
@@ -113,6 +114,14 @@ _HISTORY_FILTER_WIDGET: Final = "history_outcome_filter"
 _HISTORY_FILTER_VALUE: Final = "history_applied_outcome"
 _HISTORY_SELECTION: Final = "history_forecast_selection"
 _HISTORY_CONTEXT: Final = "history_selection_context"
+_HISTORY_ADVANCED: Final = "history_advanced"
+_HISTORY_ERROR: Final = "history_advanced_error"
+_HISTORY_START: Final = "history_date_start"
+_HISTORY_END: Final = "history_date_end"
+_HISTORY_STATUS: Final = "history_status_filter"
+_HISTORY_BUNDLE: Final = "history_bundle_filter"
+_HISTORY_CLOCK_ERROR: Final = "برای اعمال یا بازخوانی بازهٔ انتخابی، زمان معتبر API لازم است."
+_HISTORY_BUNDLE_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}")
 type _OutcomeFilter = ResolutionState | Literal["ALL"]
 
 _HISTORY_OUTCOME_FILTERS: Mapping[_OutcomeFilter, str] = {
@@ -130,6 +139,22 @@ _DESCRIPTION: Mapping[ForecastStatus, str] = {
     ForecastStatus.RESEARCH_ONLY: "صرفاً پژوهشی؛ بدون سیگنال قابل انتشار",
     ForecastStatus.NO_SIGNAL: "خودداری از صدور سیگنال",
 }
+_HISTORY_FORECAST_FILTERS: Mapping[ForecastStatus | Literal["ALL"], str] = {
+    "ALL": "همه",
+    ForecastStatus.NO_SIGNAL: "خودداری از صدور سیگنال",
+    ForecastStatus.RESEARCH_ONLY: "صرفاً پژوهشی",
+    ForecastStatus.SIGNAL: "سیگنال ثبت‌شده در گذشته",
+}
+
+
+class _HistoryCriteria(NamedTuple):
+    dates: tuple[date, date] | None = None
+    window: tuple[datetime, datetime] | None = None
+    clipped: bool = False
+    status: ForecastStatus | None = None
+    bundle: str | None = None
+
+
 _OUTCOME_STATUS: Mapping[str, str] = {
     "PENDING": "در انتظار نتیجهٔ ثبت‌شده",
     "UNRESOLVED": "نتیجه قابل تعیین نبود",
@@ -460,7 +485,8 @@ def _history_consistent(
     status: MarketStatus | None,
     *,
     resolution: ResolutionState | None,
-    window: tuple[datetime, datetime] | None = None,
+    criteria: _HistoryCriteria,
+    window: tuple[datetime, datetime] | None,
 ) -> bool:
     filters = page.filters
     matches_window = (
@@ -474,8 +500,8 @@ def _history_consistent(
     if (
         not _cohorts_match(status, page)
         or filters.limit != _HISTORY_LIMIT
-        or filters.status is not None
-        or filters.bundle is not None
+        or filters.status is not criteria.status
+        or filters.bundle != criteria.bundle
         or filters.resolved_state != resolution
         or not filters.from_at < filters.to_at <= page.generated_at
         or not matches_window
@@ -490,6 +516,8 @@ def _history_consistent(
             not _cohort_allowed(record, fixture=page.data_mode == "FIXTURE")
             or not filters.from_at <= record.as_of < filters.to_at
             or (resolution is not None and record.outcome_state != resolution)
+            or (criteria.status is not None and record.status is not criteria.status)
+            or (criteria.bundle is not None and record.model_bundle != criteria.bundle)
             or record.issued_at > page.generated_at
             or (last is not None and key >= last)
         ):
@@ -637,26 +665,187 @@ def _history_filter() -> ResolutionState | None:
     return None if choice is None or choice == "ALL" else choice
 
 
+def _tehran_day_start(day: date) -> datetime:
+    """Earliest UTC instant of the civil day, even at a local midnight transition."""
+    midnight = datetime.combine(day, time.min)
+    candidates = sorted(
+        midnight.replace(tzinfo=TEHRAN, fold=fold).astimezone(UTC) for fold in (0, 1)
+    )
+    for candidate in candidates:
+        if candidate.astimezone(TEHRAN).replace(tzinfo=None) == midnight:
+            return candidate
+    # A zone transition can skip midnight. The two offsets bracket the gap;
+    # find the first local second of the day, not a nominal UTC offset.
+    low, high = candidates
+    if not low.astimezone(TEHRAN).date() < day == high.astimezone(TEHRAN).date():
+        raise ValueError("invalid local date boundary")
+    second = timedelta(seconds=1)
+    while high - low > second:
+        mid = low + ((high - low) // second // 2) * second
+        if mid.astimezone(TEHRAN).date() < day:
+            low = mid
+        else:
+            high = mid
+    return high
+
+
+def _build_history_criteria(
+    start: date | None,
+    end: date | None,
+    status_filter: ForecastStatus | None,
+    bundle: str,
+    cutoff: datetime | None,
+) -> _HistoryCriteria:
+    if bundle and _HISTORY_BUNDLE_ID.fullmatch(bundle) is None:
+        raise ValueError("شناسهٔ مدل باید دقیق و لاتین باشد؛ حداکثر ۹۶ نویسه و بدون فاصله.")
+    if start is None and end is None:
+        return _HistoryCriteria(status=status_filter, bundle=bundle or None)
+    if start is None or end is None or start > end:
+        raise ValueError("هر دو تاریخ را انتخاب کنید؛ تاریخ آغاز نباید پس از تاریخ پایان باشد.")
+    if cutoff is None:
+        raise ValueError(_HISTORY_CLOCK_ERROR)
+    try:
+        began = _tehran_day_start(start)
+        end_exclusive = _tehran_day_start(end + timedelta(days=1))
+    except (ValueError, OverflowError):
+        raise ValueError("مرز زمانی تاریخ‌های انتخابی معتبر نیست.") from None
+    until = min(end_exclusive, cutoff)
+    if not began < until:
+        raise ValueError("بازهٔ انتخابی هنوز آغاز نشده یا خالی است.")
+    if until - began > timedelta(days=90):
+        raise ValueError("بازهٔ مؤثر نمی‌تواند بیش از ۹۰ روزِ سپری‌شده باشد.")
+    return _HistoryCriteria(
+        dates=(start, end),
+        window=(began, until),
+        clipped=until < end_exclusive,
+        status=status_filter,
+        bundle=bundle or None,
+    )
+
+
+def _reset_history_advanced() -> None:
+    for key in (
+        _HISTORY_ADVANCED,
+        _HISTORY_ERROR,
+        _HISTORY_START,
+        _HISTORY_END,
+        _HISTORY_STATUS,
+        _HISTORY_BUNDLE,
+    ):
+        st.session_state.pop(key, None)
+    _clear_history_selection()
+
+
+def _history_advanced(status: MarketStatus | None) -> _HistoryCriteria | None:
+    # Keep only built-in storage in session state; this script is reloaded on reruns.
+    current = _HistoryCriteria(*st.session_state.get(_HISTORY_ADVANCED, ()))
+    with st.expander("فیلترهای پیشرفتهٔ تاریخچه"):
+        st.caption(
+            "تاریخ‌ها میلادی و به وقت تهران‌اند. روز پایان شامل می‌شود. "
+            "بازهٔ مؤثر حداکثر ۹۰ روزِ سپری‌شده است."
+        )
+        with st.form("history_advanced_form"):
+            first, last = current.dates or (None, None)
+            start = st.date_input(
+                "تاریخ آغاز (میلادی)",
+                value=first,
+                min_value=date(2, 1, 1),
+                max_value=date(9999, 12, 30),
+                format="YYYY-MM-DD",
+                key=_HISTORY_START,
+            )
+            end = st.date_input(
+                "تاریخ پایان (میلادی، شامل آن روز)",
+                value=last,
+                min_value=date(2, 1, 1),
+                max_value=date(9999, 12, 30),
+                format="YYYY-MM-DD",
+                key=_HISTORY_END,
+            )
+            options = tuple(_HISTORY_FORECAST_FILTERS)
+            kind = st.selectbox(
+                "وضعیت پیش‌بینی",
+                options,
+                index=options.index(current.status or "ALL"),
+                format_func=_HISTORY_FORECAST_FILTERS.__getitem__,
+                key=_HISTORY_STATUS,
+            )
+            bundle = st.text_input(
+                "شناسهٔ دقیق مدل (اختیاری)",
+                value=current.bundle or "",
+                max_chars=96,
+                key=_HISTORY_BUNDLE,
+            )
+            apply = st.form_submit_button("اعمال فیلترهای پیشرفته", key="history_apply_advanced")
+        if apply:
+            try:
+                current = _build_history_criteria(
+                    start,
+                    end,
+                    kind if isinstance(kind, ForecastStatus) else None,
+                    bundle,
+                    status.server_time if status is not None else None,
+                )
+            except ValueError as error:
+                st.session_state[_HISTORY_ERROR] = str(error)
+            else:
+                st.session_state[_HISTORY_ADVANCED] = tuple(current)
+                st.session_state.pop(_HISTORY_ERROR, None)
+        if current != _HistoryCriteria() or _HISTORY_ERROR in st.session_state:
+            st.button(
+                "پاک کردن فیلترهای پیشرفته",
+                key="history_reset_advanced",
+                on_click=_reset_history_advanced,
+            )
+    if error_text := st.session_state.get(_HISTORY_ERROR):
+        st.warning(error_text)
+        return None
+    if current.window is not None and (status is None or current.window[1] > status.server_time):
+        st.warning(_HISTORY_CLOCK_ERROR)
+        return None
+    return current
+
+
 def _history(client: httpx.Client, status: MarketStatus | None) -> None:
     st.header(_VIEW_HISTORY)
     resolution = _history_filter()
+    criteria = _history_advanced(status)
+    if criteria is None:
+        _clear_history_selection()
+        return
     params = {"limit": str(_HISTORY_LIMIT)}
     if resolution is not None:
         params["resolved_state"] = resolution
+    if criteria.status is not None:
+        params["status"] = criteria.status.value
+    if criteria.bundle is not None:
+        params["bundle"] = criteria.bundle
+    window = criteria.window
+    if window is not None:
+        start, end = window
+        params |= {"from": utc_iso(start), "to": utc_iso(end)}
+        # An explicitly selected date range never inherits the old fixture toggle.
+        st.session_state.pop("history_old_fixture", None)
     page = _read(client, "/v1/forecasts", ForecastPage, params=params)
     _fixture_banner(status, page)
     if page is None:
         _clear_history_selection()
         st.warning("تاریخچه در دسترس نیست؛ نتیجه‌ای از نبود پاسخ استنباط نمی‌شود.")
         return
-    if not _history_consistent(page, status, resolution=resolution):
+    if not _history_consistent(
+        page, status, resolution=resolution, criteria=criteria, window=window
+    ):
         _clear_history_selection()
         st.warning("منشأ یا ترتیب تاریخچه تأیید نشد؛ رکوردها نمایش داده نمی‌شوند.")
         return
-    show_old_fixture = page.data_mode == "FIXTURE" and st.toggle(
-        "نمایش نمونهٔ قدیمی آزمایشی",
-        key="history_old_fixture",
-        help="فقط رکورد آزمایشی قدیمی از ۱ ژانویهٔ ۲۰۰۰، نه پیش‌بینی جدید یا قیمت بازار.",
+    show_old_fixture = (
+        window is None
+        and page.data_mode == "FIXTURE"
+        and st.toggle(
+            "نمایش نمونهٔ قدیمی آزمایشی",
+            key="history_old_fixture",
+            help="فقط رکورد آزمایشی قدیمی از ۱ ژانویهٔ ۲۰۰۰، نه پیش‌بینی جدید یا قیمت بازار.",
+        )
     )
     if show_old_fixture:
         start, end = _OLD_FIXTURE_WINDOW
@@ -674,35 +863,48 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
             sample.data_mode != "FIXTURE"
             or sample.generated_at < page.generated_at
             or not _history_consistent(
-                sample, status, resolution=resolution, window=_OLD_FIXTURE_WINDOW
+                sample, status, resolution=resolution, criteria=criteria, window=_OLD_FIXTURE_WINDOW
             )
         ):
             _clear_history_selection()
             st.warning("منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد.")
             return
-        page = sample
+        page, window = sample, _OLD_FIXTURE_WINDOW
         st.caption("این بازه نمونهٔ قدیمی آزمایشی است، نه تاریخچهٔ فعلی یا واقعی.")
-        st.code(f"{_tehran(start)} → {_tehran(end)}", language=None, wrap_lines=True)
+    elif window is not None:
+        st.caption("بازهٔ اعمال‌شده به وقت تهران: از آغاز تا مرز پایان (غیرشامل).")
+        if criteria.clipped:
+            st.caption("مرز پایان به زمان ثبت‌شدهٔ API هنگام اعمال فیلتر محدود شده است.")
+    if window is not None:
+        st.code(f"{_tehran(window[0])} → {_tehran(window[1])}", language=None, wrap_lines=True)
     _time_field("زمان پاسخ API به وقت تهران", page.generated_at)
     if not page.items:
         _clear_history_selection()
         st.info(
             "رکورد پیش‌بینی برای وضعیت نتیجهٔ انتخاب‌شده در این بازه وجود ندارد."
             if resolution is not None
-            else "در بازهٔ تاریخچه، رکورد پیش‌بینی ثبت‌شده‌ای برای نمایش وجود ندارد."
+            else (
+                "رکورد پیش‌بینی برای فیلترهای اعمال‌شده وجود ندارد."
+                if criteria != _HistoryCriteria()
+                else "در بازهٔ تاریخچه، رکورد پیش‌بینی ثبت‌شده‌ای برای نمایش وجود ندارد."
+            )
         )
         return
     st.caption(
         "حداکثر ۲۰ رکورد آزمایشی از این بازه، از تازه‌ترین به قدیمی‌ترین."
         if show_old_fixture
-        else "حداکثر ۲۰ رکورد از بازهٔ پیش‌فرض API، از تازه‌ترین به قدیمی‌ترین."
+        else (
+            "حداکثر ۲۰ رکورد از بازهٔ اعمال‌شده، از تازه‌ترین به قدیمی‌ترین."
+            if window is not None
+            else "حداکثر ۲۰ رکورد از بازهٔ پیش‌فرض API، از تازه‌ترین به قدیمی‌ترین."
+        )
     )
     if page.next_cursor is not None:
         st.caption("رکوردهای قدیمی‌تری وجود دارد که در این نما نمایش داده نمی‌شوند.")
     index = {str(record.forecast_id): record for record in page.items}
     # The default range rolls with the server clock. Reset on a meaningful
     # cohort/window/filter change or when the selected identity is no longer listed.
-    context = (page.data_mode, show_old_fixture, resolution)
+    context = (page.data_mode, window, resolution, criteria.status, criteria.bundle)
     selection_key = st.session_state.get(_HISTORY_SELECTION)
     if (
         st.session_state.get(_HISTORY_CONTEXT) != context

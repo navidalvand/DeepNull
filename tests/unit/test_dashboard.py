@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -87,14 +87,20 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, Any]], list[
             assert request.method == "GET"
             path = request.url.path
             if path == "/v1/forecasts":
-                history_params = dict(request.url.params)
-                assert history_params.pop("resolved_state", None) in (
+                params = dict(request.url.params)
+                assert params.pop("limit") == "20"
+                assert params.pop("resolved_state", None) in (
                     None,
                     "PENDING",
                     "UNRESOLVED",
                     "RESOLVED",
                 )
-                assert history_params in ({"limit": "20"}, _OLD_HISTORY_QUERY)
+                assert params.pop("status", None) in (None, *tuple(ForecastStatus))
+                if (bundle := params.pop("bundle", None)) is not None:
+                    assert 1 <= len(bundle) <= 96
+                if params:
+                    assert set(params) == {"from", "to"}
+                    assert all(value.endswith("Z") for value in params.values())
             elif path == "/v1/evaluation":
                 assert dict(request.url.params) in ({"limit": "10"}, _OLD_EVAL_QUERY)
             elif path == "/v1/news":
@@ -572,6 +578,34 @@ def _history(
     ).model_dump(mode="json", by_alias=True)
 
 
+def _scoped_history(
+    request: httpx.Request,
+    *rows: ForecastSummary,
+    fixture: bool = True,
+) -> dict[str, Any]:
+    params = request.url.params
+    page = _history(*rows, fixture=fixture)
+    for key in ("from", "to", "status", "bundle", "resolved_state"):
+        if key in params:
+            page["filters"][key] = params[key]
+    return page
+
+
+def _apply_history_criteria(
+    app: Any,
+    *,
+    start: date | None = None,
+    end: date | None = None,
+    forecast_status: ForecastStatus | str = "ALL",
+    bundle: str = "",
+) -> Any:
+    app.date_input(key="history_date_start").set_value(start)
+    app.date_input(key="history_date_end").set_value(end)
+    app.selectbox(key="history_status_filter").set_value(forecast_status)
+    app.text_input(key="history_bundle_filter").set_value(bundle)
+    return app.button(key="history_apply_advanced").click().run()
+
+
 def _detail(
     row: ForecastSummary,
     *,
@@ -792,6 +826,222 @@ def test_filtered_detail_cannot_display_an_outcome_outside_its_filter(
     assert not app.exception and calls[-1] == _SAMPLE_PATH
     assert any("جزئیات با رکورد انتخاب‌شده سازگار نیست" in msg for msg in _values(app, "warning"))
     assert "نتیجهٔ ثبت‌شده" not in _values(app, "subheader")
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "utc_first", "utc_end"),
+    [
+        (date(2026, 12, 7), date(2026, 12, 7), "2026-12-06T20:30:00Z", "2026-12-07T20:30:00Z"),
+        (date(2022, 3, 22), date(2022, 3, 22), "2022-03-21T20:30:00Z", "2022-03-22T19:30:00Z"),
+        (date(2022, 9, 21), date(2022, 9, 21), "2022-09-20T19:30:00Z", "2022-09-21T20:30:00Z"),
+        (date(2021, 12, 23), date(2022, 3, 22), "2021-12-22T20:30:00Z", "2022-03-22T19:30:00Z"),
+        (date(2026, 9, 8), date(2026, 12, 6), "2026-09-07T20:30:00Z", "2026-12-06T20:30:00Z"),
+    ],
+)
+def test_history_civil_dates_are_gregorian_tehran_and_half_open_in_utc(
+    offline: Callable[..., Any], first: date, last: date, utc_first: str, utc_end: str
+) -> None:
+    queries: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        queries.append(dict(request.url.params))
+        return _scoped_history(request)
+
+    calls = offline(
+        {_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history}
+    )
+    app = _select(_start(), _HIST_VIEW)
+    assert not app.exception and calls == [_STATUS, _MARKET, _STATUS, _HISTORY]
+    assert app.date_input(key="history_date_start").value is None
+    assert app.date_input(key="history_date_end").value is None
+    assert any("میلادی و به وقت تهران" in msg for msg in _values(app, "caption"))
+    app = _apply_history_criteria(app, start=first, end=last)
+    assert not app.exception
+    assert queries == [{"limit": "20"}, {"limit": "20", "from": utc_first, "to": utc_end}]
+    assert not app.toggle and calls[-2:] == [_STATUS, _HISTORY]
+    assert any("مرز پایان (غیرشامل)" in msg for msg in _values(app, "caption"))
+    assert any("فیلترهای اعمال‌شده" in msg for msg in _values(app, "info"))
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "bundle", "warning"),
+    [
+        (date(2026, 12, 7), None, "", "هر دو تاریخ"),
+        (date(2026, 12, 8), date(2026, 12, 7), "", "نباید پس از"),
+        (date(2026, 12, 9), date(2026, 12, 10), "", "هنوز آغاز نشده"),
+        (date(2022, 6, 24), date(2022, 9, 21), "", "۹۰ روزِ سپری‌شده"),
+        (None, None, "not/a-bundle", "شناسهٔ مدل باید دقیق"),
+        (None, None, "X ", "شناسهٔ مدل باید دقیق"),
+    ],
+)
+def test_history_refuses_invalid_advanced_input_before_archive_request(
+    offline: Callable[..., Any], first: date | None, last: date | None, bundle: str, warning: str
+) -> None:
+    calls = offline(
+        {_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: _history()}
+    )
+    app = _apply_history_criteria(
+        _select(_start(), _HIST_VIEW), start=first, end=last, bundle=bundle
+    )
+    assert not app.exception and calls == [_STATUS, _MARKET, _STATUS, _HISTORY, _STATUS]
+    assert any(warning in msg for msg in _values(app, "warning"))
+    assert not app.info and not any(item.key == _FORECAST_SELECTION for item in app.selectbox)
+
+
+def test_history_requires_observed_api_time_to_apply_explicit_dates(
+    offline: Callable[..., Any],
+) -> None:
+    calls = offline(
+        {
+            _STATUS: [_status(fixture=True), _status(fixture=True), 403],
+            _MARKET: _market(fixture=True),
+            _HISTORY: _history(),
+        }
+    )
+    app = _apply_history_criteria(
+        _select(_start(), _HIST_VIEW), start=date(2026, 12, 7), end=date(2026, 12, 7)
+    )
+    assert not app.exception
+    assert calls.count(_HISTORY) == 1 and calls[-1] == _STATUS
+    assert any("زمان معتبر API لازم است" in msg for msg in _values(app, "warning"))
+
+
+def test_history_refuses_pinned_end_when_api_clock_moves_behind_it(
+    offline: Callable[..., Any],
+) -> None:
+    earlier = {**_status(fixture=True), "server_time": utc_iso(_NOW - timedelta(hours=1))}
+    calls = offline(
+        {
+            _STATUS: [_status(fixture=True)] * 3 + [earlier],
+            _MARKET: _market(fixture=True),
+            _HISTORY: _scoped_history,
+        }
+    )
+    app = _apply_history_criteria(
+        _select(_start(), _HIST_VIEW), start=date(2026, 12, 8), end=date(2026, 12, 8)
+    )
+    assert not app.exception and calls[-1] == _HISTORY
+    app.button[0].click().run()
+    assert not app.exception and calls[-1] == _STATUS and calls.count(_HISTORY) == 2
+    assert any("زمان معتبر API لازم است" in msg for msg in _values(app, "warning"))
+    assert not app.info
+
+
+@pytest.mark.parametrize(
+    ("kind", "bundle", "extra"),
+    [
+        (ForecastStatus.NO_SIGNAL, "", {"status": "NO_SIGNAL"}),
+        ("ALL", "test-bundle", {"bundle": "test-bundle"}),
+    ],
+)
+def test_history_each_advanced_nondatetime_filter_is_forwarded_exactly(
+    offline: Callable[..., Any], kind: ForecastStatus | str, bundle: str, extra: dict[str, str]
+) -> None:
+    queries: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        queries.append(dict(request.url.params))
+        return _scoped_history(request, _summary())
+
+    calls = offline(
+        {_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history}
+    )
+    app = _apply_history_criteria(
+        _select(_start(), _HIST_VIEW), forecast_status=kind, bundle=bundle
+    )
+    assert not app.exception and calls[-2:] == [_STATUS, _HISTORY]
+    assert queries == [{"limit": "20"}, {"limit": "20", **extra}]
+    assert app.selectbox(key=_FORECAST_SELECTION).value is None
+
+
+def test_history_combines_all_criteria_pins_cutoff_and_clears_stale_detail(
+    offline: Callable[..., Any],
+) -> None:
+    queries: list[dict[str, str]] = []
+    row = _summary()
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        queries.append(dict(request.url.params))
+        return _scoped_history(request, row)
+
+    later = {**_status(fixture=True), "server_time": utc_iso(_NOW + timedelta(hours=1))}
+    calls = offline(
+        {
+            _STATUS: [_status(fixture=True)] * 5 + [later, later],
+            _MARKET: _market(fixture=True),
+            _HISTORY: history,
+            _SAMPLE_PATH: _detail(row),
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    app.selectbox(key=_OUTCOME_FILTER).set_value("PENDING").run()
+    app = _pick_history(app)
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    app = _apply_history_criteria(
+        app,
+        start=date(2026, 12, 7),
+        end=date(2026, 12, 8),
+        forecast_status=ForecastStatus.NO_SIGNAL,
+        bundle="test-bundle",
+    )
+    expected = {
+        "limit": "20",
+        "resolved_state": "PENDING",
+        "status": "NO_SIGNAL",
+        "bundle": "test-bundle",
+        "from": "2026-12-06T20:30:00Z",
+        "to": utc_iso(_NOW),
+    }
+    assert not app.exception and queries[-1] == expected and calls.count(_SAMPLE_PATH) == 1
+    assert app.selectbox(key=_FORECAST_SELECTION).value is None
+    assert any("هنگام اعمال فیلتر محدود شده" in msg for msg in _values(app, "caption"))
+    app = _pick_history(app)
+    assert not app.exception and queries[-1] == expected and calls.count(_SAMPLE_PATH) == 2
+    assert "در انتظار نتیجهٔ ثبت‌شده" in _values(app, "text")
+    app.button(key="history_reset_advanced").click().run()
+    assert not app.exception and queries[-1] == {"limit": "20", "resolved_state": "PENDING"}
+    assert calls.count(_SAMPLE_PATH) == 2 and app.selectbox(key=_FORECAST_SELECTION).value is None
+    assert app.date_input(key="history_date_start").value is None
+    assert app.text_input(key="history_bundle_filter").value == ""
+
+
+@pytest.mark.parametrize(
+    "fault", ["date_echo", "status_echo", "bundle_echo", "row_status", "row_bundle", "foreign_row"]
+)
+def test_history_hides_records_outside_advanced_echo_and_scope(
+    offline: Callable[..., Any], fault: str
+) -> None:
+    def history(request: httpx.Request) -> dict[str, Any]:
+        if "status" not in request.url.params:
+            return _history()
+        page = _scoped_history(request, _summary())
+        if fault == "date_echo":
+            page["filters"]["to"] = utc_iso(_NOW)
+        elif fault == "status_echo":
+            page["filters"]["status"] = None
+        elif fault == "bundle_echo":
+            page["filters"]["bundle"] = "alternate-bundle"
+        elif fault == "row_status":
+            page["items"][0] = _summary(status=ForecastStatus.RESEARCH_ONLY).model_dump(mode="json")
+        elif fault == "row_bundle":
+            page["items"][0]["model_bundle"] = "alternate-bundle"
+        else:
+            page["items"][0]["archive_cohort"] = "PUBLISHED"
+        return page
+
+    calls = offline(
+        {_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history}
+    )
+    app = _apply_history_criteria(
+        _select(_start(), _HIST_VIEW),
+        start=date(2026, 12, 7),
+        end=date(2026, 12, 7),
+        forecast_status=ForecastStatus.NO_SIGNAL,
+        bundle="test-bundle",
+    )
+    assert not app.exception and calls[-2:] == [_STATUS, _HISTORY]
+    assert any("رکوردها نمایش داده نمی‌شوند" in msg for msg in _values(app, "warning"))
+    assert not app.info and not any(item.key == _FORECAST_SELECTION for item in app.selectbox)
 
 
 def test_history_explicit_abstention_and_pending_until_single_selected_uuid(
@@ -1932,6 +2182,35 @@ def test_filter_reaches_old_fixture_window_and_resets_selection_for_same_id(
     assert any(
         "منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد" in msg for msg in _values(app, "warning")
     )
+
+
+def test_history_explicit_custom_dates_replace_old_fixture_scope_without_mixing(
+    offline: Callable[..., Any],
+) -> None:
+    queries: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        query = dict(request.url.params)
+        queries.append(query)
+        if query == _OLD_HISTORY_QUERY:
+            return _old_fixture_page()
+        return _scoped_history(request)
+
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history})
+    app = _select(_start(), _HIST_VIEW)
+    app.toggle(key="history_old_fixture").set_value(True).run()
+    assert not app.exception and queries[-1] == _OLD_HISTORY_QUERY
+    previous_count = len(queries)
+    app = _apply_history_criteria(app, start=date(2026, 12, 7), end=date(2026, 12, 7))
+    assert not app.exception and not app.toggle
+    assert queries[previous_count:] == [
+        {"limit": "20", "from": "2026-12-06T20:30:00Z", "to": "2026-12-07T20:30:00Z"}
+    ]
+    assert not any("نه تاریخچهٔ فعلی یا واقعی" in msg for msg in _values(app, "caption"))
+    assert any("بازار واقعی مربوط نیست" in msg for msg in _values(app, "warning"))
+    app.button(key="history_reset_advanced").click().run()
+    assert not app.exception and queries[-1] == {"limit": "20"}
+    assert not app.toggle(key="history_old_fixture").value
 
 
 def test_old_fixture_archive_hides_an_unbound_secondary_response(
