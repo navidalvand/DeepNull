@@ -65,6 +65,8 @@ After `make fixture-archive`, the physically separate fixture API can return the
 
 The selected fixture window is bounded and returns all matching records or no CSV, with a maximum of 200 rows. The CSV's first columns explicitly identify synthetic mode/cohort. It includes immutable forecast/outcome state and revision only, not raw provider data or a market claim. Use UTC bounds and narrower windows if refused.
 
+Use the same path with `.json` instead of `.csv` for the versioned JSON attachment. It enforces the same operator scope, exact permissions, and bounded window. Money is a decimal string and unavailable outcome values remain null; an unfinished forecast has a null outcome. The default authentic API refuses both formats.
+
 
 ## Protected offline signed-evidence audit
 
