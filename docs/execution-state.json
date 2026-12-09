@@ -21,14 +21,14 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Verify corrected fixture paging 48225512423 before advancing main. Native summary is separately verified locally and should only advance after terminal, green predecessor CI. F06 fixture context projection is independent local work.",
+  "next": "Verify exact hosted History summary before private main update. Synthetic market context is unwired with local test proof, no authentic rollout or product release.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main 8f93af6 exact 48222282653 and 48223504150 green. Advanced-only fa3c4ae exact 48223903709 green but deliberately not promoted. Corrected dev/checkpoint 69bc8b6 exact 48225512423 in progress.",
-  "last_verified_push": "69bc8b66a5f894b2dda6ea2f8d831d7f238501b3",
-  "last_integrated_test_commit": "92cc736705c2227804cbd3c8842f9893971f9697",
-  "test_count": 2840,
+  "ci": "Private main 69bc8b6 exact 48225512423 green; secondary 48226978545 started. Private dev/checkpoint 8bb35b4 exact 48227006515 running. F06 pure fixture context has local native evidence only.",
+  "last_verified_push": "8bb35b46998dd643b13b0611a1c4cef2ef2225cf",
+  "last_integrated_test_commit": "ca1a8cdc91c72318b1b7ec9b398f55e1c15eb842",
+  "test_count": 2872,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
   "g1_local_test_status": "PASS",
@@ -184,23 +184,25 @@
     "Source-path measurement fixes Streamlit __main__ exclusion with unchanged gates and same focused per-file denominator. Pager uses bounded opaque pinned cursors and explicit selection; actual browser two widths pages 20/7 with tied cutoff; exact corrected signed native 2839/zero skips/95.43%, critical + actual empty authentic.",
     "F07 native static page summary isolated donor 8d492c4, 19 focused offline AppTests and two-width mock-API responsive/browser evidence; not part of corrected candidate and no push.",
     "Corrected owner-authored and owner-committed 69bc8b6 is on nonforced private dev/checkpoint; tree 212086dc40649962763ecdbe6342fd66fec30ea3 matches local 5ee17e0. Stable remains 8f93af6 until corrected exact 48225512423 passes.",
-    "Native History table 8d492c4/root 92cc736: 2840/zero skipped/95.42%, critical and actual empty authentic TCP; signed PG actual Chromium checked static 20/7 page table at 360/1280. No hosted summary yet."
+    "Native History table 8d492c4/root 92cc736: 2840/zero skipped/95.42%, critical and actual empty authentic TCP; signed PG actual Chromium checked static 20/7 page table at 360/1280. No hosted summary yet.",
+    "Exact corrected 69bc8b6 hosted 48225512423 green (2,839/95.43%, two Docker fixtures, authentic reads unchanged and all scans); private main held until correction CI, then exact two-commit nonforce promotion observed. Owner-read History summary 8bb35b4 then advanced private dev/checkpoint under owner; tree 38699ab59a61de79499122149824e1fb106e0ec3 matches f45f97a, CI 48227006515 active.",
+    "F06 fixture-only unwired context f2e7adc/root exact ca1a8cd: independent bounded verification and 2,872 full signed native/zero skips/95.40%, all critical and actual separate authenticated empty TCP. Declared snapshot pin, not custody; original observation kind and real market evidence not claimed."
   ],
   "local_checkpoint": "6664ab4b482415ca4f51bc505ff384478af033b0",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48213726869",
   "test_skips": 0,
-  "combined_coverage_percent": 95.42,
+  "combined_coverage_percent": 95.4,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
-  "latest_dev_ci_commit": "8f93af651bc72e9a131026b981c476573c1d9e84",
+  "latest_dev_ci_commit": "69bc8b66a5f894b2dda6ea2f8d831d7f238501b3",
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
-  "remote_main": "8f93af651bc72e9a131026b981c476573c1d9e84",
-  "remote_dev": "69bc8b66a5f894b2dda6ea2f8d831d7f238501b3",
-  "last_progress_utc": "2026-12-09T04:09:46Z",
+  "remote_main": "69bc8b66a5f894b2dda6ea2f8d831d7f238501b3",
+  "remote_dev": "8bb35b46998dd643b13b0611a1c4cef2ef2225cf",
+  "last_progress_utc": "2026-12-09T04:16:54Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -208,5 +210,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "69bc8b66a5f894b2dda6ea2f8d831d7f238501b3"
+  "remote_checkpoint": "8bb35b46998dd643b13b0611a1c4cef2ef2225cf"
 }

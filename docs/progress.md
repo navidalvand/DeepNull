@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The repository is private. Stable `main` is [8f93af6](https://github.com/navidalvand/DeepNull/commit/8f93af651bc72e9a131026b981c476573c1d9e84), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48222282653) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
+The repository is private. Stable `main` is [69bc8b6](https://github.com/navidalvand/DeepNull/commit/69bc8b66a5f894b2dda6ea2f8d831d7f238501b3), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48225512423) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -39,3 +39,5 @@ The private offline soak checker distinguishes a complete one-cycle smoke from t
 2026-12-09 03:35Z: hosted 2,782-test causal fixture replay and the existing Docker/security gates passed; private main advanced to `eb2b796`. The Persian outcome filter passed native and actual fixture browser verification; its own hosted check remains separate.
 
 2026-12-09 03:47Z: exact hosted outcome filter passed PostgreSQL 16, both Docker previews, authentic isolation and security. Private main advanced to `8f93af6`. The owner has the fixture filter walkthrough. Advanced Tehran date/status/bundle controls are verified locally; no live market or publishing change.
+
+2026-12-09 04:14Z: private main advanced to `69bc8b6` after exact hosted PostgreSQL 16/Docker/security passed. Advanced dates, status/model filtering and pinned paging landed with distinct tied choices. The static summary is in hosted checks; synthetic context is locally verified and unwired. No live data.
