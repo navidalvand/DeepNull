@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "The combined offline fixture audit and one-slot queue isolation passed fresh signed native. After exact static/secret checks, push owner-attributed private dev for hosted checks only. Keep main on the last green verified fixture startup until the new exact run finishes. No runtime scheduler or publishing action.",
+  "next": "Finish exact protected native and hosted checks for the offline fixture soak consistency validator. Independent disposable exact lease phase in review; no generic type claim or runtime callback. Real 24h witness still incomplete.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main/dev/checkpoint exact 0821d8f after hosted 48209556510 passed all checks, including ordinary and evaluation fixture Docker startup.",
-  "last_verified_push": "0821d8f59d180d497799a70a2638ce0981858e9a",
+  "ci": "Private main/dev/checkpoint 08bee7a, exact candidate hosted 48213726869 completed green (2,601/92.65%, physical fixture deploy and security). Separate main run 48215309803 was in progress at first observation.",
+  "last_verified_push": "08bee7a3ec0cbfc4780ec005595963017e0a6142",
   "last_integrated_test_commit": "2249f9aa4dfc30b19f5f8d3c2b5c2397f4b5ee79",
   "test_count": 2601,
   "local_fixture_integration": "PASS",
@@ -159,23 +159,27 @@
     "Private dev/work observed at owner commit 0821d8f59d180d497799a70a2638ce0981858e9a after terminal earlier failure, protected native 2,489 and exact static/secret checks. Checked local 858c868f7cd96167927f6406c750ddf71ecdfb7d and remote 0821d8f59d180d497799a70a2638ce0981858e9a are byte-identical Git tree 9f8bc4cab0690fe29d78b33001b6cbc8173e31b2, not identical commit identifiers. Private main unchanged; exact hosted run 48209556510 in progress.",
     "Owner-attributed exact 0821d8f hosted 48209556510 completed success: PG16/2489 tests/92.56%, physical ordinary and evaluation fixture Docker, authenticated mode isolation, dependency and image checks. Private main fast-forwarded with exact expected SHA and was re-observed, all refs now equal. The owner got the changed standard fixture launch guide.",
     "Pinned prospective-fixture CLI exact 2a24f4f passed 2,564 fresh signed protected PostgreSQL 17.12 tests/92.64%, all critical coverage gates and separate empty authentic Uvicorn TCP. This verifies only offline QA; no real data, activation or held-out outcomes.",
-    "DN-030 fixture-only one due slot\u2192guarded queue and isolated integration setup exact 2249f9a: 2601 passed, no skips, 92.65%, all critical gates and actual separate empty authentic TCP. Independent 23 enqueue/lease ordering checks proved dedicated queue has one fixture job; ordinary and authentic-shaped queues have zero. No lease claim or execution by the fixture helper."
+    "DN-030 fixture-only one due slot\u2192guarded queue and isolated integration setup exact 2249f9a: 2601 passed, no skips, 92.65%, all critical gates and actual separate empty authentic TCP. Independent 23 enqueue/lease ordering checks proved dedicated queue has one fixture job; ordinary and authentic-shaped queues have zero. No lease claim or execution by the fixture helper.",
+    "Private dev/work verified at owner commit 08bee7a3ec0cbfc4780ec005595963017e0a6142; local 6664ab4b482415ca4f51bc505ff384478af033b0 and remote 08bee7a3ec0cbfc4780ec005595963017e0a6142 are byte-identical Git tree 12440f8a4fb258c8e1436d694dbe0042f565b3e7, not identical commit IDs. Fresh 2,601 protected/native tests and static/secret scans passed before push; ordinary fixture preview main unchanged pending exact hosted result.",
+    "Exact owner private 08bee7a passed hosted 48213726869 (2,601/92.65%, real PostgreSQL 16, authentic mode isolation, ordinary and opt-in evaluation Docker, dependency/image scans). Stable main compare-and-fast-forward observed under navidalvand.",
+    "DN-035 bounded pinned offline soak auditor checks JSONL chronology, rows and recomputes the footer. Existing real smoke pin exits 0; actual 164-of-1,440 witness without END exits 1. Independent adversarial tests exposed impossible bunched timing, mid-read interruption and status mismatches, corrected with regressions. No restart or new elapsed or production claim.",
+    "DN-030 exact lease cannot be safely layered over generic type-only SQL. Narrow exact disposable queue schema/ACL prerequisite in a separate worktree. No authentic grants, arbitrary job, runtime dispatch or release."
   ],
-  "local_checkpoint": "2249f9aa4dfc30b19f5f8d3c2b5c2397f4b5ee79",
+  "local_checkpoint": "6664ab4b482415ca4f51bc505ff384478af033b0",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48209556510",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48213726869",
   "test_skips": 0,
   "combined_coverage_percent": 92.65,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
-  "latest_dev_ci_commit": "0821d8f59d180d497799a70a2638ce0981858e9a",
+  "latest_dev_ci_commit": "08bee7a3ec0cbfc4780ec005595963017e0a6142",
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
-  "remote_main": "0821d8f59d180d497799a70a2638ce0981858e9a",
-  "remote_dev": "0821d8f59d180d497799a70a2638ce0981858e9a",
-  "last_progress_utc": "2026-12-09T02:30:22Z",
+  "remote_main": "08bee7a3ec0cbfc4780ec005595963017e0a6142",
+  "remote_dev": "08bee7a3ec0cbfc4780ec005595963017e0a6142",
+  "last_progress_utc": "2026-12-09T02:46:43Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -183,5 +187,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "0821d8f59d180d497799a70a2638ce0981858e9a"
+  "remote_checkpoint": "08bee7a3ec0cbfc4780ec005595963017e0a6142"
 }

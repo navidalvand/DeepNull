@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [611e7fa](https://github.com/navidalvand/DeepNull/commit/611e7fadde8f08dd124a0224171d0c1cd4a7af05), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48200509017) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
+The repository is private. Stable `main` is [08bee7a](https://github.com/navidalvand/DeepNull/commit/08bee7a3ec0cbfc4780ec005595963017e0a6142), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48213726869) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -29,3 +29,7 @@ The historical synthetic coverage auditor explicitly separates pre-maturity from
 2026-12-09 01:35Z: forecast audit history is on private main `47c0b39` after exact hosted success. The next package and local Docker-boundary checkpoint passed 2,487 fresh native tests and the exact package reproduced byte for byte. The new hosted Docker check and separate 24-hour soak evidence remain open. No release tag or live forecast.
 
 2026-12-09 02:13Z: private `main` is `0821d8f`. Exact hosted verification covers ordinary Docker fixture startup and archive, the guarded native evaluation view, authentic isolation, and security checks. The owner has the standard preview instructions. No real market admission, release tag or financial claim.
+
+2026-12-09 02:43Z: private `main` fast-forwarded to owner-attributed `08bee7a` after exact hosted PostgreSQL 16 2,601 tests (92.65%), both Docker fixture modes, authentic negative checks, and dependency/image scans passed. Offline prospective fixture audit and isolated fixture enqueue are on stable. The second main-triggered run is distinct. No runtime dispatch or model/publishing change.
+
+The private offline soak checker distinguishes a complete one-cycle smoke from the original unsealed 164/1,440 witness. It recomputes timeline and summaries without rerunning the fixture; the 24-hour acceptance gate remains blocked.

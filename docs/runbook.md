@@ -33,6 +33,27 @@ An additional isolated fixture drill safely stopped and restarted its own dispos
 
 A second database-only rehearsal tied `pg_dump --snapshot` and the read projection to the same exported repeatable-read snapshot, then checked the attested target database scope, exact declared manifest/dump pins, reader projection and denied privileges after the disposable restore. The offline comparator validates declared evidence only; it does not invoke tools, authenticate physical database identity, or replace a separate role and profile check. See [verification evidence](verification-report.md) for the actual rehearsal. Production artifact pairing, encryption, key recovery, point-in-time recovery, alert ownership and full RPO/RTO validation are not certified by that drill. No continuous data capture or performance SLO is certified by this runbook.
 
+## Offline fixture soak evidence check
+
+Audit only a private fixture runner JSONL with a SHA-256 captured from the exact
+witness on a trusted host. Do not use a checksum from an unverified copy; a
+checksum does not prove who ran the test or that the recorded observations are
+true. Run this from the repo root, using an existing Python 3.12 interpreter:
+
+```sh
+python -m tools.audit_fixture_soak --expected-sha256 "$TRUSTED_WITNESS_SHA256" < "$WITNESS_JSONL"
+```
+
+The checker makes no network or service calls and does not restart, resume, or
+stitch evidence from separate runs. It checks fixture scope, sequential
+timestamps and ticks, route, memory and count consistency, and the footer
+against the actual rows. Exit 0 is internally consistent fixture smoke or
+fixture elapsed evidence only; exit 1 is a non-passing or unsealed witness;
+exit 2 is a malformed or mismatched input. An unfinished file with successful
+samples remains `INCOMPLETE_NO_END`. Keep the original log private; the
+summary has no internal IDs or PIDs. No result certifies NFR03/NFR04, actual
+elapsed time externally, or any production or financial gate.
+
 ## Local measured read workload
 
 The normal reader quota stays 60 requests per minute per authorized principal. For a deliberate localhost-only fixture measurement at 5 aggregate requests/sec you may set `DEEPNULL_API_REQUESTS_PER_MINUTE=360` on that disposable deployment; do not make a public deployment or lift authenticated bounds. The measured workload at 60/min was intentionally throttled by the configured policy, not hidden. Use `uv run --locked python tools/load_read_api.py --base-url http://127.0.0.1:18000 --data-mode FIXTURE` with the reader token in its environment, never a command-line URL. The original run covered latest status/market/forecast; the separate, later run added an explicit durable fixture ID via `--fixture-detail-id` and passed the latest/detail pattern. It does not measure history, export or the whole deployment.
