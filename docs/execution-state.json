@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Preserve locally verified 2178-test scope privately and verify hosted d761aea exact before main or dev moves. Final numeric/withdrawal/scope-corrected near-duplicate proposal d90d3dc independently reviewed, integrate only its complete net delta after this checkpoint and run its own exact combined native suite. No authentic capture/production publication, and no repeated restore/history/24h experimental workloads.",
+  "next": "Verify hosted d761aea exact outcome before main fast-forward or changing dev. Complete local exact 426a636 signed Postgres combined tests (corrected offline near-duplicate proposal net delta). Promote only after exact hosted success, preserve verified checkpoints. Do not duplicate completed scoped history/CSV, restore or active 24h fixture run. No authentic capture, market backdating or real publication.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main exact hosted-green 12a3b6f. Corrected owner-authored dev and checkpoint d761aea confirmed; its own strict run 48192480235 started. Exact corrected static quality + redacted scan pass; runtime source is exact unchanged 2096-test local 296704f. Older de5c13e hosted failed on Markdown formatting before any test, never promoted.",
-  "last_verified_push": "d761aea00da021c45a3506e1a9fb21d76b7c96fe",
+  "ci": "Private main exact hosted-green 12a3b6f. Corrected owner-authored dev d761aea own strict hosted run 48192480235 final image scan pending. Private checkpoint 582dae5 verified separately, source-identical to local 2,178-test 8ef4898. Reviewed final news proposal integrated locally and exact native combined checks running.",
+  "last_verified_push": "582dae56aa994a091ff02d54f307798e51fcee24",
   "last_integrated_test_commit": "8ef48983b890431e8a8b81c3c9c41e8d293975c2",
   "test_count": 2178,
   "local_fixture_integration": "PASS",
@@ -99,9 +99,10 @@
     "Latest native DATABASE_ONLY disposable fixture restore tied same PostgreSQL repeatable-read source snapshot to actual dump and reader projection, matching three quotes and three NO_SIGNAL archive records plus denied privileges. Comparator rejects a digest change and wrong-role transcript. Exit 0, sanitized hash verified, no production recovery claim.",
     "New disjoint guarded T45 fixture test passed exact corrected core and local paired native PostgreSQL 17 fresh 18/18 plus warm re-run 1/1; target and future revision cannot change earlier feature evidence. The same durable fixture quote IDs connect NO_SIGNAL to a later resolved synthetic outcome; authentic role still no forecast. This is not an admitted runtime/poller or full T45.",
     "Offline NerkhAra preview for conservative documented USD/18K subset parsed exact synthetic Decimal IRT\u00d710 and documented provider-read timestamp, 100 scoped tests. Always nonadmitted auxiliary and cannot establish upstream underlying rights, first availability or canonical observation.",
-    "Exact 8ef4898 completed full signed native PostgreSQL 17/read-only-default suite, 2178 passed, zero skips, 92.13%, static/critical and actual empty authentic TCP pass. Contains reviewed guarded synthetic causal slot proof and offline NOT_ADMITTED NerkhAra preview only."
+    "Exact 8ef4898 completed full signed native PostgreSQL 17/read-only-default suite, 2178 passed, zero skips, 92.13%, static/critical and actual empty authentic TCP pass. Contains reviewed guarded synthetic causal slot proof and offline NOT_ADMITTED NerkhAra preview only.",
+    "Conservative offline near-duplicate news candidate integrated only as final complete reviewed delta after numeric normalized-hash/withdrawal/case-bypass fixes. 204 focused/adjacent specialist tests and 45 independent isolated tests passed; exact post-integration full native run pending. No runtime, corroboration, real ingestion, or forecast effect."
   ],
-  "local_checkpoint": "8ef48983b890431e8a8b81c3c9c41e8d293975c2",
+  "local_checkpoint": "426a6369b2160b9bf53568ae0832095fa5d0f757",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48192480235",
   "test_skips": 0,
@@ -115,7 +116,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "12a3b6f4ae4fb851ee55d74445299edd83e7e7d5",
   "remote_dev": "d761aea00da021c45a3506e1a9fb21d76b7c96fe",
-  "last_progress_utc": "2026-12-09T00:09:12Z",
+  "last_progress_utc": "2026-12-09T00:09:53Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -123,5 +124,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "d761aea00da021c45a3506e1a9fb21d76b7c96fe"
+  "remote_checkpoint": "582dae56aa994a091ff02d54f307798e51fcee24"
 }
