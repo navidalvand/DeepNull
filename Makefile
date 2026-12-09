@@ -4,6 +4,14 @@ COMPOSE ?= docker compose
 UV ?= uv
 # Evaluate user-selected runners only in the targets that actually use them.
 RUN = $(UV) run --offline --no-sync
+# GNU Make 4.3 can expand automatically exported command-line variables
+# before applying the fixture target's overrides. Explicit ordinary recipe
+# expansion and recursive command-line propagation still work via MAKEFLAGS.
+# Leave environment-origin values alone for ordinary recursive builds.
+override RUNNER_CLI_VARS := $(strip $(foreach var,COMPOSE UV RUN FIXTURE FIXTURE_EVAL,$(if $(findstring command line,$(origin $(var))),$(var))))
+ifneq ($(RUNNER_CLI_VARS),)
+unexport $(RUNNER_CLI_VARS)
+endif
 PG_IMAGE := deepnull-local-postgres:16-alpine3.25
 override FIXTURE_TARGETS := fixture-up fixture-dashboard-up fixture-archive fixture-down fixture-check-local-docker fixture-evaluation-dashboard-up
 CRITICAL := deepnull/domain/observations.py deepnull/domain/forecast.py deepnull/clock.py deepnull/features/labels.py deepnull/policy/quality.py

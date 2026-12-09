@@ -21,14 +21,14 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Retest private hosted checks with the noexec-safe fake Docker harness. The fixture launcher and noexec protection are unchanged. Main remains the exact hosted-green F07 checkpoint until a corrected hosted run passes. Continue database upgrade and first-view evidence; no launch/release tag/publication.",
+  "next": "The Make 4.3-compatible revision passed fresh signed integrated tests. Push only the exact statically checked private owner candidate, then verify the hosted Docker/security tests before stable promotion. No tag or authentic publication.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main 47c0b39 exact hosted green (48204188080). Exact 38149e2 dev/checkpoint hosted run 48206264025 failed in 8 positive fake-Docker tests under noexec /tmp; physical smoke/dependency/image checks skipped. Harness-only correction verified native on noexec mount; new hosted check pending.",
-  "last_verified_push": "38149e2e1b6fe1873eb389b93758b72e60ba922c",
-  "last_integrated_test_commit": "3879a9d2b11e52f7c1347be39fdd30087a69bfec",
-  "test_count": 2487,
+  "ci": "Private main 47c0b39 exact hosted green 48204188080. Exact 7a1ea72 retest 48207547164 completed failure: 5 Make 4.3 automatic runner evaluation checks failed, 2482 tests passed, physical smoke and later checks skipped. Origin-conditioned export fix tested locally on both Make versions; exact full recheck pending.",
+  "last_verified_push": "7a1ea726e15286dfa49de1766fc5ff8e149ad78e",
+  "last_integrated_test_commit": "287c9062f07c4f533b4df7a4bff06205c0633929",
+  "test_count": 2489,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
   "g1_local_test_status": "PASS",
@@ -149,11 +149,17 @@
     "Combined bc7e81c native on execution shell with writable UID-mapped root reported 40 failures/2,447 passes, exit 2, all tied to the unchanged protected OpenSSH trust guard; the package and launcher tests passed. Differential executable-path probe proved read-only root accepts and writable mapped root correctly refuses. No gate weakened. Fresh protected namespace verification in progress.",
     "Fresh protected-root exact 3879a9d: 2,487 pass, zero skips, 92.56% combined, all five line gates and genuine separate authenticated authentic TCP. Independent 277 focused real signature/registry tests pass without code changes. Fixture launch/package still awaiting exact hosted acceptance; no market authorization.",
     "Observed owner-attributed private dev/checkpoint at exact 38149e2 after protected-root 2,487-case verified source, exact final static and redacted reachable history. Hosted 48206264025 pending; main 47c0b39 unchanged.",
-    "Exact 38149e2 hosted failure 8 failed/2479 passed because a test recreated its fake docker executable in noexec tmpfs. The failure reproduced locally on noexec (5 selected cases). The source-mounted executable stub plus only a symlink in tmp PATH passes all 28 fixture cases locally and 53 fixture+package tests on real noexec tmpfs. Runtime fixture guard and container mount are unchanged."
+    "Exact 38149e2 hosted failure 8 failed/2479 passed because a test recreated its fake docker executable in noexec tmpfs. The failure reproduced locally on noexec (5 selected cases). The source-mounted executable stub plus only a symlink in tmp PATH passes all 28 fixture cases locally and 53 fixture+package tests on real noexec tmpfs. Runtime fixture guard and container mount are unchanged.",
+    "Private dev/work checkpoint observed at owner-authored 7a1ea726e15286dfa49de1766fc5ff8e149ad78e after terminal earlier failure and non-forced ref checks. The local companion 1656c1d9df42c2ae4633225b6fdedeb69ecc50d1 and the GitHub commit contain identical reviewed tree 409d673ad73a189458e408f71e89e142b3bf6a6b; commit SHAs differ because the cold executor used the authenticated owner Git Data API. Preserve both, do not overwrite or assume local ancestor equivalence. Stable main unchanged.",
+    "Actual local populated prior-version PostgreSQL 17.12 fixture migration preserves original forecasts/outcomes and API history across p09_0012\u2192p09_0013, role/ACL and application/schema mismatch controls. Authentic-shaped test remains empty and refuses reverse; fixture-only reverse in disposable context preserves the earlier ledger. No deployment/RPO/RTO claim.",
+    "Exact corrected local e842976 on restored signed PostgreSQL 17.12 in protected read-only-root setup: 2,487 pass, zero skip, 92.56% combined, all critical line gates, separate authenticated empty authentic TCP. Only docs differ from remote tree of 7a1ea72. Hosted run still active; no financial or production claim.",
+    "Actual F15 native pinned Chromium-headless/Streamlit/Uvicorn/signed PG17.12 first-view profile: 12/12 scoped warm fixture samples under 2s and gold in viewport at 360/1280px; medians 1496.5/1469.0ms, maxima 1542.3/1637.0ms. Read endpoints median 7.1/8.5ms and the prior desktop 2s outlier did not reproduce. No full NFR10, accessibility or authentic-market claim.",
+    "Actual second hosted failure isolated to Make 4.3 automatically expanding command-line runner variables despite target overrides. Native GNU Make 4.3 reproduces exact 5 failures, previous 4.4.1 did not. Origin-only unexport fix retains normal explicit and recursive Make overrides; both versions each pass 55 targeted fixture/package tests on actual noexec tmpfs. Marker regression is output-only.",
+    "Exact corrected Make 4.3 native source 287c906: 2,489 passed, no skips, 92.56%, line gates and separate authenticated empty authentic TCP. Source package of exact 287c906 also regenerated byte-for-byte, including executable test stub mode; signed synthetic migration/first-view witnesses are separate."
   ],
-  "local_checkpoint": "38149e2e1b6fe1873eb389b93758b72e60ba922c",
+  "local_checkpoint": "287c9062f07c4f533b4df7a4bff06205c0633929",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48206264025",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48207547164",
   "test_skips": 0,
   "combined_coverage_percent": 92.56,
   "auth_ingest_guard_local": "PASS",
@@ -164,8 +170,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "47c0b394264c997b3061c54a0bb789fcc991947c",
-  "remote_dev": "38149e2e1b6fe1873eb389b93758b72e60ba922c",
-  "last_progress_utc": "2026-12-09T01:44:29Z",
+  "remote_dev": "7a1ea726e15286dfa49de1766fc5ff8e149ad78e",
+  "last_progress_utc": "2026-12-09T02:00:15Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -173,5 +179,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "38149e2e1b6fe1873eb389b93758b72e60ba922c"
+  "remote_checkpoint": "7a1ea726e15286dfa49de1766fc5ff8e149ad78e"
 }

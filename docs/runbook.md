@@ -13,6 +13,12 @@ Use a private working checkout. Follow [README](../README.md) to create a genera
 - Fixture mode is for explicit synthetic data only. It remains in COLLECT_ONLY and must never issue a live direction.
 - Use `make down` to stop without dropping volumes. Do not run `down --volumes` on a deployment. Controlled fixture-only migration rollback is tested separately; use compatible app rollback or verified backup restore for real deployments.
 
+## Migration compatibility and recovery
+
+The API read role must attest the exact runtime schema revision. For the `p09_0012` to `p09_0013` upgrade, the new API is not ready against the old schema and the old API is not ready after the new migration. Plan a maintenance window: rehearse the upgrade with a copy, verify a compatible backup, drain readers, run forward migration with the dedicated migrator, then start the matching application and verify readiness, mode, permissions, and unchanged archived outcomes before reopening traffic. Do not hide a 503 by weakening readiness or keeping mixed-version replicas in service.
+
+The populated synthetic rehearsal preserved three old forecasts, two outcomes, and the original archived projection. A new audit note appeared only after the explicit fixture command. Reverting just that migration on a disposable fixture removes its new event table, so it is not a way to preserve newly recorded notes. The authentic-shaped database explicitly refused that downgrade; any actual deployment recovery requires an independently verified compatible backup and recovery plan. See [the recorded rehearsal](verification-report.md) for what was and was not tested.
+
 ## Backup verification
 
 Start with a disposable fixture environment, not a deployment database. Use the same PostgreSQL major version for both servers and the dump tools. Verify `public.dn_fixture_db()` in both databases. Preserve object ownership and role grants in the dry run; a successful restore using only an administrator does not prove that the private reader works.

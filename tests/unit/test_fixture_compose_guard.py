@@ -105,16 +105,18 @@ _PROFILE = ["--profile", "dashboard"]
 def test_make_pins_context_and_exact_fixture_project(
     harness: Harness, target: str, expected: list[list[str]]
 ) -> None:
+    marker = "unexpected-fixture-runner-evaluation"
     result = harness.run(
         target,
-        "COMPOSE=$(shell touch unexpected)",
+        f"COMPOSE=$(info {marker})",
         "FIXTURE=wrong",
-        "UV=$(shell touch unexpected)",
-        "RUN=$(shell touch unexpected)",
+        f"UV=$(info {marker})",
+        f"RUN=$(info {marker})",
+        f"FIXTURE_EVAL=$(info {marker})",
         make=True,
     )
     assert result.returncode == 0, result.stderr
-    assert not (harness.root / "unexpected").exists()
+    assert marker not in result.stdout + result.stderr
     calls = harness.calls()
     assert len(calls) == 2 + len(expected)
     assert calls[0]["args"] == ["context", "show"]
@@ -154,6 +156,22 @@ def test_make_pins_context_and_exact_fixture_project(
             None,
             None,
         ]
+
+
+@pytest.mark.parametrize("command_line", [False, True])
+def test_ordinary_bootstrap_keeps_runner_overrides_in_submake(
+    harness: Harness, command_line: bool
+) -> None:
+    overrides = {"COMPOSE": "operator-compose", "UV": "operator-uv"}
+    if not command_line:
+        harness.env.update(overrides)
+    args = [f"{name}={value}" for name, value in overrides.items()] if command_line else []
+    result = harness.run("-n", "bootstrap", *args, make=True)
+    assert result.returncode == 0, result.stderr
+    assert "operator-uv sync --locked" in result.stdout
+    assert "operator-compose --profile checks config --quiet" in result.stdout
+    assert "operator-compose --profile checks build db checks" in result.stdout
+    assert not harness.calls()
 
 
 def test_evaluation_applies_only_the_explicit_override(harness: Harness) -> None:
