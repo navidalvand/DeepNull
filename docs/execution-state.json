@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Observe completed exact 48199315683/e140e26 before stable promotion and dev replacement. Guarded local-only fixture evaluation launcher and hosted physical runtime smoke are locally verified except actual Docker runtime, at private checkpoint 611e7fa. F05 explicit old synthetic news/API/dashboard scope independently underway, no provider/real content or current feed. No renewal of completed load or restore experiments or active soak.",
+  "next": "Check exact completed hosted 48199315683/e140e26 before stable promotion and dev replacement. Verified 611e7fa guarded fixture launcher checkpoint needs exact hosted physical runtime. New explicitly old synthetic F05 preview under full combined native and independent real UI checks. No live news collection, model signal, external, or mode change.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -130,9 +130,10 @@
     "Private main exact b99eafd hosted success and exact owner-attributed fast-forward observed; F08 six synthetic confusion/precision reports verified in native and real browser. Private dev/checkpoint e140e26 observed, new 48199315683 started. Optional launcher still unverified in Docker.",
     "Integrated hardened local-only fixture evaluation launcher (both prior Make override/remote daemon blockers independently closed) and compatible existing hosted fixture smoke. Verified offline report creation and real Compose quiet configuration, no actual local Docker startup. Native combined/check-static and equivalent hosted runtime evidence pending.",
     "Fresh exact 7347460 on signed native PG17.12 with default read-only API: 2,331 passes, zero skips, 92.47%, five critical coverage checks and separate authentic TCP all pass. Independent lead strict YAML/tree diff, shell and real quiet standalone Compose passed. Guarded local-only actual Docker launch remains unverified until hosted.",
-    "Observed exact owner-attributed private work/p03-verified 611e7fa following verified 2,331-case fresh signed native launcher proof and exact static/secret scans. Old strict dev remains untouched."
+    "Observed exact owner-attributed private work/p03-verified 611e7fa following verified 2,331-case fresh signed native launcher proof and exact static/secret scans. Old strict dev remains untouched.",
+    "F05 integrated fixture-only dated synthetic bilingual news with real offline normalizer/rules and explicit Persian old-window toggle. Contract and AppTests passed in isolation, independent real browser/TCP and full fresh native checks pending; default recent and authentic reads remain empty."
   ],
-  "local_checkpoint": "73474606165244038726601254b02b79ceafa4b6",
+  "local_checkpoint": "9fdbe712481021188db92840792f473d7f151369",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48199315683",
   "test_skips": 0,
@@ -146,7 +147,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "b99eafdc0c5e2e5d9a4d7b2828344a4dd9f6519d",
   "remote_dev": "e140e2652392b9dad473d4f2999feee30bd2dd77",
-  "last_progress_utc": "2026-12-09T00:53:25Z",
+  "last_progress_utc": "2026-12-09T00:55:51Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
