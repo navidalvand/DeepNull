@@ -2,15 +2,16 @@ SHELL := /bin/sh
 .DEFAULT_GOAL := help
 COMPOSE ?= docker compose
 UV ?= uv
-RUN := $(UV) run --offline --no-sync
+# Evaluate user-selected runners only in the targets that actually use them.
+RUN = $(UV) run --offline --no-sync
 PG_IMAGE := deepnull-local-postgres:16-alpine3.25
-FIXTURE := DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true DEEPNULL_API_PORT=18000 DEEPNULL_DASHBOARD_PORT=18501 $(COMPOSE) -p deepnull-fixture
+FIXTURE = DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true DEEPNULL_API_PORT=18000 DEEPNULL_DASHBOARD_PORT=18501 $(COMPOSE) -p deepnull-fixture
 CRITICAL := deepnull/domain/observations.py deepnull/domain/forecast.py deepnull/clock.py deepnull/features/labels.py deepnull/policy/quality.py
 PYTEST_FLAGS := -o cache_dir=/tmp/pytest-deepnull --cov=deepnull --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=80
 # Enforce line coverage independently of pytest-cov's combined line/branch score.
 COVERAGE_GATE := import json,sys; c=json.load(sys.stdin); s=c["totals"]; files=c["files"]; names=sys.argv[1:]; match=lambda n:[v["summary"] for k,v in files.items() if k.endswith(n)]; ok=lambda v,p:v["num_statements"]>0 and 100*v["covered_lines"]>=p*v["num_statements"]; bad=[n for n in names if len(match(n))!=1 or not ok(match(n)[0],90)]; print("Critical line coverage (90% each):", "FAIL "+", ".join(bad) if bad else "PASS"); sys.exit(bool(bad) or not ok(s,80))
 
-.PHONY: help bootstrap bootstrap-db initialize-secrets check check-static check-tests check-local-db check-container-db secrets audit up migrate down fixture-up fixture-down dashboard-up fixture-dashboard-up fixture-archive
+.PHONY: help bootstrap bootstrap-db initialize-secrets check check-static check-tests check-local-db check-container-db secrets audit up migrate down fixture-up fixture-down dashboard-up fixture-dashboard-up fixture-evaluation-dashboard-up fixture-archive
 
 help:
 	@printf '%s\n' 'make bootstrap   Set up locked dependencies, local secrets and test image (requires uv, Python 3, Docker Engine 28+ with Compose v2).' \
@@ -21,6 +22,7 @@ help:
 	 'make down        Stop services, preserving data volumes.' \
 	 'make fixture-up  Start isolated test API at 127.0.0.1:18000 with labeled fixture rows.' \
 	 'make fixture-dashboard-up  Add its isolated Persian dashboard at 127.0.0.1:18501.' \
+	 'make fixture-evaluation-dashboard-up  Start the fixture dashboard with one verified, explicitly pinned synthetic report.' \
 	 'make fixture-archive  Seed the optional, distinctly dated QA archive only in fixture mode.' \
 	 'make dashboard-up  Add optional API-only dashboard at 127.0.0.1:8501.'
 
@@ -97,6 +99,106 @@ fixture-down:
 
 fixture-dashboard-up: fixture-up
 	$(FIXTURE) --profile dashboard up --build --detach --wait --wait-timeout 150 dashboard-ingress
+
+# Scope the inline preflight to this recipe only. No path, timestamp, or hash
+# from the environment is interpolated into shell code or a bind source.
+override define FIXTURE_EVAL_PREFLIGHT
+import os
+import re
+import stat
+from contextlib import ExitStack
+from datetime import UTC, datetime
+
+from deepnull.api.fixture_eval_port import fixture_evaluation_port
+
+def identity(s):
+    return (
+        s.st_dev, s.st_ino, s.st_uid, s.st_mode, s.st_nlink,
+        s.st_size, s.st_mtime_ns, s.st_ctime_ns,
+    )
+
+try:
+    digest = os.environ.get("DEEPNULL_FIXTURE_EVALUATION_SHA256", "")
+    finished = os.environ.get("DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT", "")
+    clock = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
+    if not re.fullmatch(r"[a-f0-9]{64}", digest) or not re.fullmatch(clock, finished):
+        raise ValueError
+    completed = datetime.fromisoformat(finished)
+    if completed > datetime.now(UTC):
+        raise ValueError
+    uid = os.geteuid()
+    directory = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    checkout = os.getcwd().split("/")[1:]
+    if not 1 <= len(checkout) <= 64:
+        raise ValueError
+    with ExitStack() as stack:
+        parent = os.open("/", directory)
+        stack.callback(os.close, parent)
+        for i, component in enumerate(checkout + ["artifacts", "fixture-evaluation"]):
+            parent = os.open(component, directory, dir_fd=parent)
+            stack.callback(os.close, parent)
+            entry = os.fstat(parent)
+            if entry.st_uid not in (0, uid) or entry.st_mode & 0o022:
+                raise ValueError
+            if i >= len(checkout) and (entry.st_uid != uid or stat.S_IMODE(entry.st_mode) != 0o700):
+                raise ValueError
+        leaf = "report.json"
+        limit = 1_048_576
+        file_flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        with os.fdopen(os.open(leaf, file_flags, dir_fd=parent), "rb") as report:
+            before = os.fstat(report.fileno())
+            if (
+                not stat.S_ISREG(before.st_mode) or before.st_uid != uid or before.st_nlink != 1
+                or stat.S_IMODE(before.st_mode) != 0o444 or not 1 <= before.st_size <= limit
+            ):
+                raise ValueError
+            data = report.read(limit + 1)
+            linked = os.stat(leaf, dir_fd=parent, follow_symlinks=False)
+            if (
+                len(data) != before.st_size or identity(before) != identity(os.fstat(report.fileno()))
+                or identity(before) != identity(linked)
+            ):
+                raise ValueError
+    fixture_evaluation_port(data, expected_sha256=digest, completed_at=completed)
+except (OSError, ValueError):
+    raise SystemExit("Fixture evaluation refused: verify the locked QA report, private path, SHA-256 and UTC completion time.") from None
+endef
+
+# The protected target cannot use or expand caller-selected runner variables,
+# even if Make would otherwise export them. Ordinary targets keep their overrides.
+fixture-evaluation-dashboard-up: private override SHELL := /bin/sh
+fixture-evaluation-dashboard-up: private override .SHELLFLAGS := -ec
+fixture-evaluation-dashboard-up: private override COMPOSE :=
+fixture-evaluation-dashboard-up: private override FIXTURE :=
+fixture-evaluation-dashboard-up: private override FIXTURE_EVAL :=
+fixture-evaluation-dashboard-up: private override UV :=
+fixture-evaluation-dashboard-up: private override RUN :=
+fixture-evaluation-dashboard-up: private override export _DEEPNULL_FIXTURE_EVAL_PREFLIGHT := $(FIXTURE_EVAL_PREFLIGHT)
+fixture-evaluation-dashboard-up:
+	@uv run --offline --no-sync python -I -c "$$_DEEPNULL_FIXTURE_EVAL_PREFLIGHT"
+	@set -eu; export LC_ALL=C; \
+	 local_only() { printf '%s\n' 'Fixture evaluation requires a local Unix Docker context with no DOCKER_HOST or DOCKER_CONTEXT override.' >&2; exit 2; }; \
+	 [ -z "$${DOCKER_HOST+x}" ] && [ -z "$${DOCKER_CONTEXT+x}" ] || local_only; \
+	 context=$$(docker context show 2>/dev/null) || local_only; \
+	 case "$$context" in ''|[!a-zA-Z0-9]*|*[!a-zA-Z0-9_.-]*) local_only ;; esac; \
+	 [ "$${#context}" -le 64 ] || local_only; \
+	 endpoint=$$(docker context inspect --format '{{.Endpoints.docker.Host}}' "$$context" 2>/dev/null) || local_only; \
+	 case "$$endpoint" in unix:///*) socket=$${endpoint#unix://} ;; *) local_only ;; esac; \
+	 case "$$socket" in *[!a-zA-Z0-9_./-]*) local_only ;; esac; \
+	 [ "$${#socket}" -le 255 ] && [ -S "$$socket" ] || local_only; \
+	 repo=$$(pwd -P); \
+	 [ -f "$$repo/.env" ] && [ ! -L "$$repo/.env" ] || { printf '%s\n' 'Run make bootstrap to create the private .env first.' >&2; exit 2; }; \
+	 fixture_compose() { \
+	   PWD="$$repo" DEEPNULL_DB_NAME=deepnull_fixture DEEPNULL_PROFILE=test DEEPNULL_FIXTURE_MODE=true \
+	     DEEPNULL_API_PORT=18000 DEEPNULL_DASHBOARD_PORT=18501 \
+	     docker --context "$$context" compose -p deepnull-fixture --project-directory "$$repo" \
+	       --env-file "$$repo/.env" -f "$$repo/compose.yaml" -f "$$repo/compose.fixture-evaluation.yaml" \
+	       --profile dashboard "$$@"; \
+	 }; \
+	 fixture_compose config --quiet; \
+	 fixture_compose up --build --detach --wait --wait-timeout 150 api-ingress; \
+	 fixture_compose run --rm --no-deps -e DEEPNULL_FIXTURE_MODE=true worker deepnull fixtures ingest; \
+	 fixture_compose up --build --detach --wait --wait-timeout 150 dashboard-ingress
 
 fixture-archive: fixture-up
 	$(FIXTURE) run --rm --no-deps -e DEEPNULL_FIXTURE_MODE=true migrate deepnull fixtures archive-demo

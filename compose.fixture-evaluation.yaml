@@ -1,0 +1,18 @@
+# Use only through the guarded fixture-evaluation-dashboard-up Make target.
+name: deepnull-fixture
+
+services:
+  api:
+    environment:
+      DEEPNULL_PROFILE: test
+      DEEPNULL_FIXTURE_MODE: "true"
+      DEEPNULL_FIXTURE_EVALUATION_REPORT: /app/fixture-evaluation-report.json
+      DEEPNULL_FIXTURE_EVALUATION_SHA256: ${DEEPNULL_FIXTURE_EVALUATION_SHA256:?provide the trusted fixture report SHA-256}
+      DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT: ${DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT:?provide the actual fixture benchmark UTC completion time}
+    volumes:
+      - type: bind
+        source: ./artifacts/fixture-evaluation/report.json
+        target: /app/fixture-evaluation-report.json
+        read_only: true
+        bind:
+          create_host_path: false

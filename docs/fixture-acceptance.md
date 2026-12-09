@@ -31,6 +31,63 @@ uv run --offline --no-sync deepnull data audit-fixture
 
 Expect `data_mode=FIXTURE`, three eligible quotes at all 104 declared cutoffs, and 40 resolved labels in the nominal nonoverlapping subset. These counts validate the synthetic fixture recipe only; they do not establish independent samples or real-market coverage. The separate `deepnull data audit` checks the authentic source configuration.
 
+## Opt in to the measured fixture evaluation dashboard
+
+Use a private checkout on the same local Linux host as Docker, with the locked ML dependencies and private `.env` prepared by `make bootstrap`. The default fixture dashboard does not load a report. This opt-in uses the same isolated fixture project, database and loopback ports; it never enables a model or other data mode. Use a trusted local Docker CLI and active context, with `DOCKER_HOST` and `DOCKER_CONTEXT` unset. The launcher checks the context for an existing local Unix socket and pins that context for all Compose commands. It cannot tell whether a Unix socket forwards elsewhere: use an engine you control on this host.
+
+Generate a real benchmark report from the built-in synthetic dataset and record its actual completion time. Run this from the checkout root in one shell:
+
+```sh
+set -eu
+umask 077
+work=$(mktemp -d)
+revision=$(git rev-parse --verify HEAD)
+uv run --offline --no-sync deepnull features build --grid verified --fixture \
+  --artifact-root "$work" --code-commit "$revision" > "$work/dataset.json"
+dataset=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["dataset_id"])' "$work/dataset.json")
+uv run --offline --no-sync deepnull benchmark run --suite core --split dev --fixture \
+  --artifact-root "$work" --dataset-id "$dataset" --code-commit "$revision" > "$work/benchmark.json"
+finished=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+digest=$(sha256sum "$work/benchmark.json" | cut -d ' ' -f1)
+
+# Install that file only, with no symlink traversal or replacement of an existing report.
+python3 - "$work/benchmark.json" <<'PY'
+import os, stat, sys
+from contextlib import ExitStack
+from pathlib import Path
+
+data = Path(sys.argv[1]).read_bytes()
+with ExitStack() as stack:
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    parent = os.open(".", flags)
+    stack.callback(os.close, parent)
+    for name in ("artifacts", "fixture-evaluation"):
+        try:
+            os.mkdir(name, 0o700, dir_fd=parent)
+        except FileExistsError:
+            pass
+        parent = os.open(name, flags, dir_fd=parent)
+        stack.callback(os.close, parent)
+        entry = os.fstat(parent)
+        if entry.st_uid != os.geteuid() or stat.S_IMODE(entry.st_mode) != 0o700:
+            raise SystemExit("Use owner-owned mode-0700 artifact directories.")
+    fd = os.open("report.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400, dir_fd=parent)
+    with os.fdopen(fd, "wb") as out:
+        out.write(data)
+        out.flush()
+        os.fchmod(out.fileno(), 0o444)
+        os.fsync(out.fileno())
+PY
+
+DEEPNULL_FIXTURE_EVALUATION_SHA256="$digest" \
+DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT="$finished" \
+  make fixture-evaluation-dashboard-up
+```
+
+The checkout's ancestors must not be writable by other users. Keep the two artifact directories private (`0700`) and the report read-only (`0444`, so the non-root API can read the single file mounted inside its container). Do not apply the Compose override directly, set these values in a shared `.env`, or change the report while the preview is running. For a restart, keep the same SHA-256 and actual completion time rather than substituting file timestamps. Stop with `make fixture-down` before replacing a report; the example refuses to overwrite an existing one.
+
+Open `http://127.0.0.1:18501`, go to **ارزیابی**, then turn on **نمایش ارزیابی قدیمی آزمایشی**. The report uses the fixed January 2025 fixture window, not the current market view. Expect six explicitly synthetic benchmark reports showing measured precision and the confusion matrix, with actual classes on rows and predicted classes on columns. Tied top probabilities are excluded from the matrix denominator. None of these scores represents authentic market accuracy, production validation, or a signal to publish.
+
 ## Minimal authenticated API example
 
 Set `DEEPNULL_READ_TOKEN` privately for the **fixture reader**, not the operator or authentic deployment. The following prints only the three outcome-state strings; it does not display a URL with credentials, save a token, export data or issue a forecast.
