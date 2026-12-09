@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Push the exact locally verified private package/fixture guard checkpoint on dev/work branch only after static and secret scans and confirming private exact refs/GitHub owner. Hosted release-candidate checks, independent populated prior-version migration and F15 timing remain pending. No release, source admission, publication or market mode change.",
+  "next": "Retest private hosted checks with the noexec-safe fake Docker harness. The fixture launcher and noexec protection are unchanged. Main remains the exact hosted-green F07 checkpoint until a corrected hosted run passes. Continue database upgrade and first-view evidence; no launch/release tag/publication.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main/dev/checkpoint exact 47c0b39 hosted green 48204188080; newer package/launcher unpushed pending protected-root native verification.",
-  "last_verified_push": "47c0b394264c997b3061c54a0bb789fcc991947c",
+  "ci": "Private main 47c0b39 exact hosted green (48204188080). Exact 38149e2 dev/checkpoint hosted run 48206264025 failed in 8 positive fake-Docker tests under noexec /tmp; physical smoke/dependency/image checks skipped. Harness-only correction verified native on noexec mount; new hosted check pending.",
+  "last_verified_push": "38149e2e1b6fe1873eb389b93758b72e60ba922c",
   "last_integrated_test_commit": "3879a9d2b11e52f7c1347be39fdd30087a69bfec",
   "test_count": 2487,
   "local_fixture_integration": "PASS",
@@ -147,11 +147,13 @@
     "24h fixture soak witness stopped updating after successful sample 164 at 2026-12-09T01:27:10.132362Z, elapsed 9780.071 seconds; no END/completion. Next independent scheduled check still pending; no pass, no restart or fabricated duration.",
     "Exact owner-attributed F07 hosted 48204188080 passed all jobs on 47c0b39; remote private main fast-forwarded and observed, dev/checkpoint unchanged.",
     "Combined bc7e81c native on execution shell with writable UID-mapped root reported 40 failures/2,447 passes, exit 2, all tied to the unchanged protected OpenSSH trust guard; the package and launcher tests passed. Differential executable-path probe proved read-only root accepts and writable mapped root correctly refuses. No gate weakened. Fresh protected namespace verification in progress.",
-    "Fresh protected-root exact 3879a9d: 2,487 pass, zero skips, 92.56% combined, all five line gates and genuine separate authenticated authentic TCP. Independent 277 focused real signature/registry tests pass without code changes. Fixture launch/package still awaiting exact hosted acceptance; no market authorization."
+    "Fresh protected-root exact 3879a9d: 2,487 pass, zero skips, 92.56% combined, all five line gates and genuine separate authenticated authentic TCP. Independent 277 focused real signature/registry tests pass without code changes. Fixture launch/package still awaiting exact hosted acceptance; no market authorization.",
+    "Observed owner-attributed private dev/checkpoint at exact 38149e2 after protected-root 2,487-case verified source, exact final static and redacted reachable history. Hosted 48206264025 pending; main 47c0b39 unchanged.",
+    "Exact 38149e2 hosted failure 8 failed/2479 passed because a test recreated its fake docker executable in noexec tmpfs. The failure reproduced locally on noexec (5 selected cases). The source-mounted executable stub plus only a symlink in tmp PATH passes all 28 fixture cases locally and 53 fixture+package tests on real noexec tmpfs. Runtime fixture guard and container mount are unchanged."
   ],
-  "local_checkpoint": "3879a9d2b11e52f7c1347be39fdd30087a69bfec",
+  "local_checkpoint": "38149e2e1b6fe1873eb389b93758b72e60ba922c",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48204188080",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48206264025",
   "test_skips": 0,
   "combined_coverage_percent": 92.56,
   "auth_ingest_guard_local": "PASS",
@@ -162,8 +164,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "47c0b394264c997b3061c54a0bb789fcc991947c",
-  "remote_dev": "47c0b394264c997b3061c54a0bb789fcc991947c",
-  "last_progress_utc": "2026-12-09T01:36:05Z",
+  "remote_dev": "38149e2e1b6fe1873eb389b93758b72e60ba922c",
+  "last_progress_utc": "2026-12-09T01:44:29Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -171,5 +173,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "47c0b394264c997b3061c54a0bb789fcc991947c"
+  "remote_checkpoint": "38149e2e1b6fe1873eb389b93758b72e60ba922c"
 }

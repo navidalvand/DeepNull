@@ -9,28 +9,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
-_FAKE_DOCKER = """#!/usr/bin/env python3
-import json, os, sys
-
-keys = ('DEEPNULL_DB_NAME', 'DEEPNULL_PROFILE', 'DEEPNULL_FIXTURE_MODE',
-        'DEEPNULL_API_PORT', 'DEEPNULL_DASHBOARD_PORT', 'COMPOSE_PROFILES',
-        'DOCKER_BUILDKIT', 'BUILDX_BUILDER', 'COMPOSE_BAKE', 'DEEPNULL_READ_TOKEN',
-        'POSTGRES_PASSWORD')
-with open(os.environ['FAKE_TRACE'], 'a', encoding='utf-8') as stream:
-    stream.write(json.dumps({'args': sys.argv[1:], 'env': [os.getenv(key) for key in keys]}) + '\\n')
-match sys.argv[1:]:
-    case ['context', 'show']:
-        print(os.environ['FAKE_CONTEXT'])
-        sys.exit(int(os.environ.get('FAKE_SHOW_EXIT', '0')))
-    case ['context', 'inspect', '--format', _, _]:
-        print(os.environ['FAKE_ENDPOINT'])
-        sys.exit(int(os.environ.get('FAKE_INSPECT_EXIT', '0')))
-    case ['--host', _, 'compose', *_]:
-        if os.environ.get('FAKE_FAIL_VERB', '') in sys.argv[1:]:
-            sys.exit(23)
-    case _:
-        sys.exit(49)
-"""
+_FAKE_DOCKER = _ROOT / "tests" / "support" / "fixture_docker_stub.py"
 
 
 @dataclass
@@ -65,9 +44,10 @@ def harness(tmp_path: Path) -> Harness:
     os.mknod(endpoint, stat.S_IFSOCK | 0o600)
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
-    docker = fake_bin / "docker"
-    docker.write_text(_FAKE_DOCKER)
-    docker.chmod(0o700)
+    # CI intentionally runs tests on a noexec tmpfs. The link only names a
+    # tracked executable side-effect-free test double on the source mount.
+    assert _FAKE_DOCKER.is_file() and os.access(_FAKE_DOCKER, os.X_OK)
+    (fake_bin / "docker").symlink_to(_FAKE_DOCKER)
     (tmp_path / "tools").mkdir()
     shutil.copyfile(
         _ROOT / "tools/fixture_local_compose.sh", tmp_path / "tools/fixture_local_compose.sh"
