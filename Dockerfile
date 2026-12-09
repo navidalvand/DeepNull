@@ -66,12 +66,12 @@ RUN python -c "import pyarrow, streamlit"
 CMD ["streamlit", "run", "src/deepnull/dashboard/main.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false", "--client.toolbarMode=viewer", "--client.showErrorDetails=none", "--client.disableDataExport=true"]
 
 FROM core AS checks
-# Test offline receipt verification and the fixture Makefile entry points.
-# No OpenSSH client, server or make is added to deployed profiles.
+# Test offline receipt and source-package verification and fixture Makefile entry points.
+# No OpenSSH client, server, make or Git is added to deployed profiles.
 USER 0:0
 RUN apt-get update \
- && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-client make \
- && test -x /usr/bin/ssh-keygen && test -x /usr/bin/make \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-client make git \
+ && test -x /usr/bin/ssh-keygen && test -x /usr/bin/make && test -x /usr/bin/git \
  && rm -rf /var/lib/apt/lists/*
 USER 10001:10001
 COPY --from=check-build /opt/venv /opt/venv
@@ -80,6 +80,7 @@ COPY tests/ /app/tests/
 COPY tools/fixture_local_compose.sh /app/tools/fixture_local_compose.sh
 COPY tools/load_read_api.py /app/tools/load_read_api.py
 COPY tools/load_fixture_history_export.py /app/tools/load_fixture_history_export.py
+COPY tools/release_source_manifest.py /app/tools/release_source_manifest.py
 COPY tools/soak_fixture.py /app/tools/soak_fixture.py
 COPY pyproject.toml /app/pyproject.toml
 COPY Makefile /app/Makefile

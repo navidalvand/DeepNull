@@ -17,6 +17,7 @@
 !tools/fixture_local_compose.sh
 !tools/load_read_api.py
 !tools/load_fixture_history_export.py
+!tools/release_source_manifest.py
 !tools/soak_fixture.py
 !Makefile
 **/__pycache__/
