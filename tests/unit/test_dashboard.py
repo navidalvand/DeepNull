@@ -98,6 +98,8 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, Any]], list[
                 assert params.pop("status", None) in (None, *tuple(ForecastStatus))
                 if (bundle := params.pop("bundle", None)) is not None:
                     assert 1 <= len(bundle) <= 96
+                if (cursor := params.pop("cursor", None)) is not None:
+                    assert 1 <= len(cursor) <= 768 and set(params) == {"from", "to"}
                 if params:
                     assert set(params) == {"from", "to"}
                     assert all(value.endswith("Z") for value in params.values())
@@ -582,9 +584,10 @@ def _scoped_history(
     request: httpx.Request,
     *rows: ForecastSummary,
     fixture: bool = True,
+    cursor: str | None = None,
 ) -> dict[str, Any]:
     params = request.url.params
-    page = _history(*rows, fixture=fixture)
+    page = _history(*rows, fixture=fixture, cursor=cursor)
     for key in ("from", "to", "status", "bundle", "resolved_state"):
         if key in params:
             page["filters"][key] = params[key]
@@ -604,6 +607,31 @@ def _apply_history_criteria(
     app.selectbox(key="history_status_filter").set_value(forecast_status)
     app.text_input(key="history_bundle_filter").set_value(bundle)
     return app.button(key="history_apply_advanced").click().run()
+
+
+_NEXT_PAGE = "next.fixture-signature"
+_LAST_PAGE = "last.fixture-signature"
+_REVERSE_QUERY = {"limit": "20", "from": utc_iso(_NOW - timedelta(days=30)), "to": utc_iso(_NOW)}
+
+
+def _archive_batch(
+    offset: int = 0, count: int = 20, *, fixture: bool = True, old: bool = False
+) -> tuple[ForecastSummary, ...]:
+    first = datetime(2000, 1, 1, 5, tzinfo=UTC) if old else _ORIGIN
+    seed = _summary(fixture=fixture)
+    return tuple(
+        seed.model_copy(
+            update={
+                "forecast_id": UUID(int=_SAMPLE_ID.int + i),
+                "as_of": instant,
+                "issued_at": instant + timedelta(seconds=2),
+                "target_at": instant + timedelta(hours=1),
+                "reference_quote_at": instant - timedelta(minutes=1),
+            }
+        )
+        for i in range(offset, offset + count)
+        for instant in (first - timedelta(minutes=i),)
+    )
 
 
 def _detail(
@@ -642,6 +670,8 @@ def test_history_empty_and_transport_unavailable_are_distinct(offline: Callable[
     assert not app.exception
     assert calls[-2:] == [_STATUS, _HISTORY]
     assert not any(box.key == "history_forecast_selection" for box in app.selectbox)
+    assert app.button(key="history_previous_page").disabled
+    assert app.button(key="history_next_page").disabled
     assert any(
         "رکورد پیش‌بینی ثبت‌شده‌ای برای نمایش وجود ندارد" in msg for msg in _values(app, "info")
     )
@@ -1044,6 +1074,319 @@ def test_history_hides_records_outside_advanced_echo_and_scope(
     assert not app.info and not any(item.key == _FORECAST_SELECTION for item in app.selectbox)
 
 
+def test_history_next_previous_and_first_repeat_verified_rolling_window_without_prefetch(
+    offline: Callable[..., Any],
+) -> None:
+    requests: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        query = dict(request.url.params)
+        requests.append(query)
+        match query.get("cursor"):
+            case None:
+                page = _scoped_history(request, *_archive_batch(), cursor=_NEXT_PAGE)
+            case token if token == _NEXT_PAGE:
+                page = _scoped_history(request, *_archive_batch(20), cursor=_LAST_PAGE)
+            case token if token == _LAST_PAGE:
+                page = _scoped_history(request, *_archive_batch(40, 1))
+            case _:
+                pytest.fail("Unexpected cursor")
+        if "from" in query:
+            page["generated_at"] = utc_iso(_NOW + timedelta(seconds=len(requests)))
+        return page
+
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: history,
+            _SAMPLE_PATH: _detail(_summary()),
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    assert not app.exception and requests == [{"limit": "20"}]
+    assert app.button(key="history_previous_page").disabled
+    assert not app.button(key="history_next_page").disabled
+    app = _pick_history(app)
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    assert requests[-1] == {"limit": "20"}
+    app.button(key="history_next_page").click().run()
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    assert requests[-1] == {**_REVERSE_QUERY, "cursor": _NEXT_PAGE}
+    assert app.selectbox(key=_FORECAST_SELECTION).value is None
+    assert "صفحهٔ 2" in _values(app, "caption")
+    app.button(key="history_next_page").click().run()
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    assert requests[-1] == {**_REVERSE_QUERY, "cursor": _LAST_PAGE}
+    assert app.button(key="history_next_page").disabled
+    assert not app.button(key="history_previous_page").disabled
+    assert "صفحهٔ 3" in _values(app, "caption") and not app.info
+    assert "صفحهٔ دیگری در این بازه وجود ندارد." in _values(app, "caption")
+    app.button(key="history_previous_page").click().run()
+    app.button(key="history_previous_page").click().run()
+    assert not app.exception and calls.count(_SAMPLE_PATH) == 1
+    assert requests == [
+        {"limit": "20"},
+        {"limit": "20"},
+        {**_REVERSE_QUERY, "cursor": _NEXT_PAGE},
+        {**_REVERSE_QUERY, "cursor": _LAST_PAGE},
+        {**_REVERSE_QUERY, "cursor": _NEXT_PAGE},
+        _REVERSE_QUERY,
+    ]
+    assert app.button(key="history_previous_page").disabled
+    assert app.selectbox(key=_FORECAST_SELECTION).value is None
+    visible = _values(app, "caption") + _values(app, "code") + _values(app, "text")
+    assert all(token not in value for token in (_NEXT_PAGE, _LAST_PAGE) for value in visible)
+
+
+def test_history_continuation_pins_advanced_status_bundle_and_outcome(
+    offline: Callable[..., Any],
+) -> None:
+    requests: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        query = dict(request.url.params)
+        requests.append(query)
+        if "from" not in query:
+            return _scoped_history(request)
+        if "cursor" in query:
+            return _scoped_history(request, *_archive_batch(20, 2))
+        return _scoped_history(request, *_archive_batch(), cursor=_NEXT_PAGE)
+
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history})
+    app = _select(_start(), _HIST_VIEW)
+    app.selectbox(key=_OUTCOME_FILTER).set_value("PENDING").run()
+    app = _apply_history_criteria(
+        app,
+        start=date(2026, 12, 7),
+        end=date(2026, 12, 8),
+        forecast_status=ForecastStatus.NO_SIGNAL,
+        bundle="test-bundle",
+    )
+    exact = {
+        "limit": "20",
+        "from": "2026-12-06T20:30:00Z",
+        "to": utc_iso(_NOW),
+        "status": "NO_SIGNAL",
+        "bundle": "test-bundle",
+        "resolved_state": "PENDING",
+    }
+    assert not app.exception and requests[-1] == exact
+    app.button(key="history_next_page").click().run()
+    app.button(key="history_previous_page").click().run()
+    assert not app.exception
+    assert requests[-3:] == [exact, {**exact, "cursor": _NEXT_PAGE}, exact]
+
+
+def test_old_fixture_history_paging_stays_opted_in_and_only_calls_exact_old_window(
+    offline: Callable[..., Any],
+) -> None:
+    requests: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        query = dict(request.url.params)
+        requests.append(query)
+        if "from" not in query:
+            return _scoped_history(request)
+        if "cursor" in query:
+            return _scoped_history(request, *_archive_batch(20, 2, old=True))
+        return _scoped_history(request, *_archive_batch(old=True), cursor=_NEXT_PAGE)
+
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history})
+    app = _select(_start(), _HIST_VIEW)
+    app.selectbox(key=_OUTCOME_FILTER).set_value("PENDING").run()
+    app.toggle(key="history_old_fixture").set_value(True).run()
+    expected = {**_OLD_HISTORY_QUERY, "resolved_state": "PENDING"}
+    assert not app.exception and requests[-2:] == [
+        {"limit": "20", "resolved_state": "PENDING"},
+        expected,
+    ]
+    app.button(key="history_next_page").click().run()
+    assert not app.exception and requests[-2:] == [expected, {**expected, "cursor": _NEXT_PAGE}]
+    assert app.toggle(key="history_old_fixture").value is True
+    assert any("نه تاریخچهٔ فعلی یا واقعی" in msg for msg in _values(app, "caption"))
+    app.button(key="history_previous_page").click().run()
+    assert not app.exception and requests[-2:] == [{**expected, "cursor": _NEXT_PAGE}, expected]
+    app.toggle(key="history_old_fixture").set_value(False).run()
+    assert not app.exception and requests[-1] == {"limit": "20", "resolved_state": "PENDING"}
+    assert app.button(key="history_next_page").disabled
+    assert app.button(key="history_previous_page").disabled
+
+
+def test_history_empty_continuation_can_reverse_but_never_fetches_detail(
+    offline: Callable[..., Any],
+) -> None:
+    def history(request: httpx.Request) -> dict[str, Any]:
+        if "cursor" in request.url.params:
+            return _scoped_history(request)
+        return _scoped_history(request, *_archive_batch(), cursor=_NEXT_PAGE)
+
+    calls = offline(
+        {_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history}
+    )
+    app = _select(_start(), _HIST_VIEW)
+    app.button(key="history_next_page").click().run()
+    assert not app.exception and calls[-2:] == [_STATUS, _HISTORY]
+    assert any("رکوردی در این صفحه وجود ندارد" in msg for msg in _values(app, "info"))
+    assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
+    assert app.button(key="history_next_page").disabled
+    assert not app.button(key="history_previous_page").disabled
+
+
+def test_history_previous_refuses_a_changed_row_identity_in_the_pinned_window(
+    offline: Callable[..., Any],
+) -> None:
+    requests: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        query = dict(request.url.params)
+        requests.append(query)
+        if "cursor" in query:
+            return _scoped_history(request, *_archive_batch(20, 1))
+        if "from" in query:
+            changed = _archive_batch(1, 20)
+            return _scoped_history(request, *changed, cursor=_NEXT_PAGE)
+        return _scoped_history(request, *_archive_batch(), cursor=_NEXT_PAGE)
+
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history})
+    app = _select(_start(), _HIST_VIEW)
+    app.button(key="history_next_page").click().run()
+    app.button(key="history_previous_page").click().run()
+    assert not app.exception and requests == [
+        {"limit": "20"},
+        {**_REVERSE_QUERY, "cursor": _NEXT_PAGE},
+        _REVERSE_QUERY,
+    ]
+    assert any("اعتبار پیمایش" in msg for msg in _values(app, "warning"))
+    assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "expired",
+        "bad_echo",
+        "cross_mode",
+        "cross_order",
+        "previous_uuid",
+        "cyclic",
+        "backward_time",
+    ],
+)
+def test_history_rejects_entire_bad_continuation_and_requires_explicit_restart(
+    offline: Callable[..., Any], fault: str
+) -> None:
+    requests: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any] | int:
+        query = dict(request.url.params)
+        requests.append(query)
+        if "cursor" not in query:
+            return _scoped_history(request, *_archive_batch(), cursor=_NEXT_PAGE)
+        if fault == "expired":
+            return 400
+        if fault == "cross_mode":
+            return _scoped_history(request, *_archive_batch(20, fixture=False), fixture=False)
+        page = _scoped_history(request, *_archive_batch(20))
+        if fault == "bad_echo":
+            page["filters"]["status"] = "NO_SIGNAL"
+        elif fault == "cross_order":
+            page["items"] = [_summary().model_dump(mode="json")]
+        elif fault == "previous_uuid":
+            page["items"][0]["forecast_id"] = str(_SAMPLE_ID)
+        elif fault == "cyclic":
+            page["next_cursor"] = _NEXT_PAGE
+        elif fault == "backward_time":
+            page["generated_at"] = utc_iso(_NOW - timedelta(seconds=1))
+        return page
+
+    calls = offline(
+        {_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history}
+    )
+    app = _select(_start(), _HIST_VIEW)
+    app.button(key="history_next_page").click().run()
+    assert not app.exception and requests == [
+        {"limit": "20"},
+        {**_REVERSE_QUERY, "cursor": _NEXT_PAGE},
+    ]
+    assert any("اعتبار پیمایش" in msg for msg in _values(app, "warning")) and not app.info
+    assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
+    app.button[0].click().run()
+    assert not app.exception and calls[-1] == _STATUS and len(requests) == 2
+    app.button(key="history_restart_paging").click().run()
+    assert not app.exception and requests[-1] == {"limit": "20"}
+
+
+@pytest.mark.parametrize("token", ["x" * 769, " ", "https://other.test/a", "a.b.c", "a"])
+def test_history_bad_first_cursor_never_creates_a_request_or_renders_rows(
+    offline: Callable[..., Any],
+    token: str,
+) -> None:
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: _history(*_archive_batch(), cursor=token),
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    assert not app.exception and calls.count(_HISTORY) == 1
+    assert any("صفحه‌بندی تاریخچه معتبر نیست" in msg for msg in _values(app, "warning"))
+    assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
+    assert not any(button.key == "history_next_page" for button in app.button)
+
+
+def test_history_paging_does_not_inherit_cursor_on_filter_or_view_change(
+    offline: Callable[..., Any],
+) -> None:
+    requests: list[dict[str, str]] = []
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        query = dict(request.url.params)
+        requests.append(query)
+        if query.get("resolved_state") == "RESOLVED":
+            return _scoped_history(request)
+        if "cursor" in query:
+            return _scoped_history(request, *_archive_batch(20, 1))
+        return _scoped_history(request, *_archive_batch(), cursor=_NEXT_PAGE)
+
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history})
+    app = _select(_start(), _HIST_VIEW)
+    app.button(key="history_next_page").click().run()
+    app.selectbox(key=_OUTCOME_FILTER).set_value("RESOLVED").run()
+    assert not app.exception and requests[-1] == {"limit": "20", "resolved_state": "RESOLVED"}
+    app.selectbox(key=_OUTCOME_FILTER).set_value("ALL").run()
+    app.button(key="history_next_page").click().run()
+    app = _select(_select(app, "روش‌شناسی"), _HIST_VIEW)
+    assert not app.exception and requests[-1] == {"limit": "20"}
+    assert app.selectbox(key=_FORECAST_SELECTION).value is None
+
+
+def test_history_paging_caps_its_private_trail_at_ten_pages(
+    offline: Callable[..., Any],
+) -> None:
+    page_requests = 0
+
+    def history(request: httpx.Request) -> dict[str, Any]:
+        nonlocal page_requests
+        page_requests += 1
+        return _scoped_history(
+            request,
+            *_archive_batch((page_requests - 1) * 20),
+            cursor=f"page-{page_requests}.fixture-signature",
+        )
+
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _HISTORY: history})
+    app = _select(_start(), _HIST_VIEW)
+    for _ in range(9):
+        assert not app.button(key="history_next_page").disabled
+        app.button(key="history_next_page").click().run()
+        assert not app.exception
+    assert page_requests == 10 and app.button(key="history_next_page").disabled
+    assert not app.button(key="history_previous_page").disabled
+    assert any("سقف پیمایش" in msg for msg in _values(app, "caption"))
+
+
 def test_history_explicit_abstention_and_pending_until_single_selected_uuid(
     offline: Callable[..., Any],
 ) -> None:
@@ -1052,14 +1395,18 @@ def test_history_explicit_abstention_and_pending_until_single_selected_uuid(
         {
             _STATUS: _status(fixture=True),
             _MARKET: _market(fixture=True),
-            _HISTORY: _history(row, cursor="opaque-not-used-or-rendered"),
+            _HISTORY: _history(*_archive_batch(), cursor=_NEXT_PAGE),
             _SAMPLE_PATH: _detail(row),
         }
     )
     app = _select(_start(), _HIST_VIEW)
     assert not app.exception and calls == [_STATUS, _MARKET, _STATUS, _HISTORY]
     assert app.selectbox(key="history_forecast_selection").value is None
-    assert "opaque-not-used-or-rendered" not in repr(app)
+    assert all(
+        str(_SAMPLE_ID) not in option and "گام " not in option
+        for option in app.selectbox(key="history_forecast_selection").options
+    )
+    assert all(_NEXT_PAGE not in value for value in _values(app, "caption") + _values(app, "code"))
     assert any("رکوردهای قدیمی‌تری" in msg for msg in _values(app, "caption"))
     assert any(
         "در انتظار نتیجهٔ ثبت‌شده" in option
@@ -1076,6 +1423,41 @@ def test_history_explicit_abstention_and_pending_until_single_selected_uuid(
     assert not any(
         m.startswith(("حرکت مشاهده‌شده:", "حرکت در دادهٔ آزمایشی:")) for m in _values(app, "text")
     )
+
+
+def test_history_same_time_and_outcome_choices_request_the_exact_two_ids(
+    offline: Callable[..., Any],
+) -> None:
+    first = _summary()
+    second = first.model_copy(
+        update={"forecast_id": UUID(int=_SAMPLE_ID.int + 1), "grid_minutes": 15}
+    )
+    second_path = f"{_HISTORY}/{second.forecast_id}"
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: _history(second, first),
+            _SAMPLE_PATH: _detail(first),
+            second_path: _detail(second),
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    assert not app.exception and calls[-1] == _HISTORY
+    picker = app.selectbox(key=_FORECAST_SELECTION)
+    assert picker.value is None
+    options = picker.options
+    app = picker.set_value(str(second.forecast_id)).run()
+    assert not app.exception and calls[-1] == second_path
+    app.selectbox(key=_FORECAST_SELECTION).set_value(str(first.forecast_id)).run()
+    assert not app.exception and calls[-1] == _SAMPLE_PATH
+    assert [path for path in calls if path.startswith(_HISTORY + "/")] == [
+        second_path,
+        _SAMPLE_PATH,
+    ]
+    assert len(options) == len(set(options)) == 2
+    assert "گام 15 دقیقه" in options[0] and str(second.forecast_id) in options[0]
+    assert "گام 30 دقیقه" in options[1] and str(first.forecast_id) in options[1]
 
 
 def test_resolved_result_is_actual_fixture_record_not_prior_probabilities(

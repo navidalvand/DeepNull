@@ -90,7 +90,7 @@ ENV COVERAGE_FILE=/tmp/.coverage HYPOTHESIS_STORAGE_DIRECTORY=/tmp/hypothesis
 RUN python -c "from pathlib import Path; import catboost, polars, sklearn; import tools.audit_fixture_soak; assert Path('/app/compose.yaml').is_file()"
 # Use identical pytest and critical-coverage commands to the host without installing make in prod.
 # `checks` is never started by make up; DB schema is disposable.
-CMD ["python", "-m", "pytest", "-o", "cache_dir=/tmp/pytest-cache", "--cov=deepnull", "--cov-branch", "--cov-report=term-missing:skip-covered", "--cov-fail-under=80"]
+CMD ["python", "-m", "pytest", "-o", "cache_dir=/tmp/pytest-cache", "--cov=src/deepnull", "--cov-branch", "--cov-report=term-missing:skip-covered", "--cov-fail-under=80"]
 
 # Unqualified docker build produces the core image, not the test image.
 FROM core AS runtime

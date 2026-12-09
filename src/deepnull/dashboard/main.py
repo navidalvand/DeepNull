@@ -2,6 +2,7 @@
 
 import os
 import re
+from collections import Counter
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Final, Literal, NamedTuple
@@ -23,6 +24,7 @@ from deepnull.api.models_read import ModelPage
 from deepnull.api.news_read import NewsPage
 from deepnull.api.schemas import (
     DTO,
+    DataMode,
     Envelope,
     FixtureQuote,
     LatestMarket,
@@ -114,6 +116,11 @@ _HISTORY_FILTER_WIDGET: Final = "history_outcome_filter"
 _HISTORY_FILTER_VALUE: Final = "history_applied_outcome"
 _HISTORY_SELECTION: Final = "history_forecast_selection"
 _HISTORY_CONTEXT: Final = "history_selection_context"
+_HISTORY_PAGER: Final = "history_pager"
+_HISTORY_PAGE_MOVE: Final = "history_page_move"
+_HISTORY_PAGE_ERROR: Final = "history_page_error"
+_HISTORY_PAGE_CAP: Final = 10
+_HISTORY_CURSOR = re.compile(r"[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+")
 _HISTORY_ADVANCED: Final = "history_advanced"
 _HISTORY_ERROR: Final = "history_advanced_error"
 _HISTORY_START: Final = "history_date_start"
@@ -153,6 +160,27 @@ class _HistoryCriteria(NamedTuple):
     clipped: bool = False
     status: ForecastStatus | None = None
     bundle: str | None = None
+
+
+type _HistoryWindow = tuple[datetime, datetime]
+type _HistoryScope = tuple[
+    _HistoryWindow | None, bool, ResolutionState | None, ForecastStatus | None, str | None
+]
+
+
+class _HistoryStep(NamedTuple):
+    cursor: str | None
+    next_cursor: str | None
+    keys: tuple[tuple[datetime, int], ...]
+
+
+class _HistoryPager(NamedTuple):
+    scope: _HistoryScope
+    window: _HistoryWindow
+    mode: DataMode
+    generated: datetime
+    steps: tuple[_HistoryStep, ...]
+    active: bool = False
 
 
 _OUTCOME_STATUS: Mapping[str, str] = {
@@ -806,12 +834,149 @@ def _history_advanced(status: MarketStatus | None) -> _HistoryCriteria | None:
     return current
 
 
+def _history_old_toggle() -> bool:
+    return st.toggle(
+        "نمایش نمونهٔ قدیمی آزمایشی",
+        key="history_old_fixture",
+        help="فقط رکورد آزمایشی قدیمی از ۱ ژانویهٔ ۲۰۰۰، نه پیش‌بینی جدید یا قیمت بازار.",
+    )
+
+
+def _history_restart() -> None:
+    for key in (_HISTORY_PAGER, _HISTORY_PAGE_MOVE, _HISTORY_PAGE_ERROR):
+        st.session_state.pop(key, None)
+    _clear_history_selection()
+
+
+def _history_move(direction: Literal["next", "previous"]) -> None:
+    st.session_state[_HISTORY_PAGE_MOVE] = direction
+    _clear_history_selection()
+
+
+def _history_pager() -> _HistoryPager | None:
+    stored = st.session_state.get(_HISTORY_PAGER)
+    if stored is None:
+        return None
+    scope, window, mode, generated, steps, active = stored
+    return _HistoryPager(
+        scope, window, mode, generated, tuple(_HistoryStep(*step) for step in steps), active
+    )
+
+
+def _save_history_pager(pager: _HistoryPager) -> None:
+    st.session_state[_HISTORY_PAGER] = (
+        pager.scope,
+        pager.window,
+        pager.mode,
+        pager.generated,
+        tuple(tuple(step) for step in pager.steps),
+        pager.active,
+    )
+
+
+def _history_step(
+    page: ForecastPage, cursor: str | None, past: tuple[_HistoryStep, ...]
+) -> _HistoryStep | None:
+    next_cursor = page.next_cursor
+    if next_cursor is not None and (
+        not 1 <= len(next_cursor) <= 768
+        or _HISTORY_CURSOR.fullmatch(next_cursor) is None
+        or len(page.items) != _HISTORY_LIMIT
+        or next_cursor == cursor
+        or any(next_cursor == step.cursor for step in past)
+    ):
+        return None
+    keys = tuple((item.as_of, item.forecast_id.int) for item in page.items)
+    if past:
+        if not past[-1].keys or (keys and keys[0] >= past[-1].keys[-1]):
+            return None
+        already_seen = {identifier for step in past for _, identifier in step.keys}
+        if any(identifier in already_seen for _, identifier in keys):
+            return None
+    return _HistoryStep(cursor, next_cursor, keys)
+
+
+def _history_paging_error(*, fixture: bool) -> None:
+    _clear_history_selection()
+    st.session_state[_HISTORY_PAGE_ERROR] = True
+    if fixture:
+        st.warning(_FIXTURE)
+    st.warning("صفحه در دسترس نیست یا اعتبار پیمایش پایان یافته است؛ رکوردی نمایش داده نمی‌شود.")
+    st.button("شروع دوباره از صفحهٔ اول", key="history_restart_paging", on_click=_history_restart)
+
+
+def _history_paging_controls(pager: _HistoryPager) -> None:
+    page_number = len(pager.steps)
+    has_next = pager.steps[-1].next_cursor is not None
+    st.caption(f"صفحهٔ {page_number}")
+    if has_next and page_number < _HISTORY_PAGE_CAP:
+        st.caption("رکوردهای قدیمی‌تری در صفحهٔ بعد وجود دارد.")
+    if has_next and page_number == _HISTORY_PAGE_CAP:
+        st.caption("به سقف پیمایش رسیدید؛ برای رکوردهای دیگر بازه را محدود کنید.")
+    if not has_next and pager.steps[-1].keys:
+        st.caption("صفحهٔ دیگری در این بازه وجود ندارد.")
+    previous, following = st.columns(2)
+    previous.button(
+        "صفحهٔ قبل",
+        key="history_previous_page",
+        disabled=page_number == 1,
+        on_click=_history_move,
+        args=("previous",),
+    )
+    following.button(
+        "صفحهٔ بعد",
+        key="history_next_page",
+        disabled=not has_next or page_number == _HISTORY_PAGE_CAP,
+        on_click=_history_move,
+        args=("next",),
+    )
+
+
+def _fetch_pinned_history(
+    client: httpx.Client,
+    status: MarketStatus | None,
+    pager: _HistoryPager,
+    move: str | None,
+    *,
+    resolution: ResolutionState | None,
+    criteria: _HistoryCriteria,
+    params: dict[str, str],
+) -> tuple[ForecastPage, _HistoryPager] | None:
+    index = len(pager.steps) - 1
+    target = index + (1 if move == "next" else -1 if move == "previous" else 0)
+    if not 0 <= target < _HISTORY_PAGE_CAP:
+        return None
+    known = pager.steps[target] if target <= index else None
+    if known is None and pager.steps[-1].next_cursor is None:
+        return None
+    cursor = known.cursor if known is not None else pager.steps[-1].next_cursor
+    start, end = pager.window
+    query = {**params, "from": utc_iso(start), "to": utc_iso(end)}
+    if cursor is not None:
+        query["cursor"] = cursor
+    page = _read(client, "/v1/forecasts", ForecastPage, params=query)
+    if (
+        page is None
+        or page.data_mode != pager.mode
+        or page.generated_at < pager.generated
+        or not _history_consistent(
+            page, status, resolution=resolution, criteria=criteria, window=pager.window
+        )
+    ):
+        return None
+    past = pager.steps[:target]
+    step = _history_step(page, cursor, past)
+    if step is None or (known is not None and known.keys != step.keys):
+        return None
+    return page, pager._replace(generated=page.generated_at, steps=(*past, step), active=True)
+
+
 def _history(client: httpx.Client, status: MarketStatus | None) -> None:
     st.header(_VIEW_HISTORY)
     resolution = _history_filter()
     criteria = _history_advanced(status)
     if criteria is None:
-        _clear_history_selection()
+        _history_restart()
         return
     params = {"limit": str(_HISTORY_LIMIT)}
     if resolution is not None:
@@ -826,50 +991,92 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
         params |= {"from": utc_iso(start), "to": utc_iso(end)}
         # An explicitly selected date range never inherits the old fixture toggle.
         st.session_state.pop("history_old_fixture", None)
-    page = _read(client, "/v1/forecasts", ForecastPage, params=params)
-    _fixture_banner(status, page)
-    if page is None:
-        _clear_history_selection()
-        st.warning("تاریخچه در دسترس نیست؛ نتیجه‌ای از نبود پاسخ استنباط نمی‌شود.")
-        return
-    if not _history_consistent(
-        page, status, resolution=resolution, criteria=criteria, window=window
+    requested_old = window is None and st.session_state.get("history_old_fixture") is True
+    scope = (window, requested_old, resolution, criteria.status, criteria.bundle)
+    move = st.session_state.pop(_HISTORY_PAGE_MOVE, None)
+    pager = _history_pager()
+    if pager is not None and (
+        pager.scope != scope or (status is not None and status.data_mode != pager.mode)
     ):
-        _clear_history_selection()
-        st.warning("منشأ یا ترتیب تاریخچه تأیید نشد؛ رکوردها نمایش داده نمی‌شوند.")
-        return
-    show_old_fixture = (
-        window is None
-        and page.data_mode == "FIXTURE"
-        and st.toggle(
-            "نمایش نمونهٔ قدیمی آزمایشی",
-            key="history_old_fixture",
-            help="فقط رکورد آزمایشی قدیمی از ۱ ژانویهٔ ۲۰۰۰، نه پیش‌بینی جدید یا قیمت بازار.",
-        )
-    )
-    if show_old_fixture:
-        start, end = _OLD_FIXTURE_WINDOW
-        sample = _read(
-            client,
-            "/v1/forecasts",
-            ForecastPage,
-            params={**params, "from": utc_iso(start), "to": utc_iso(end)},
-        )
-        if sample is None:
-            _clear_history_selection()
-            st.warning("نمونهٔ قدیمی آزمایشی در دسترس نیست.")
+        _history_restart()
+        pager, move = None, None
+    if pager is not None and (
+        pager.active or move == "next" or st.session_state.get(_HISTORY_PAGE_ERROR)
+    ):
+        fixture = pager.mode == "FIXTURE"
+        if window is None and fixture and _history_old_toggle() != requested_old:
+            _history_restart()
+            st.warning("محدودهٔ تاریخچه تغییر کرده است؛ صفحه را دوباره بازخوانی کنید.")
             return
-        if (
-            sample.data_mode != "FIXTURE"
-            or sample.generated_at < page.generated_at
-            or not _history_consistent(
-                sample, status, resolution=resolution, criteria=criteria, window=_OLD_FIXTURE_WINDOW
-            )
+        if st.session_state.get(_HISTORY_PAGE_ERROR):
+            _history_paging_error(fixture=fixture)
+            return
+        pinned = _fetch_pinned_history(
+            client, status, pager, move, resolution=resolution, criteria=criteria, params=params
+        )
+        if pinned is None:
+            _history_paging_error(fixture=fixture)
+            return
+        page, pager = pinned
+        window = pager.window
+        show_old_fixture = requested_old
+        _fixture_banner(status, page)
+    else:
+        first_page = _read(client, "/v1/forecasts", ForecastPage, params=params)
+        _fixture_banner(status, first_page)
+        if first_page is None:
+            _history_restart()
+            st.warning("تاریخچه در دسترس نیست؛ نتیجه‌ای از نبود پاسخ استنباط نمی‌شود.")
+            return
+        page = first_page
+        if not _history_consistent(
+            page, status, resolution=resolution, criteria=criteria, window=window
         ):
-            _clear_history_selection()
-            st.warning("منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد.")
+            _history_restart()
+            st.warning("منشأ یا ترتیب تاریخچه تأیید نشد؛ رکوردها نمایش داده نمی‌شوند.")
             return
-        page, window = sample, _OLD_FIXTURE_WINDOW
+        show_old_fixture = window is None and page.data_mode == "FIXTURE" and _history_old_toggle()
+        if show_old_fixture:
+            start, end = _OLD_FIXTURE_WINDOW
+            sample = _read(
+                client,
+                "/v1/forecasts",
+                ForecastPage,
+                params={**params, "from": utc_iso(start), "to": utc_iso(end)},
+            )
+            if sample is None:
+                _history_restart()
+                st.warning("نمونهٔ قدیمی آزمایشی در دسترس نیست.")
+                return
+            if (
+                sample.data_mode != "FIXTURE"
+                or sample.generated_at < page.generated_at
+                or not _history_consistent(
+                    sample,
+                    status,
+                    resolution=resolution,
+                    criteria=criteria,
+                    window=_OLD_FIXTURE_WINDOW,
+                )
+            ):
+                _history_restart()
+                st.warning("منشأ یا بازهٔ نمونهٔ قدیمی آزمایشی تأیید نشد.")
+                return
+            page, window = sample, _OLD_FIXTURE_WINDOW
+        first = _history_step(page, None, ())
+        if first is None:
+            _history_restart()
+            st.warning("صفحه‌بندی تاریخچه معتبر نیست؛ رکوردی نمایش داده نمی‌شود.")
+            return
+        pager = _HistoryPager(
+            (criteria.window, show_old_fixture, resolution, criteria.status, criteria.bundle),
+            (page.filters.from_at, page.filters.to_at),
+            page.data_mode,
+            page.generated_at,
+            (first,),
+        )
+    _save_history_pager(pager)
+    if show_old_fixture:
         st.caption("این بازه نمونهٔ قدیمی آزمایشی است، نه تاریخچهٔ فعلی یا واقعی.")
     elif window is not None:
         st.caption("بازهٔ اعمال‌شده به وقت تهران: از آغاز تا مرز پایان (غیرشامل).")
@@ -878,10 +1085,13 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
     if window is not None:
         st.code(f"{_tehran(window[0])} → {_tehran(window[1])}", language=None, wrap_lines=True)
     _time_field("زمان پاسخ API به وقت تهران", page.generated_at)
+    _history_paging_controls(pager)
     if not page.items:
         _clear_history_selection()
         st.info(
-            "رکورد پیش‌بینی برای وضعیت نتیجهٔ انتخاب‌شده در این بازه وجود ندارد."
+            "رکوردی در این صفحه وجود ندارد؛ می‌توانید به صفحهٔ قبل برگردید."
+            if pager.active and len(pager.steps) > 1
+            else "رکورد پیش‌بینی برای وضعیت نتیجهٔ انتخاب‌شده در این بازه وجود ندارد."
             if resolution is not None
             else (
                 "رکورد پیش‌بینی برای فیلترهای اعمال‌شده وجود ندارد."
@@ -899,12 +1109,10 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
             else "حداکثر ۲۰ رکورد از بازهٔ پیش‌فرض API، از تازه‌ترین به قدیمی‌ترین."
         )
     )
-    if page.next_cursor is not None:
-        st.caption("رکوردهای قدیمی‌تری وجود دارد که در این نما نمایش داده نمی‌شوند.")
     index = {str(record.forecast_id): record for record in page.items}
     # The default range rolls with the server clock. Reset on a meaningful
     # cohort/window/filter change or when the selected identity is no longer listed.
-    context = (page.data_mode, window, resolution, criteria.status, criteria.bundle)
+    context = (pager.scope, page.data_mode, window, len(pager.steps))
     selection_key = st.session_state.get(_HISTORY_SELECTION)
     if (
         st.session_state.get(_HISTORY_CONTEXT) != context
@@ -914,12 +1122,22 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
         _clear_history_selection()
     st.session_state[_HISTORY_CONTEXT] = context
 
-    def label(key: str) -> str:
-        record = index[key]
-        return (
+    labels = {
+        key: (
             f"{_tehran(record.as_of)} · {_DESCRIPTION[record.status]} · "
             f"{_OUTCOME_STATUS[record.outcome_state]}"
         )
+        for key, record in index.items()
+    }
+    counts = Counter(labels.values())
+
+    def label(key: str) -> str:
+        base = labels[key]
+        if counts[base] == 1:
+            return base
+        # Streamlit serializes the formatted label. Disambiguate by complete
+        # identity, even if two records also happen to share the same grid.
+        return f"{base} · گام {index[key].grid_minutes} دقیقه · \u2066{key}\u2069"
 
     selection = st.selectbox(
         "رکورد برای مشاهدهٔ جزئیات",
@@ -993,7 +1211,7 @@ def render() -> None:
         or _VIEW_MARKET
     )
     if view != _VIEW_HISTORY:
-        _clear_history_selection()
+        _history_restart()
     if view == _VIEW_METHOD:
         _methodology()
         return
@@ -1052,7 +1270,7 @@ def render() -> None:
                 _market(status, _read(client, "/v1/market/latest", LatestMarket), primary=primary)
     except (ValueError, httpx.InvalidURL):
         if view == _VIEW_HISTORY:
-            _clear_history_selection()
+            _history_restart()
         if view == _VIEW_MARKET:
             with primary.container():
                 st.header(_VIEW_MARKET)

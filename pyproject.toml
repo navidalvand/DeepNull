@@ -61,7 +61,7 @@ markers = ["integration: requires a real PostgreSQL instance"]
 
 [tool.coverage.run]
 branch = true
-source = ["deepnull"]
+source = ["src/deepnull"]
 
 [tool.coverage.report]
 show_missing = true
