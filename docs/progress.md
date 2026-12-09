@@ -57,3 +57,5 @@ The private offline soak checker distinguishes a complete one-cycle smoke from t
 2026-12-09: All three source/lease drafts passed hosted checks individually and are combined on a separate collect-only verification branch. The restarted cloud fixture soak ended early at 13/1,440; the offline audit found no completion record. A full-day test requires a durable host. NO_SIGNAL/collect-only defaults and the primary data gates are unchanged.
 
 2026-12-09: exact combined draft PR #5 passed 2,964 hosted tests and all Docker/security checks. A private read-only receipt witness independently checks current source admission and the same primary's flush watermark, with no writes, roles or canonical cutoff assignment. Local hardened PostgreSQL regression passed 83 focused cases. No market data or release was activated.
+
+2026-12-09: the first hosted PR #6 run failed one PostgreSQL 16 test. The repaired test explicitly flushes the sampled later watermark via an unrelated synchronous transaction in the disposable test cluster, leaving the read-only witness and all data and runtime gates unchanged.

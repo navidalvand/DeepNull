@@ -3,8 +3,8 @@
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import event, text
-from test_live_receipt_boundary_postgres import Roles, _epoch
+from sqlalchemy import Connection, event, text
+from test_live_receipt_boundary_postgres import Roles, _epoch, _source
 from test_live_receipt_boundary_postgres import roles as roles
 from test_market_poll_receipt_settlement_postgres import _fact, _finish, _setup
 
@@ -13,7 +13,9 @@ from deepnull.storage import live_receipt_witness as witness
 pytestmark = pytest.mark.integration
 
 
-def test_separate_read_only_primary_sees_committed_not_own_writes(roles: Roles) -> None:
+def test_separate_read_only_primary_sees_committed_not_own_writes(
+    roles: Roles, monkeypatch: pytest.MonkeyPatch
+) -> None:
     if roles.fixture_mode:
         with pytest.raises(witness.LiveReceiptWitnessError, match="backend not eligible"):
             witness.observe_live_receipt_witness(
@@ -38,7 +40,38 @@ def test_separate_read_only_primary_sees_committed_not_own_writes(roles: Roles) 
         )
         ids = {"request_id": receipt_id, "job_id": job, "attempt": 1}
         assert witness.observe_live_receipt_witness(roles.admin.url, **ids) is None
-    observed = witness.observe_live_receipt_witness(roles.admin.url, **ids)
+    original = witness.make_engine
+    flush_fence_reached = False
+
+    def engine_with_flush_fence(*args, **kwargs):
+        engine = original(*args, **kwargs)
+
+        @event.listens_for(engine, "before_cursor_execute")
+        def flush_sampled_watermark(
+            conn: Connection, _cursor: object, statement: str, *_args: object
+        ) -> None:
+            if "pg_current_wal_flush_lsn()" not in statement:
+                return
+            nonlocal flush_fence_reached
+            assert not flush_fence_reached
+            # The receipt's commit doesn't flush WAL generated afterward. The
+            # positive case must fence the actual later insertion watermark,
+            # without changing the read-only witness or relying on the writer's
+            # background flush schedule. Commit an unrelated synthetic source
+            # on a separate backend after the witness has taken its watermark.
+            backend = conn.exec_driver_sql("SELECT pg_backend_pid()").scalar_one()
+            with roles.admin.begin() as writer:
+                assert writer.exec_driver_sql("SELECT pg_backend_pid()").scalar_one() != backend
+                writer.exec_driver_sql("SET LOCAL synchronous_commit='local'")
+                _source(writer)
+            flush_fence_reached = True
+
+        return engine
+
+    with monkeypatch.context() as positive:
+        positive.setattr(witness, "make_engine", engine_with_flush_fence)
+        observed = witness.observe_live_receipt_witness(roles.admin.url, **ids)
+    assert flush_fence_reached
     assert observed is not None
     assert (observed.source_id, observed.mapping_id, observed.payload_sha256) == (
         source,

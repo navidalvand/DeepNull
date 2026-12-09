@@ -291,6 +291,15 @@
       "focused_passed": 83,
       "skipped": 0,
       "exit_code": 0,
+      "initial_hosted": {
+        "sha": "b17a5dfca6fb74284877f1bbab8a47d38201d020",
+        "run_id": 48249677082,
+        "passed": 2969,
+        "failed": 1,
+        "exit_code": 2,
+        "conclusion": "failure"
+      },
+      "test_fix": "Fence the actual sampled WAL watermark with a separate synchronous synthetic write in the positive test. No production code change; verify on exact hosted head.",
       "mutates": false,
       "runtime_granted": false,
       "certifies_cutoff_availability": false
