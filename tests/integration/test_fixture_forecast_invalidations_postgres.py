@@ -19,7 +19,7 @@ from sqlalchemy.exc import DBAPIError
 from deepnull import cli
 from deepnull.api.fixture_forecast_port import FixtureForecastReader
 from deepnull.api.main import create_app
-from deepnull.storage import is_api_ready
+from deepnull.storage import is_api_ready, read_fixture_latest
 from deepnull.storage.forecast_invalidations import (
     FixtureInvalidationReason,
     FixtureInvalidationRow,
@@ -203,12 +203,20 @@ def test_actual_fixture_cli_event_reaches_exact_api_detail_without_rewriting_his
     token = "fixture-invalidation-e2e-synthetic-reader"
     endpoint = f"/v1/forecasts/{forecast}"
     now = _clock(fixture_db.owner)
+    assert is_api_ready(fixture_db.api, fixture_mode=True)
+    reader = FixtureForecastReader(fixture_db.api)
+    projected = reader.get_forecast(
+        forecast, data_mode="FIXTURE", visible_cohorts=("FIXTURE",), cutoff=now
+    )
+    assert projected is not None
+    assert len(projected.invalidations) == 1
     with TestClient(
         create_app(
             ready=lambda: is_api_ready(fixture_db.api, fixture_mode=True),
             read_token=token,
             fixture_mode=True,
-            forecast_reader=FixtureForecastReader(fixture_db.api),
+            fixture_reader=lambda: read_fixture_latest(fixture_db.api),
+            forecast_reader=reader,
             clock=lambda: now,
         )
     ) as client:

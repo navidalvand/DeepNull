@@ -193,9 +193,10 @@ def _fixture_invalidate(opts: argparse.Namespace) -> int:
     except (SQLAlchemyError, ValueError):
         raise ConfigError(_FIXTURE_INVALIDATION_CONFIG) from None
     database = url.database or ""
+    # This QA writer must not resolve even a Compose-looking alias via DNS.
     if (
         url.drivername not in {"postgresql", "postgresql+psycopg"}
-        or url.host not in {"localhost", "127.0.0.1", "::1", "db"}
+        or url.host not in {"localhost", "127.0.0.1", "::1"}
         or url.username != "deepnull_migrate"
         or url.query
         or (url.port is not None and not 1 <= url.port <= 65535)

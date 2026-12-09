@@ -134,7 +134,7 @@ def test_exact_reason_and_receipt_are_minimal(
 @pytest.mark.parametrize(
     ("address", "host", "port", "database"),
     [
-        ("db:5432/deepnull_fixture", "db", 5432, "deepnull_fixture"),
+        ("localhost:5437/deepnull_fixture", "127.0.0.1", 5437, "deepnull_fixture"),
         ("127.0.0.1:55400/deepnull_test", "127.0.0.1", 55400, "deepnull_test"),
         ("[::1]:55402/deepnull_test_n2", "::1", 55402, "deepnull_test_n2"),
     ],
@@ -169,6 +169,7 @@ def test_dedicated_fixture_targets_only_and_no_new_receipt_on_exact_retry(
         "",
         "bad dsn",
         _DSN.replace("localhost", "remote.invalid"),
+        _DSN.replace("localhost", "db"),
         _DSN.replace("localhost", "localhost:65536"),
         _DSN.replace("localhost", "localhost:0"),
         _DSN.replace("deepnull_fixture", "deepnull"),
