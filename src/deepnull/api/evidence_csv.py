@@ -7,15 +7,24 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import islice
-from typing import Annotated
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from pydantic import Field, ValidationError
 
-from deepnull.api.forecast_history import ForecastReadRecord, Identifier, UTCQuery
+from deepnull.api.forecast_history import (
+    FiniteNumber,
+    ForecastReadRecord,
+    Identifier,
+    Money,
+    ResolutionState,
+    UTCQuery,
+    UTCStamp,
+    VisibleCohort,
+)
 from deepnull.api.schemas import DTO, DataMode
 from deepnull.clock import as_utc, utc_iso
-from deepnull.domain.forecast import ForecastStatus
+from deepnull.domain.forecast import Direction, ForecastStatus, Reason
 
 MAX_EXPORT_ROWS = 10_000
 _MAX_BYTES = 16_000_000
@@ -45,6 +54,7 @@ _COLUMNS = (
     "actual_log_return",
     "source_rights_sha256",
 )
+_MAX_JSON_OUTCOME_REVISION = (1 << 31) - 1  # PostgreSQL outcome revision is INTEGER.
 _UNSAFE_LEADING = ("=", "+", "-", "@", "\uff1d", "\uff0b", "\uff0d", "\uff20")
 
 
@@ -58,6 +68,48 @@ class ExportQuery(DTO):
     model: Identifier | None = None
     status: ForecastStatus | None = None
     limit: Annotated[int, Field(ge=1, le=MAX_EXPORT_ROWS)] = MAX_EXPORT_ROWS
+
+
+class EvidenceJSONForecast(DTO):
+    forecast_id: UUID
+    asset_id: Literal["GOLD_18K_IRR_PER_GRAM"]
+    price_unit: Literal["IRR_PER_GRAM"]
+    as_of: UTCStamp
+    issued_at: UTCStamp
+    target_at: UTCStamp
+    status: ForecastStatus
+    direction: Direction | None
+    reason_codes: Annotated[tuple[Reason, ...], Field(max_length=len(Reason))]
+    reference_price_irr: Money | None
+    model_bundle: Identifier | None
+    feature_version: Identifier | None
+    calibration_version: Identifier | None
+    policy_version: Identifier
+
+
+class EvidenceJSONOutcome(DTO):
+    revision: Annotated[int, Field(strict=True, ge=1, le=_MAX_JSON_OUTCOME_REVISION)]
+    resolved_at: UTCStamp
+    actual_target_price_irr: Money | None
+    actual_direction: Direction | None
+    actual_log_return: FiniteNumber | None
+
+
+class EvidenceJSONItem(DTO):
+    cohort: VisibleCohort
+    forecast: EvidenceJSONForecast
+    outcome_state: ResolutionState
+    outcome: EvidenceJSONOutcome | None
+    source_rights_sha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+
+
+class EvidenceJSONReport(DTO):
+    """Private, rights-checked JSON summary, disclosing only the CSV field subset."""
+
+    schema_version: Literal[1] = 1
+    server_time: UTCStamp
+    data_mode: DataMode
+    items: Annotated[tuple[EvidenceJSONItem, ...], Field(max_length=MAX_EXPORT_ROWS)]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -89,7 +141,12 @@ def validate_range(start: datetime, stop: datetime, now: datetime) -> None:
 
 
 def export_from_port(
-    port: ExportReadPort, query: ExportQuery, *, data_mode: DataMode, cutoff: datetime
+    port: ExportReadPort,
+    query: ExportQuery,
+    *,
+    data_mode: DataMode,
+    cutoff: datetime,
+    output: Literal["csv", "json"] = "csv",
 ) -> bytes:
     """A server-injected port must bind permits to the exact returned row and revision."""
 
@@ -103,7 +160,8 @@ def export_from_port(
                 raise ExportRefused("evidence export row does not match the authorized selection")
             yield row
 
-    return render_evidence_csv(
+    renderer = render_evidence_json if output == "json" else render_evidence_csv
+    return renderer(
         matching(),
         data_mode=data_mode,
         from_at=query.from_at,
@@ -124,16 +182,16 @@ def csv_text(value: str | None) -> str:
     return value
 
 
-def render_evidence_csv(
+def _verified_rows(
     rows: Iterable[ExportRow],
     *,
     data_mode: DataMode,
     from_at: datetime,
     to_at: datetime,
     server_time: datetime,
-    limit: int = MAX_EXPORT_ROWS,
-) -> bytes:
-    """All-or-nothing limits/rights; no truncation, live lookups, or raw source fields."""
+    limit: int,
+) -> Iterable[tuple[ForecastReadRecord, ExportGrant]]:
+    """Common lawful projection and deterministic bounds for either attachment."""
     start, stop, now = map(as_utc, (from_at, to_at, server_time))
     validate_range(start, stop, now)
     if (
@@ -142,9 +200,6 @@ def render_evidence_csv(
         or not 1 <= limit <= MAX_EXPORT_ROWS
     ):
         raise ExportRefused("invalid evidence export range")
-    buffer = io.StringIO(newline="")
-    writer = csv.writer(buffer, lineterminator="\r\n")
-    writer.writerow(_COLUMNS)
     seen: set[UUID] = set()
     prior: tuple[datetime, int] | None = None
     for i, row in enumerate(islice(rows, limit + 1)):
@@ -176,6 +231,31 @@ def render_evidence_csv(
             raise ExportRefused("evidence export lacks lawful bounded provenance")
         prior = stamp
         seen.add(f.forecast_id)
+        yield record, grant
+
+
+def render_evidence_csv(
+    rows: Iterable[ExportRow],
+    *,
+    data_mode: DataMode,
+    from_at: datetime,
+    to_at: datetime,
+    server_time: datetime,
+    limit: int = MAX_EXPORT_ROWS,
+) -> bytes:
+    """All-or-nothing limits/rights; no truncation, live lookups, or raw source fields."""
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(_COLUMNS)
+    for record, grant in _verified_rows(
+        rows,
+        data_mode=data_mode,
+        from_at=from_at,
+        to_at=to_at,
+        server_time=server_time,
+        limit=limit,
+    ):
+        f, o = record.forecast, record.outcome
         writer.writerow(
             [
                 data_mode,
@@ -209,3 +289,82 @@ def render_evidence_csv(
     if len(payload) > _MAX_BYTES:
         raise ExportRefused("evidence export exceeds the byte bound")
     return payload
+
+
+def _json_item(record: ForecastReadRecord, grant: ExportGrant) -> EvidenceJSONItem:
+    f, o = record.forecast, record.outcome
+    # Deliberate field-by-field projection. The trusted record carries more
+    # evidence than these exact export rights authorize us to disclose.
+    try:
+        return EvidenceJSONItem(
+            cohort=cast(VisibleCohort, record.cohort),  # checked identically for CSV and JSON
+            forecast=EvidenceJSONForecast(
+                forecast_id=f.forecast_id,
+                asset_id=f.asset_id,
+                price_unit=f.unit,
+                as_of=f.as_of,
+                issued_at=f.issued_at,
+                target_at=f.target_at,
+                status=f.status,
+                direction=f.direction,
+                reason_codes=f.reason_codes,
+                reference_price_irr=f.reference_price_irr,
+                model_bundle=f.model_bundle,
+                feature_version=f.feature_version,
+                calibration_version=f.calibration_version,
+                policy_version=f.policy_version,
+            ),
+            outcome_state=record.resolved_state,
+            outcome=(
+                EvidenceJSONOutcome(
+                    revision=o.revision,
+                    resolved_at=o.resolved_at,
+                    actual_target_price_irr=o.actual_target_price_irr,
+                    actual_direction=o.actual_direction,
+                    actual_log_return=o.actual_log_return,
+                )
+                if o is not None
+                else None
+            ),
+            source_rights_sha256=grant.source_rights_sha256,
+        )
+    except ValidationError:
+        raise ExportRefused("invalid evidence export record") from None
+
+
+def render_evidence_json(
+    rows: Iterable[ExportRow],
+    *,
+    data_mode: DataMode,
+    from_at: datetime,
+    to_at: datetime,
+    server_time: datetime,
+    limit: int = MAX_EXPORT_ROWS,
+) -> bytes:
+    """Buffer a bounded UTF-8 attachment; any later invalid row refuses the whole report."""
+    # Pydantic serializes individual strictly bounded DTOs. Splice their
+    # already-escaped JSON into the typed envelope without keeping an
+    # unbounded collection of objects or emitting any partial HTTP body.
+    header = EvidenceJSONReport(server_time=server_time, data_mode=data_mode, items=())
+    envelope = header.model_dump_json(exclude={"items"}).encode("utf-8")
+    buffer = io.BytesIO()
+
+    def write(piece: bytes) -> None:
+        if buffer.tell() + len(piece) > _MAX_BYTES:
+            raise ExportRefused("evidence export exceeds the byte bound")
+        buffer.write(piece)
+
+    write(envelope[:-1] + b',"items":[')
+    separator = b""
+    for record, grant in _verified_rows(
+        rows,
+        data_mode=data_mode,
+        from_at=from_at,
+        to_at=to_at,
+        server_time=server_time,
+        limit=limit,
+    ):
+        write(separator + _json_item(record, grant).model_dump_json().encode("utf-8"))
+        separator = b","
+    write(b"]}")
+    return buffer.getvalue()

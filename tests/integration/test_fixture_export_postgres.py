@@ -181,6 +181,63 @@ def test_operator_exports_exact_stored_fixture_summaries_only(
     )
 
 
+def test_json_attachment_uses_the_same_real_operator_projection_and_rights(
+    databases: tuple[Engine, Engine, Engine], demo: FixtureArchiveDemo
+) -> None:
+    _admin, _worker, api = databases
+    before = read_fixture_forecast_ledger(api, start_at=_FROM, end_at=_TO, finalized_only=True)
+    cutoff = datetime.now(UTC)
+    endpoint = "/v1/exports/forecasts.json"
+    with _client(api, cutoff=cutoff) as client:
+        assert client.get(endpoint, params=_QUERY).status_code == 401
+        assert client.get(endpoint, params=_QUERY, headers=_READ).status_code == 403
+        response = client.get(endpoint, params=_QUERY, headers=_OPS)
+        assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+        assert response.headers["content-type"].startswith("application/json")
+        assert response.headers["content-disposition"] == (
+            'attachment; filename="deepnull-forecast-evidence.json"'
+        )
+        assert client.get(endpoint, params=_QUERY, headers=_OPS).content == response.content
+        csv_rows = _csv(client.get(_EXPORT, params=_QUERY, headers=_OPS))
+        denied = client.get(endpoint, params=_QUERY | {"limit": 1}, headers=_OPS)
+        assert denied.status_code == 403 and "content-disposition" not in denied.headers
+    report = response.json()
+    assert set(report) == {"schema_version", "server_time", "data_mode", "items"}
+    assert report["schema_version"] == 1 and report["data_mode"] == "FIXTURE"
+    assert datetime.fromisoformat(report["server_time"]) == cutoff
+    items = report["items"]
+    assert (
+        [item["forecast"]["forecast_id"] for item in items]
+        == [row["forecast_id"] for row in csv_rows]
+        == [row["forecast_id"] for row in reversed(demo["items"])]
+    )
+    assert [item["outcome_state"] for item in items] == ["RESOLVED", "UNRESOLVED", "PENDING"]
+    resolved, unresolved, pending = items
+    assert resolved["forecast"]["reference_price_irr"] == "100000.1250000000"
+    assert resolved["outcome"]["actual_target_price_irr"] == "100405.5000000000"
+    assert unresolved["outcome"]["actual_target_price_irr"] is None
+    assert pending["outcome"] is None
+    for item in items:
+        assert set(item) == {
+            "cohort",
+            "forecast",
+            "outcome_state",
+            "outcome",
+            "source_rights_sha256",
+        }
+        assert item["cohort"] == "FIXTURE"
+        assert item["source_rights_sha256"] == FIXTURE_EXPORT_POLICY_SHA256
+        assert item["forecast"]["direction"] is None
+        assert item["forecast"]["status"] == "NO_SIGNAL"
+        assert item["forecast"]["reason_codes"] == ["NO_APPROVED_MODEL"]
+        assert not {"source_id", "probabilities", "evidence_refs", "raw_payload"} & set(
+            item["forecast"]
+        )
+    assert (
+        read_fixture_forecast_ledger(api, start_at=_FROM, end_at=_TO, finalized_only=True) == before
+    )
+
+
 def test_half_open_filters_cutoff_and_caller_cap(
     databases: tuple[Engine, Engine, Engine], demo: FixtureArchiveDemo
 ) -> None:

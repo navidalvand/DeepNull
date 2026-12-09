@@ -27,6 +27,7 @@ from deepnull.api.evaluation_read import (
     evaluation_page,
 )
 from deepnull.api.evidence_csv import (
+    EvidenceJSONReport,
     ExportQuery,
     ExportReadPort,
     ExportRefused,
@@ -326,6 +327,32 @@ def create_app(
         except Exception:
             raise HTTPException(503) from None
 
+    def _export_content(
+        request: Request,
+        query: ExportQuery,
+        scope: Literal["read", "ops"],
+        *,
+        output: Literal["csv", "json"],
+    ) -> bytes:
+        if scope != "ops" or export_reader is None:
+            raise HTTPException(403)
+        if len(request.query_params) != len(request.query_params.multi_items()):
+            raise HTTPException(422)
+        check_ready()
+        cutoff = now()
+        try:
+            validate_range(query.from_at, query.to_at, cutoff)
+        except ExportRefused:
+            raise HTTPException(400) from None
+        try:
+            return export_from_port(
+                export_reader, query, data_mode=data_mode, cutoff=cutoff, output=output
+            )
+        except ExportRefused:
+            raise HTTPException(403) from None
+        except Exception:
+            raise HTTPException(503) from None
+
     @protected.get(
         "/v1/exports/forecasts.csv",
         response_class=Response,
@@ -339,27 +366,29 @@ def create_app(
         query: Annotated[ExportQuery, Query()],
         scope: Annotated[Literal["read", "ops"], Depends(authenticated)],
     ) -> Response:
-        if scope != "ops" or export_reader is None:
-            raise HTTPException(403)
-        if len(request.query_params) != len(request.query_params.multi_items()):
-            raise HTTPException(422)
-        check_ready()
-        cutoff = now()
-        try:
-            validate_range(query.from_at, query.to_at, cutoff)
-        except ExportRefused:
-            raise HTTPException(400) from None
-        try:
-            content = export_from_port(export_reader, query, data_mode=data_mode, cutoff=cutoff)
-        except ExportRefused:
-            raise HTTPException(403) from None
-        except Exception:
-            raise HTTPException(503) from None
         return Response(
-            content,
+            _export_content(request, query, scope, output="csv"),
             media_type="text/csv",
             headers={
                 "Content-Disposition": 'attachment; filename="deepnull-forecast-evidence.csv"'
+            },
+        )
+
+    @protected.get(
+        "/v1/exports/forecasts.json",
+        response_model=EvidenceJSONReport,
+        responses={403: {"model": ErrorEnvelope}},
+    )
+    def export_forecasts_json(
+        request: Request,
+        query: Annotated[ExportQuery, Query()],
+        scope: Annotated[Literal["read", "ops"], Depends(authenticated)],
+    ) -> Response:
+        return Response(
+            _export_content(request, query, scope, output="json"),
+            media_type="application/json",
+            headers={
+                "Content-Disposition": 'attachment; filename="deepnull-forecast-evidence.json"'
             },
         )
 
