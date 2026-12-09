@@ -10,3 +10,9 @@ Observed on 2026-12-08 UTC. Public documentation supports research only until de
 | Persian news, approved search and social APIs | Must have a recorded publisher/source contract, exact safe host/path policy, validated time/availability and rights for each scope. Indicative headline coverage and paid search are not sufficient. | Unadmitted, no spend/no subscriptions. |
 
 The default local rules remain operational on explicitly supplied, rights-scoped fixture metadata. Future continuous capture should use a pre-approved source list and deny redirects, dynamic private hosts, bodies and unsupported link forms; it must reserve worker capacity for causal market tasks. News source rights do not unblock authentic Iranian gold/FX or prove any E03/E04 gain.
+
+## Follow-up bounded probes (2026-12-09)
+
+The Fed Board monetary and BLS CPI/employment RSS URLs returned HTTP 200 on the later cloud probe, superseding the earlier Fed reachability failure for that separate network only. No causal availability or runtime fetch path is admitted.
+
+The GDELT official v2 latest manifest parsed to three claims with a separate receipt clock in a bounded cloud HTTPS test. No v2 archive checksums were verified. The direct pinned-TLS application transport was tested locally with mocks, not verified live. The independent [GAL language sample](research/gdelt-gal-sample-20261209.json) confirms 17 Persian rows among 14,599 sampled records, not contemporaneous availability or an Iran-focused corpus. This is aggregate metadata from The GDELT Project, not publisher content.

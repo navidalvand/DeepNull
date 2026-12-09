@@ -1,0 +1,98 @@
+{
+  "schema": "deepnull.source-research.v1",
+  "date": "2026-12-09",
+  "ticket_ids": [
+    "DN-005",
+    "DN-008"
+  ],
+  "publication_mode": "COLLECT_ONLY",
+  "sources": [
+    {
+      "id": "sepaul-xau-cfd-h1",
+      "status": "RESEARCH_ONLY",
+      "url": "https://github.com/sepaulresearch/market-datasets",
+      "source_commit": "8a133f5bf704babc4633ed76afb4e9a85aa184ae",
+      "path": "data/xauusd/xauusd_raw_spread_h1.csv",
+      "blob_sha": "6e8529e95d54d68acb5c70107e76f0f9e554db6a",
+      "sha256": "50e80d0cc3639cfb2e7170d887d8529d39bfadb15f0c86b7c03441748a29ac1c",
+      "publisher_checksum_matches": true,
+      "bytes": 2205968,
+      "rows": 33991,
+      "unique_timestamps": 33991,
+      "invalid_rows": 0,
+      "duplicates": 0,
+      "nonmonotonic_rows": 0,
+      "first_bar_open_utc": "2021-01-03T23:00:00Z",
+      "last_bar_open_utc": "2026-10-01T14:00:00Z",
+      "gap_intervals": 1484,
+      "calendar_hours_absent": 16329,
+      "max_spacing_hours": 74,
+      "zero_tick_volume_rows": 0,
+      "zero_spread_rows": 29987,
+      "nonzero_real_volume_rows": 0,
+      "source_kind": "OTC_CFD_BID_BAR",
+      "native_minutes": 60,
+      "availability": "UNKNOWN",
+      "license_declared": "CC-BY-4.0",
+      "underlying_rights_verified": false,
+      "calendar_verified": false,
+      "eligible_training_rows": 0,
+      "raw_retained": false,
+      "blockers": [
+        "underlying anonymized broker feed rights",
+        "canonical instrument equivalence",
+        "bar completeness and actual availability",
+        "verified calendar",
+        "missing domestic core"
+      ]
+    },
+    {
+      "id": "nabz",
+      "url": "https://github.com/itsyebekhe/nabz",
+      "source_commit": "2ec0cf3a51482c9b55afdb1b21867daacce6ce42",
+      "status": "RESEARCH_ONLY",
+      "lineage": "AlanChand",
+      "availability": "UNKNOWN",
+      "series": [
+        {
+          "symbol": "GOLD_18K",
+          "rows": 1229,
+          "unique_local_dates": 1229,
+          "first_local_date": "2023-07-01",
+          "last_local_date": "2026-12-09",
+          "blob_sha": "43b3ffad5e266815e40aa0cedf90b7b64a9d85ec",
+          "classification": "daily snapshot",
+          "unit": "TMN"
+        },
+        {
+          "symbol": "USD",
+          "rows": 1236,
+          "unique_local_dates": 1236,
+          "first_local_date": "2023-06-30",
+          "last_local_date": "2026-12-09",
+          "blob_sha": "c90f728ec3161ff330fc551c5333b4c4f0ff00e5",
+          "classification": "derived AED cross rate with fallback",
+          "unit": "TMN"
+        },
+        {
+          "symbol": "XAU_USD",
+          "rows": 1229,
+          "unique_local_dates": 1229,
+          "first_local_date": "2023-07-01",
+          "last_local_date": "2026-12-09",
+          "blob_sha": "b5c872f72fb29e14e87fc833e0febf85abae8435",
+          "classification": "daily snapshot",
+          "unit": "USD"
+        }
+      ],
+      "raw_retained": false,
+      "eligible_training_rows": 0,
+      "blockers": [
+        "source rights not established",
+        "one record per date",
+        "derived USD not observed",
+        "availability and calendar unknown"
+      ]
+    }
+  ]
+}

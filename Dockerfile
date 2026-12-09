@@ -83,6 +83,7 @@ COPY tools/load_fixture_history_export.py /app/tools/load_fixture_history_export
 COPY tools/release_source_manifest.py /app/tools/release_source_manifest.py
 COPY tools/soak_fixture.py /app/tools/soak_fixture.py
 COPY tools/audit_fixture_soak.py /app/tools/audit_fixture_soak.py
+COPY tools/audit_xau_cfd_archive.py /app/tools/audit_xau_cfd_archive.py
 COPY compose.yaml /app/compose.yaml
 COPY pyproject.toml /app/pyproject.toml
 COPY Makefile /app/Makefile
