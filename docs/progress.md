@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The repository is private. Stable `main` is [1487514](https://github.com/navidalvand/DeepNull/commit/1487514cd27961122e79a553a01f8a8eb0e24a55), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48230563240) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
+The repository is private. Stable `main` is [fa5430b](https://github.com/navidalvand/DeepNull/commit/fa5430bfb423a051ac60951b7c69f6805200015b), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48232807397) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -47,3 +47,5 @@ The private offline soak checker distinguishes a complete one-cycle smoke from t
 2026-12-09: private main advanced to `46c4b73` only after exact hosted checks. Independent native tests then matched the synthetic context across real stored observations and separately built in-memory fixtures at three cutoffs. This is test evidence, not live price context, provider admission or publication.
 
 2026-12-09: exact hosted checks passed the synthetic database replay proof and private main advanced to `1487514`. The next source-health presentation fix passed independent local product tests. It does not enable actual source telemetry, collection, or financial publication.
+
+2026-12-09: exact hosted checks verified the source-health presentation fix and private main advanced to `fa5430b`. The local keyboard-focus fix visibly improves the section picker and refresh button in both themes, with real scoped browser checks. No live source or financial operation changed.

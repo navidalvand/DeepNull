@@ -225,6 +225,30 @@ def test_overview_never_infers_open_market_or_fills_missing_observations(
     assert not app.warning
 
 
+def test_primary_focus_style_targets_only_the_two_keyed_native_controls(
+    offline: Callable[..., Any],
+) -> None:
+    calls = offline({_STATUS: _status(), _MARKET: _market()})
+    app = _start()
+    assert not app.exception and calls == [_STATUS, _MARKET]
+    assert app.selectbox(key="dashboard_view").label == "بخش داشبورد"
+    assert app.button(key="dashboard_refresh").label == "به‌روزرسانی"
+    static_style = app.get("html")[0].proto.body
+    assert (
+        '.st-key-dashboard_view [role="group"]:has(input[role="combobox"]:focus-visible)'
+        in static_style
+    )
+    assert ".st-key-dashboard_refresh button:focus-visible" in static_style
+    assert "outline-offset: 2px;" in static_style
+    assert (
+        "@media (forced-colors: active)" in static_style
+        and "outline-color: Highlight;" in static_style
+    )
+    assert "<script" not in static_style
+    app.button(key="dashboard_refresh").click().run()
+    assert not app.exception and calls == [_STATUS, _MARKET, _STATUS, _MARKET]
+
+
 def test_exact_fixture_presentation_switches_only_irr_and_keeps_real_zero_age(
     offline: Callable[..., Any],
 ) -> None:

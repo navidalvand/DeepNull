@@ -235,6 +235,17 @@ _STYLE: Final = """
 main, article { direction: rtl; text-align: start; }
 main h1, main h2, main h3 { direction: rtl; text-align: right !important; }
 pre, code { direction: ltr; text-align: left; unicode-bidi: isolate; }
+/* The keyed controls keep native keyboard focus; two edges work on either theme. */
+main :is(.st-key-dashboard_view [role="group"]:has(input[role="combobox"]:focus-visible),
+         .st-key-dashboard_refresh button:focus-visible) {
+    outline: 2px solid #111827;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+}
+@media (forced-colors: active) {
+    main :is(.st-key-dashboard_view [role="group"]:has(input[role="combobox"]:focus-visible),
+             .st-key-dashboard_refresh button:focus-visible) { outline-color: Highlight; }
+}
 </style>
 """
 
@@ -1290,7 +1301,7 @@ def render() -> None:
     if view == _VIEW_METHOD:
         _methodology()
         return
-    st.button("به‌روزرسانی", help="داده‌ها را دوباره از API بخوان")
+    st.button("به‌روزرسانی", key="dashboard_refresh", help="داده‌ها را دوباره از API بخوان")
     try:
         with _private_client() as client:
             status = _read(client, "/v1/status", MarketStatus)
