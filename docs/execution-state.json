@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Recheck hosted d761aea exact before stable promotion or dev replacement. Locally compose and verify only independently reviewed synthetic lifecycle/test-DB guard, near-duplicate provenance corrections and offline nonadmitted NerkhAra preview. Keep 24h fixture run separate. No authentic capture/production publication, and no repeated restore or history experiments.",
+  "next": "Independently re-review exactly corrected near-duplicate proposal before integrating it; run full native PG17 and static gates on new combined scope. Pending hosted d761aea exact must pass before main or dev moves. New T45 guarded fresh-to-warm SQL/API proof and offline nonadmitted NerkhAra preview verified. No authentic capture/production publication, and no repeated restore/history/24h experimental workloads.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -96,9 +96,11 @@
     "Exact 296704f fully verified: 2096 pass / 0 skips / 91.99%, native signed PostgreSQL role stance, hardened fixture loopback four-route 8/8 + ops-only duration scrape, separate authenticated empty authentic TCP. Only latest/docs pending hosted promotion.",
     "Owner fixture acceptance guide and data/feature/model cards added, linking actual commands and reproducibility scope. Docs-only descendant; source build uses full signed guards. Verified fixture Parquet 104 feature and 104 label rows at fixed 30-minute grid; no authentic claims.",
     "Exact 12a3b6f full hosted success and private main fast-forward observed; dev de5c13e has new strict hosted run and owner author verified from GitHub.",
-    "Latest native DATABASE_ONLY disposable fixture restore tied same PostgreSQL repeatable-read source snapshot to actual dump and reader projection, matching three quotes and three NO_SIGNAL archive records plus denied privileges. Comparator rejects a digest change and wrong-role transcript. Exit 0, sanitized hash verified, no production recovery claim."
+    "Latest native DATABASE_ONLY disposable fixture restore tied same PostgreSQL repeatable-read source snapshot to actual dump and reader projection, matching three quotes and three NO_SIGNAL archive records plus denied privileges. Comparator rejects a digest change and wrong-role transcript. Exit 0, sanitized hash verified, no production recovery claim.",
+    "New disjoint guarded T45 fixture test passed exact corrected core and local paired native PostgreSQL 17 fresh 18/18 plus warm re-run 1/1; target and future revision cannot change earlier feature evidence. The same durable fixture quote IDs connect NO_SIGNAL to a later resolved synthetic outcome; authentic role still no forecast. This is not an admitted runtime/poller or full T45.",
+    "Offline NerkhAra preview for conservative documented USD/18K subset parsed exact synthetic Decimal IRT\u00d710 and documented provider-read timestamp, 100 scoped tests. Always nonadmitted auxiliary and cannot establish upstream underlying rights, first availability or canonical observation."
   ],
-  "local_checkpoint": "296704f756acb64040413d92bfad737d59c1fa24",
+  "local_checkpoint": "773cd312083ba0baa72a29dda7147b3c227da09f",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48192480235",
   "test_skips": 0,
@@ -112,7 +114,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "12a3b6f4ae4fb851ee55d74445299edd83e7e7d5",
   "remote_dev": "d761aea00da021c45a3506e1a9fb21d76b7c96fe",
-  "last_progress_utc": "2026-12-09T00:03:54Z",
+  "last_progress_utc": "2026-12-09T00:05:45Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
