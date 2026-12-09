@@ -18,8 +18,8 @@ from sqlalchemy import Connection, Engine, make_url, text
 
 from deepnull.api.main import app_from_env
 from deepnull.clock import HORIZON, utc_iso
-from deepnull.domain.assets import Asset, Unit
-from deepnull.domain.forecast import Direction
+from deepnull.domain.assets import Asset, Unit, canonical_unit
+from deepnull.domain.forecast import Direction, Reason, log_return
 from deepnull.domain.observations import (
     AvailabilityBasis,
     DataOrigin,
@@ -33,6 +33,10 @@ from deepnull.features.labels import LabelPolicy, OutcomeStatus, decide_label_or
 from deepnull.operations.slot_plan import PlanState, plan_slots
 from deepnull.policy.quality import VerifiedCadence, calendar_revision_sha256
 from deepnull.storage import make_engine
+from deepnull.storage.fixture_feature_replay import (
+    FixtureFeatureReplayError,
+    read_fixture_feature_observations,
+)
 from deepnull.storage.forecast_ledger import (
     FixtureLedgerError,
     append_fixture_outcome,
@@ -587,3 +591,368 @@ def test_fixture_planned_cutoff_to_persisted_abstention_and_later_outcome(
             latest_auth.json()["data_mode"] == "AUTHENTIC"
             and latest_auth.json()["current_state"] == "COLLECT_ONLY"
         )
+
+
+def _insert_fixture_replay_revisions(
+    conn: Connection,
+    rows: tuple[Observation, ...],
+    *,
+    add_sources: bool,
+) -> None:
+    for source in sorted({row.source_id for row in rows}):
+        source_rows = tuple(row for row in rows if row.source_id == source)
+        if add_sources:
+            conn.execute(
+                text("""
+                INSERT INTO public.source_groups(group_id,name,lineage_notes)
+                VALUES (:s,'Causal parity QA','SYNTHETIC ONLY')
+                """),
+                {"s": source},
+            )
+            conn.execute(
+                text("""
+                INSERT INTO public.sources(source_id,group_id,name,config_version,enabled,rights_status,origin_kind)
+                VALUES (:s,:s,'Causal parity QA','fixture-v1',true,'FIXTURE','FIXTURE')
+                """),
+                {"s": source},
+            )
+        run = uuid4()
+        conn.execute(
+            text("""
+            INSERT INTO public.ingest_runs(run_id,source_id,started_at,finished_at,status)
+            VALUES (:id,:s,:start,:end,'SUCCESS')
+            """),
+            {
+                "id": run,
+                "s": source,
+                "start": min(row.ingested_at for row in source_rows),
+                "end": max(row.ingested_at for row in source_rows),
+            },
+        )
+        conn.execute(
+            text("""
+            INSERT INTO public.market_observations
+              (observation_id,source_id,asset_id,run_id,event_key,revision,event_at,available_at,
+               ingested_at,availability_basis,raw_value,raw_unit,price,price_unit,kind,payload_hash,quality)
+            VALUES (:id,:source,:asset,:run,:key,:revision,:event,:available,:ingested,
+                    :basis,:raw,:raw_unit,:price,:unit,:kind,:sha,:quality)
+            """),
+            [
+                {
+                    "id": uuid4(),
+                    "source": row.source_id,
+                    "asset": row.asset.value,
+                    "run": run,
+                    "key": row.event_key,
+                    "revision": row.revision,
+                    "event": row.event_at,
+                    "available": row.available_at,
+                    "ingested": row.ingested_at,
+                    "basis": row.basis.value,
+                    "raw": row.raw_value,
+                    "raw_unit": row.raw_unit.value,
+                    "price": row.price,
+                    "unit": canonical_unit(row.asset).value,
+                    "kind": row.kind.value,
+                    "sha": row.payload_hash,
+                    "quality": row.quality.value,
+                }
+                for row in reversed(source_rows)
+            ],
+        )
+
+
+def _persist_replay_calendar(conn: Connection, calendar: CalendarVersion) -> None:
+    conn.execute(
+        text("""
+        INSERT INTO deepnull_private.market_calendar_versions
+          (calendar_version,origin_kind,known_at,calendar_sha256)
+        VALUES (:v,'FIXTURE',:known,:sha)
+        """),
+        {
+            "v": calendar.version,
+            "known": calendar.known_at,
+            "sha": calendar_revision_sha256(calendar),
+        },
+    )
+    conn.execute(
+        text("""
+        INSERT INTO deepnull_private.market_sessions
+          (session_id,asset_id,source_id,starts_at,ends_at,calendar_version,state)
+        VALUES (:id,:asset,:source,:opened,:closed,:v,:state)
+        """),
+        [
+            {
+                "id": uuid4(),
+                "asset": row.asset.value,
+                "source": row.source_id,
+                "opened": row.starts_at,
+                "closed": row.ends_at,
+                "v": calendar.version,
+                "state": row.state.value,
+            }
+            for row in calendar.sessions
+        ],
+    )
+    conn.execute(
+        text("""
+        UPDATE deepnull_private.market_calendar_versions
+        SET sealed_at=pg_catalog.clock_timestamp() WHERE calendar_version=:v
+        """),
+        {"v": calendar.version},
+    )
+
+
+def _fixture_calendar_as_of(
+    admin: Engine,
+    versions: tuple[CalendarVersion, ...],
+    cutoff: datetime,
+) -> MarketCalendar:
+    # Dedicated QA migrator is already physically attested by the test setup.
+    # No role receives a new calendar privilege or access to another cohort.
+    with (
+        admin.connect().execution_options(isolation_level="REPEATABLE READ") as conn,
+        conn.begin(),
+    ):
+        conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+        rows = (
+            conn.execute(
+                text("""
+            SELECT v.calendar_version,v.known_at,v.calendar_sha256,
+                   s.asset_id,s.source_id,s.starts_at,s.ends_at,s.state
+            FROM deepnull_private.market_calendar_versions v
+            JOIN deepnull_private.market_sessions s USING(calendar_version)
+            WHERE v.origin_kind='FIXTURE' AND v.sealed_at IS NOT NULL AND v.known_at<=:cutoff
+              AND v.calendar_version=ANY(CAST(:versions AS text[]))
+            ORDER BY v.known_at,v.calendar_version,s.asset_id,s.source_id,s.starts_at
+            """),
+                {"versions": [v.version for v in versions], "cutoff": cutoff},
+            )
+            .mappings()
+            .all()
+        )
+    known = tuple(version for version in versions if version.known_at <= cutoff)
+    assert {row["calendar_version"] for row in rows} == {v.version for v in known}
+    loaded = []
+    for expected in known:
+        group = [row for row in rows if row["calendar_version"] == expected.version]
+        restored = CalendarVersion(
+            version=expected.version,
+            known_at=group[0]["known_at"],
+            origin=DataOrigin.FIXTURE,
+            sessions=tuple(
+                MarketSession(
+                    asset=Asset(row["asset_id"]),
+                    source_id=row["source_id"],
+                    starts_at=row["starts_at"],
+                    ends_at=row["ends_at"],
+                    state=SessionState(row["state"]),
+                )
+                for row in group
+            ),
+        )
+        assert restored == expected
+        assert {row["calendar_sha256"] for row in group} == {calendar_revision_sha256(restored)}
+        loaded.append(restored)
+    return MarketCalendar(tuple(loaded))
+
+
+def test_fixture_postgres_and_memory_replay_match_under_revisions(
+    databases: tuple[Engine, Engine, Engine, Engine, Engine],
+) -> None:
+    admin, worker, _, auth_db, _ = databases
+    tag = uuid4().hex
+    gold, usd, xau = _ASSET, Asset.USD_IRR_FREE, Asset.XAUUSD_USD_PER_TROY_OZ
+    instruments = (
+        (gold, f"fixture:replay-gold:{tag}"),
+        (usd, f"fixture:replay-usd:{tag}"),
+        (xau, f"fixture:replay-xau:{tag}"),
+    )
+    sibling = f"fixture:replay-sibling:{tag}"
+    source_by_asset = dict(instruments)
+    open_at = datetime(1995, 6, 13, 8, tzinfo=UTC)
+
+    def at(minute: int) -> datetime:
+        return open_at + timedelta(minutes=minute)
+
+    def quote(
+        asset: Asset,
+        event_key: str,
+        revision: int,
+        event: int,
+        known: int,
+        value: str,
+        *,
+        raw_unit: Unit | None = None,
+        source: str | None = None,
+    ) -> Observation:
+        return Observation(
+            asset=asset,
+            source_id=source or source_by_asset[asset],
+            event_key=event_key,
+            revision=revision,
+            event_at=at(event),
+            ingested_at=at(known),
+            available_at=at(known),
+            basis=AvailabilityBasis.LIVE_OBSERVED,
+            raw_value=Decimal(value).quantize(Decimal("0.0000000001")),
+            raw_unit=raw_unit or canonical_unit(asset),
+            payload_hash=sha256(
+                f"{tag}:{asset}:{source}:{event_key}:{revision}:{event}:{known}:{value}".encode()
+            ).hexdigest(),
+            quality=Quality.VALID,
+            kind=QuoteKind.QUOTE,
+            origin=DataOrigin.FIXTURE,
+        )
+
+    baseline = (
+        quote(gold, "fallback", 1, 55, 55, "900"),
+        quote(gold, "corrected", 1, 60, 60, "1000.0012345678"),
+        quote(usd, "fx", 1, 60, 60, "5010.5000000001", raw_unit=Unit.TMN_PER_USD),
+        quote(xau, "global-reference", 1, 60, 60, "2020"),
+        quote(gold, "not-authorized-sibling", 1, 60, 60, "3000000", source=sibling),
+    )
+    later = (
+        quote(gold, "corrected", 2, 10, 90, "999"),
+        quote(usd, "fx-new", 1, 85, 85, "50505"),
+        quote(gold, "fresh", 1, 117, 117, "1031"),
+        quote(xau, "same-time-older-key", 1, 120, 120, "2044"),
+        quote(xau, "same-time-newer-key", 1, 120, 120, "2043"),
+        quote(gold, "known-future-only", 1, 180, 180, "99999999"),
+    )
+
+    def session(asset: Asset, source: str, lo: int, hi: int, state: SessionState) -> MarketSession:
+        return MarketSession(
+            asset=asset,
+            source_id=source,
+            starts_at=at(lo),
+            ends_at=at(hi),
+            state=state,
+        )
+
+    first = CalendarVersion(
+        version=f"replay-v1-{tag}",
+        known_at=at(-30),
+        origin=DataOrigin.FIXTURE,
+        sessions=tuple(session(a, s, 0, 240, SessionState.OPEN) for a, s in instruments),
+    )
+    next_calendar = CalendarVersion(
+        version=f"replay-v2-{tag}",
+        known_at=at(105),
+        origin=DataOrigin.FIXTURE,
+        sessions=(
+            *(session(a, s, 0, 240, SessionState.OPEN) for a, s in instruments if a is not usd),
+            session(usd, source_by_asset[usd], 0, 105, SessionState.OPEN),
+            session(usd, source_by_asset[usd], 105, 240, SessionState.CLOSED),
+        ),
+    )
+    calendar = MarketCalendar((first, next_calendar))
+    requirements = tuple(
+        QuoteRequirement(asset=a, source_id=s, max_age=timedelta(minutes=40))
+        for a, s in instruments
+    )
+
+    with admin.begin() as conn:
+        _insert_fixture_replay_revisions(conn, baseline, add_sources=True)
+        _persist_replay_calendar(conn, first)
+    first_rows = read_fixture_feature_observations(worker, scopes=instruments, cutoff=at(60))
+    assert set(first_rows) == set(baseline[:-1])
+    prior = build_market_snapshot(
+        first_rows,
+        requirements,
+        as_of=at(60),
+        grid_minutes=30,
+        origin=DataOrigin.FIXTURE,
+        calendar=_fixture_calendar_as_of(admin, (first, next_calendar), at(60)),
+        windows=(30,),
+    )
+
+    with admin.begin() as conn:
+        _insert_fixture_replay_revisions(conn, later, add_sources=False)
+        _persist_replay_calendar(conn, next_calendar)
+
+    results = {}
+    for minute in (60, 90, 120):
+        cutoff = at(minute)
+        rows = read_fixture_feature_observations(worker, scopes=instruments, cutoff=cutoff)
+        assert set(rows) == {
+            row
+            for row in baseline + later
+            if row.source_id != sibling and row.available_at <= cutoff
+        }
+        # Intentionally do not prefilter or order this in-memory input; both the
+        # reader's eligible set and the entire final bytes of causal QA must match.
+        memory = build_market_snapshot(
+            reversed(baseline + later),
+            requirements,
+            as_of=cutoff,
+            grid_minutes=30,
+            origin=DataOrigin.FIXTURE,
+            calendar=calendar,
+            windows=(30,),
+        )
+        persisted = build_market_snapshot(
+            rows,
+            requirements,
+            as_of=cutoff,
+            grid_minutes=30,
+            origin=DataOrigin.FIXTURE,
+            calendar=_fixture_calendar_as_of(admin, (first, next_calendar), cutoff),
+            windows=(30,),
+        )
+        assert persisted == memory and persisted.snapshot_sha256 == memory.snapshot_sha256
+        results[minute] = persisted
+    assert results[60] == prior and results[60].calendar_version == first.version
+    assert results[60].vector()["usd_price"] == float(Decimal("50105.0000000010"))
+    corrected = results[90]
+    assert corrected.vector()["gold_price"] == 900.0
+    assert corrected.vector()["gold_return_30m"] == float(
+        log_return(Decimal("1000.0012345678"), Decimal(900))
+    )
+    assert [
+        (p.event_key, p.revision) for p in corrected.provenance if p.key == "gold_return_30m"
+    ] == [("corrected", 1)]
+    last = results[120]
+    assert last.calendar_version == next_calendar.version and last.vector()["gold_price"] == 1031.0
+    assert last.missing == ("usd", "xau")
+    assert [(issue.key, issue.reason) for issue in last.issues] == [
+        ("usd", Reason.MARKET_CLOSED),
+        ("xau", Reason.SOURCE_CONFLICT),
+    ]
+    assert {row.price_decimal for row in last.issues[-1].conflicts} == {
+        "2043.0000000000",
+        "2044.0000000000",
+    }
+    assert last.vector()["economic_reference_18k"] is None
+
+    # A later malformed but physically stored fixture row cannot taint the
+    # earlier cutoff. Once known, it refuses the entire bounded read rather
+    # than silently omitting unknown provenance or copying a long wire value.
+    oversize = quote(gold, "q" * 513, 1, 121, 121, "1032")
+    with admin.begin() as conn:
+        _insert_fixture_replay_revisions(conn, (oversize,), add_sources=False)
+    earlier = read_fixture_feature_observations(worker, scopes=instruments, cutoff=at(120))
+    assert oversize not in earlier
+    assert (
+        build_market_snapshot(
+            earlier,
+            requirements,
+            as_of=at(120),
+            grid_minutes=30,
+            origin=DataOrigin.FIXTURE,
+            calendar=_fixture_calendar_as_of(admin, (first, next_calendar), at(120)),
+            windows=(30,),
+        )
+        == last
+    )
+    with pytest.raises(FixtureFeatureReplayError, match="could not be verified"):
+        read_fixture_feature_observations(worker, scopes=instruments, cutoff=at(150))
+    with pytest.raises(FixtureFeatureReplayError, match="enabled and have fixture rights"):
+        read_fixture_feature_observations(
+            worker,
+            scopes=((gold, f"fixture:replay-absent:{tag}"),),
+            cutoff=at(60),
+        )
+
+    with pytest.raises(FixtureFeatureReplayError):
+        read_fixture_feature_observations(auth_db, scopes=instruments, cutoff=at(60))

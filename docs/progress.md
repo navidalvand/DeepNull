@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The repository is private. Stable `main` is [08bee7a](https://github.com/navidalvand/DeepNull/commit/08bee7a3ec0cbfc4780ec005595963017e0a6142), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48213726869) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
+The repository is private. Stable `main` is [b8f1c86](https://github.com/navidalvand/DeepNull/commit/b8f1c8670d2876d33b4c1f565250a2d893c446b1), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48217617310) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -33,3 +33,5 @@ The historical synthetic coverage auditor explicitly separates pre-maturity from
 2026-12-09 02:43Z: private `main` fast-forwarded to owner-attributed `08bee7a` after exact hosted PostgreSQL 16 2,601 tests (92.65%), both Docker fixture modes, authentic negative checks, and dependency/image scans passed. Offline prospective fixture audit and isolated fixture enqueue are on stable. The second main-triggered run is distinct. No runtime dispatch or model/publishing change.
 
 The private offline soak checker distinguishes a complete one-cycle smoke from the original unsealed 164/1,440 witness. It recomputes timeline and summaries without rerunning the fixture; the 24-hour acceptance gate remains blocked.
+
+2026-12-09 03:13Z: verified corrected private `b8f1c86` in hosted PostgreSQL 16 (2,747 pass, 92.68%), Docker ordinary and evaluation scope, authorized empty authentic mode, and all security checks. Main fast-forwarded. Exact leasing stays test-only and the interrupted 24-hour witness remains incomplete.
