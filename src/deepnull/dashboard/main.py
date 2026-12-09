@@ -722,7 +722,18 @@ def render() -> None:
                 _history(client, status)
             elif view == NEWS_VIEW:
                 render_news(
-                    status, _read(client, "/v1/news", NewsPage, params={"limit": str(NEWS_LIMIT)})
+                    status,
+                    _read(client, "/v1/news", NewsPage, params={"limit": str(NEWS_LIMIT)}),
+                    load_old_fixture=lambda start, end: _read(
+                        client,
+                        "/v1/news",
+                        NewsPage,
+                        params={
+                            "limit": str(NEWS_LIMIT),
+                            "from": utc_iso(start),
+                            "to": utc_iso(end),
+                        },
+                    ),
                 )
             elif view == EVALUATION_VIEW:
                 render_evaluation(

@@ -93,8 +93,10 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[[dict[str, Any]], list[
                 )
             elif path == "/v1/evaluation":
                 assert dict(request.url.params) in ({"limit": "10"}, _OLD_EVAL_QUERY)
-            elif path in {"/v1/news", "/v1/models"}:
-                assert dict(request.url.params) == {"limit": "20" if path == "/v1/news" else "10"}
+            elif path == "/v1/news":
+                assert dict(request.url.params) in ({"limit": "20"}, _OLD_NEWS_QUERY)
+            elif path == "/v1/models":
+                assert dict(request.url.params) == {"limit": "10"}
             elif path == "/v1/market/series":
                 assert set(request.url.params) == {"asset", "from", "to", "grid", "limit"}
                 assert request.url.params["limit"] == "240"
@@ -1079,6 +1081,12 @@ _MODELS = "/v1/models"
 _ARTICLE_TIME = _NOW - timedelta(hours=4)
 _URL = "https://wire.example.com/articles/curated-only"
 _RAW_TITLE = "Source title [literal markup](https://evil.invalid/private)"
+_OLD_NEWS_QUERY = {
+    "limit": "20",
+    "from": "2025-01-02T00:00:00Z",
+    "to": "2025-01-04T00:00:00Z",
+}
+_DEMO_NEWS_TITLE = "[آزمایشی] تمرین دسته‌بندی خبر"
 
 
 def _news_card(*, fixture: bool = False, annotated: bool = True, key: int = 312) -> NewsCard:
@@ -1128,6 +1136,28 @@ def _news_page(*items: NewsCard, fixture: bool = False) -> dict[str, Any]:
     ).model_dump(mode="json", by_alias=True)
 
 
+def _old_news_card() -> NewsCard:
+    at = datetime(2025, 1, 2, 9, tzinfo=UTC)
+    return NewsCard(
+        article_id=UUID(int=584),
+        source_id="fixture:synthetic-news-fa",
+        title=_DEMO_NEWS_TITLE,
+        original_url=None,
+        link_status="UNSUPPORTED_LINK_POLICY",
+        language=Language.FA,
+        published_at=at - timedelta(minutes=5),
+        first_seen_at=at,
+        available_at=at,
+        annotation_status="PENDING",
+    )
+
+
+def _old_news_page(*items: NewsCard, fixture: bool = True) -> dict[str, Any]:
+    page = _news_page(*items, fixture=fixture)
+    page["filters"]["from"], page["filters"]["to"] = _OLD_NEWS_QUERY["from"], _OLD_NEWS_QUERY["to"]
+    return page
+
+
 def test_news_annotation_and_literal_title_use_only_curated_user_click_link(
     offline: Callable[..., Any],
 ) -> None:
@@ -1173,7 +1203,134 @@ def test_original_link_requires_independent_safe_syntax(unsafe: str) -> None:
     assert safe_original_url(_URL) == _URL
 
 
-def test_news_empty_unavailable_and_fixture_pending_state_are_distinct(
+def test_authentic_news_empty_and_unavailable_remain_distinct(
+    offline: Callable[..., Any],
+) -> None:
+    calls = offline(
+        {
+            _STATUS: _status(),
+            _MARKET: _market(),
+            _NEWS: [
+                _news_page(),
+                503,
+                503,
+            ],
+        }
+    )
+    app = _select(_start(), "اخبار")
+    assert not app.exception and not app.get("link_button") and not app.toggle
+    assert any("خبر مجاز برای نمایش" in label for label in _values(app, "info"))
+    assert not app.warning
+    app.button[0].click().run()
+    assert not app.exception and calls[-2:] == [_NEWS, _NEWS] and not app.toggle
+    assert any("نمای اخبار در دسترس نیست" in label for label in _values(app, "warning"))
+    assert not app.info
+
+
+def test_old_fixture_news_is_explicit_linkless_dated_and_keeps_pending_distinct(
+    offline: Callable[..., Any],
+) -> None:
+    lookups: list[dict[str, str]] = []
+
+    def news(request: httpx.Request) -> dict[str, Any]:
+        params = dict(request.url.params)
+        lookups.append(params)
+        return _old_news_page(_old_news_card()) if "from" in params else _news_page(fixture=True)
+
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _NEWS: news})
+    app = _select(_start(), "اخبار")
+    assert not app.exception and lookups == [{"limit": "20"}]
+    assert _DEMO_NEWS_TITLE not in _values(app, "text")
+    assert "خبر مجاز برای نمایش در این بازه ثبت نشده است." in _values(app, "info")
+    assert not app.toggle(key="news_old_fixture").value
+
+    app.toggle(key="news_old_fixture").set_value(True).run()
+    assert not app.exception and lookups == [{"limit": "20"}, {"limit": "20"}, _OLD_NEWS_QUERY]
+    assert _DEMO_NEWS_TITLE in _values(app, "text") and not app.get("link_button")
+    assert any("به معنی اثر خنثی نیست" in label for label in _values(app, "caption"))
+    assert any("بازار واقعی مربوط نیست" in label for label in _values(app, "warning"))
+    assert any("خبر زنده، خروجی مدل یا سیگنال نیستند" in label for label in _values(app, "warning"))
+    assert "بازهٔ خبرهای آزمایشی به وقت تهران (پایان غیرشامل)" in _values(app, "markdown")
+    assert "زمان انتشار نمونهٔ آزمایشی (تهران)" in _values(app, "caption")
+    assert "زمان اولین مشاهدهٔ آزمایشی (تهران)" in _values(app, "caption")
+    assert "این نمونه پیوند خارجی ندارد." in _values(app, "caption")
+    assert "2025-01-02 03:30:00+03:30 → 2025-01-04 03:30:00+03:30" in _values(app, "code")
+    assert "2025-01-02 12:25:00+03:30" in _values(app, "code")
+    assert "2025-01-02 12:30:00+03:30" in _values(app, "code")
+
+    app.toggle(key="news_old_fixture").set_value(False).run()
+    assert lookups[-1] == {"limit": "20"} and lookups.count(_OLD_NEWS_QUERY) == 1
+    assert _DEMO_NEWS_TITLE not in _values(app, "text")
+
+
+def test_old_fixture_selection_never_carries_into_authentic_or_unattested_status(
+    offline: Callable[..., Any],
+) -> None:
+    lookups: list[dict[str, str]] = []
+
+    def news(request: httpx.Request) -> dict[str, Any]:
+        params = dict(request.url.params)
+        lookups.append(params)
+        if "from" in params:
+            return _old_news_page(_old_news_card())
+        return _news_page(fixture=len(lookups) <= 3 or len(lookups) == 5)
+
+    statuses = [_status(fixture=True)] * 3 + [_status(), 503, 503]
+    offline({_STATUS: statuses, _MARKET: _market(fixture=True), _NEWS: news})
+    app = _select(_start(), "اخبار")
+    app.toggle(key="news_old_fixture").set_value(True).run()
+    assert _DEMO_NEWS_TITLE in _values(app, "text")
+
+    app.button[0].click().run()  # Authentic status with an authentic recent response.
+    assert not app.exception and not app.toggle
+    assert _DEMO_NEWS_TITLE not in _values(app, "text")
+    assert not any("بازار واقعی مربوط نیست" in label for label in _values(app, "warning"))
+    assert lookups[-1] == {"limit": "20"}
+
+    app.button[0].click().run()  # No status while the recent news envelope claims FIXTURE.
+    assert not app.exception and not app.toggle
+    assert lookups.count(_OLD_NEWS_QUERY) == 1 and lookups[-1] == {"limit": "20"}
+    assert _DEMO_NEWS_TITLE not in _values(app, "text")
+
+
+@pytest.mark.parametrize(
+    "problem", ["scope", "fixture-mode", "link", "title", "stale-response", "end"]
+)
+def test_old_fixture_news_rejects_mismatched_response_without_showing_content(
+    offline: Callable[..., Any],
+    problem: str,
+) -> None:
+    old = _old_news_page(_old_news_card())
+    article = old["items"][0]
+    if problem == "scope":
+        old["filters"]["from"] = "2025-01-01T00:00:00Z"
+    elif problem == "fixture-mode":
+        old["data_mode"] = "AUTHENTIC"
+        article["source_id"] = "wire"
+    elif problem == "link":
+        article["original_url"] = _URL
+        article["link_status"] = "ORIGINAL"
+    elif problem == "title":
+        article["title"] = "unmarked content"
+    elif problem == "stale-response":
+        old["generated_at"] = old["server_time"] = utc_iso(_NOW - timedelta(seconds=1))
+    else:
+        article["available_at"] = _OLD_NEWS_QUERY["to"]
+
+    def news(request: httpx.Request) -> dict[str, Any]:
+        return old if "from" in request.url.params else _news_page(fixture=True)
+
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _NEWS: news})
+    app = _select(_start(), "اخبار")
+    app.toggle(key="news_old_fixture").set_value(True).run()
+    assert not app.exception and not app.get("link_button") and not app.info
+    assert _DEMO_NEWS_TITLE not in _values(app, "text") and "unmarked content" not in _values(
+        app, "text"
+    )
+    assert any("بازهٔ خبرهای قدیمی آزمایشی تأیید نشد" in label for label in _values(app, "warning"))
+
+
+def test_fixture_news_current_call_cannot_display_archive_or_recent_sample(
     offline: Callable[..., Any],
 ) -> None:
     calls = offline(
@@ -1181,25 +1338,38 @@ def test_news_empty_unavailable_and_fixture_pending_state_are_distinct(
             _STATUS: _status(fixture=True),
             _MARKET: _market(fixture=True),
             _NEWS: [
+                _old_news_page(_old_news_card()),
                 _news_page(_news_card(fixture=True, annotated=False), fixture=True),
-                _news_page(fixture=True),
-                503,
-                503,
             ],
         }
     )
     app = _select(_start(), "اخبار")
+    for reload in (False, True):
+        if reload:
+            app.button[0].click().run()
+        assert not app.exception and not app.toggle and not app.get("link_button")
+        assert not _values(app, "text")
+        assert any("منشأ یا زمان دادهٔ خبر تأیید نشد" in label for label in _values(app, "warning"))
+    assert calls == [_STATUS, _MARKET, _STATUS, _NEWS, _STATUS, _NEWS]
+
+
+def test_old_fixture_news_unavailable_and_empty_remain_distinct(
+    offline: Callable[..., Any],
+) -> None:
+    old_results: list[int | dict[str, Any]] = [_old_news_page(), 503, 503]
+
+    def news(request: httpx.Request) -> int | dict[str, Any]:
+        return old_results.pop(0) if "from" in request.url.params else _news_page(fixture=True)
+
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _NEWS: news})
+    app = _select(_start(), "اخبار")
+    app.toggle(key="news_old_fixture").set_value(True).run()
     assert not app.exception and not app.get("link_button")
-    assert any("به معنی اثر خنثی نیست" in label for label in _values(app, "caption"))
-    assert any("بازار واقعی مربوط نیست" in label for label in _values(app, "warning"))
+    assert "نمونهٔ خبری آزمایشی در این بازه ثبت نشده است." in _values(app, "info")
+
     app.button[0].click().run()
-    assert not app.exception and any(
-        "خبر مجاز برای نمایش" in label for label in _values(app, "info")
-    )
-    app.button[0].click().run()
-    assert not app.exception and calls[-2:] == [_NEWS, _NEWS]
-    assert any("نمای اخبار در دسترس نیست" in label for label in _values(app, "warning"))
-    assert not app.info
+    assert not app.exception and not app.get("link_button") and not app.info
+    assert "نمونهٔ خبری قدیمی آزمایشی در دسترس نیست." in _values(app, "warning")
 
 
 def test_news_refuses_future_annotation_and_metadata_not_in_safe_contract(

@@ -20,6 +20,15 @@ NEWS_VIEW: Final = "اخبار"
 EVALUATION_VIEW: Final = "ارزیابی"
 MODELS_VIEW: Final = "مدل‌ها"
 NEWS_LIMIT: Final = 20
+_RECENT_NEWS_RANGE: Final = timedelta(days=30)
+_OLD_NEWS_WINDOW: Final = (
+    datetime(2025, 1, 2, tzinfo=UTC),
+    datetime(2025, 1, 4, tzinfo=UTC),
+)
+_FIXTURE_NEWS_PREFIXES: Mapping[tuple[str, str], str] = {
+    ("fixture:synthetic-news-fa", "fa"): "[آزمایشی]",
+    ("fixture:synthetic-news-en", "en"): "[SYNTHETIC]",
+}
 EVALUATION_LIMIT: Final = 10
 _OLD_BENCHMARK_WINDOW: Final = (
     datetime(2025, 1, 1, tzinfo=UTC),
@@ -223,8 +232,14 @@ def _article(card: NewsCard, *, fixture: bool) -> None:
         st.caption("شناسهٔ منبع")
         st.code(card.source_id, language=None, wrap_lines=True)
         st.caption("زبان: " + _LANGUAGE[card.language.value])
-        time_field("زمان انتشار منبع (تهران)", card.published_at)
-        time_field("اولین مشاهدهٔ سامانه (تهران)", card.first_seen_at)
+        time_field(
+            "زمان انتشار نمونهٔ آزمایشی (تهران)" if fixture else "زمان انتشار منبع (تهران)",
+            card.published_at,
+        )
+        time_field(
+            "زمان اولین مشاهدهٔ آزمایشی (تهران)" if fixture else "اولین مشاهدهٔ سامانه (تهران)",
+            card.first_seen_at,
+        )
         if card.annotation is not None:
             annotation = card.annotation
             st.text("موضوع: " + _CATEGORY[annotation.category.value])
@@ -247,25 +262,92 @@ def _article(card: NewsCard, *, fixture: bool) -> None:
             st.link_button(
                 "باز کردن منبع اصلی", link, help="با انتخاب این دکمه، وب‌سایت ناشر باز می‌شود."
             )
+        elif fixture:
+            st.caption("این نمونه پیوند خارجی ندارد.")
         else:
             st.caption("پیوند اصلی قابل نمایش نیست.")
 
 
-def render_news(status: MarketStatus | None, page: NewsPage | None) -> None:
+def _old_news_valid(status: MarketStatus, current: NewsPage, page: NewsPage) -> bool:
+    start, end = _OLD_NEWS_WINDOW
+    scope = page.filters
+    if (
+        page.data_mode != "FIXTURE"
+        or page.generated_at < current.generated_at
+        or (scope.from_at, scope.to_at) != (start, end)
+        or page.next_cursor is not None
+        or len(page.items) > 3
+        or not _news_valid(status, page)
+    ):
+        return False
+    for card in page.items:
+        prefix = _FIXTURE_NEWS_PREFIXES.get((card.source_id, card.language.value))
+        if (
+            prefix is None
+            or not card.title.startswith(prefix)
+            or card.original_url is not None
+            or card.first_seen_at < start
+            or (card.published_at is not None and card.published_at < start)
+        ):
+            return False
+    return True
+
+
+def render_news(
+    status: MarketStatus | None,
+    page: NewsPage | None,
+    *,
+    load_old_fixture: Callable[[datetime, datetime], NewsPage | None],
+) -> None:
     st.header(NEWS_VIEW)
     _qualify_fixtures(status, page)
     if page is None:
         st.warning("نمای اخبار در دسترس نیست. از نبود پاسخ، نبود خبر نتیجه‌گیری نمی‌شود.")
         return
-    if not _news_valid(status, page):
+    scope = page.filters
+    if (
+        not _news_valid(status, page)
+        or scope.to_at != page.generated_at
+        or scope.to_at - scope.from_at != _RECENT_NEWS_RANGE
+        or (page.data_mode == "FIXTURE" and page.items)
+    ):
         st.warning("منشأ یا زمان دادهٔ خبر تأیید نشد؛ اخبار نمایش داده نمی‌شوند.")
         return
+    showing_old_fixture = False
+    if (
+        status is not None
+        and status.data_mode == "FIXTURE"
+        and page.data_mode == "FIXTURE"
+        and page.generated_at >= _OLD_NEWS_WINDOW[1]
+        and st.toggle(
+            "نمایش خبرهای قدیمی آزمایشی",
+            key="news_old_fixture",
+            help="فقط ۲ و ۳ ژانویهٔ ۲۰۲۵ به وقت UTC، نه خبر واقعی یا تازه.",
+        )
+    ):
+        start, end = _OLD_NEWS_WINDOW
+        st.warning("این خبرهای آموزشی ساختگی‌اند؛ خبر زنده، خروجی مدل یا سیگنال نیستند.")
+        old = load_old_fixture(start, end)
+        if old is None:
+            st.warning("نمونهٔ خبری قدیمی آزمایشی در دسترس نیست.")
+            return
+        if not _old_news_valid(status, page, old):
+            st.warning("منشأ یا بازهٔ خبرهای قدیمی آزمایشی تأیید نشد؛ نمونه‌ها نمایش داده نمی‌شوند.")
+            return
+        page = old
+        showing_old_fixture = True
+        st.markdown("بازهٔ خبرهای آزمایشی به وقت تهران (پایان غیرشامل)")
+        st.code(f"{tehran(start)} → {tehran(end)}", language=None, wrap_lines=True)
     time_field("زمان پاسخ API به وقت تهران", page.generated_at)
     if not page.items:
-        st.info("خبر مجاز برای نمایش در این بازه ثبت نشده است.")
-        st.caption("این وضعیت به معنی نبود خبر یا تأیید پوشش منابع نیست.")
+        if showing_old_fixture:
+            st.info("نمونهٔ خبری آزمایشی در این بازه ثبت نشده است.")
+        else:
+            st.info("خبر مجاز برای نمایش در این بازه ثبت نشده است.")
+            st.caption("این وضعیت به معنی نبود خبر یا تأیید پوشش منابع نیست.")
         return
-    st.caption("از تازه‌ترین خبرِ در دسترس سامانه، تا ۲۰ رکورد. برچسب خودکار راستی‌آزمایی نیست.")
+    if not showing_old_fixture:
+        st.caption("از تازه‌ترین خبرِ در دسترس سامانه، تا ۲۰ رکورد. برچسب خودکار راستی‌آزمایی نیست.")
     for card in page.items:
         _article(card, fixture=page.data_mode == "FIXTURE")
     if page.next_cursor is not None:
