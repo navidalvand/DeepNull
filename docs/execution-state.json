@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Run pinned dual-archive PriceDB chronology report, integrate independently reviewed DN-008 tooling, complete source-specific retention/ML and causal availability review; no authentic training yet.",
+  "next": "Review the isolated source-audit draft CI and parallel data PR #2. Verify Navasan free-plan historical cadence, permitted retention/ML and actual caller-supplied day pair. Qualify an observed prospective source and scoped worker receipt integration; no authentic training yet.",
   "repository": "navidalvand/DeepNull",
   "visibility": "public",
   "default_branch": "main",
-  "ci": "F15 exact hosted 48236518131 terminal all green; public main advanced expected one parent, independently observed.",
-  "last_verified_push": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20",
+  "ci": "Base exact hosted successful; isolated source-audit draft candidate has separate validation.",
+  "last_verified_push": "170cc7893d9b735aadd0aae1e00a86a172502f62",
   "last_integrated_test_commit": "4f0f6cca760b81e1d7f953dee3fdb7654db7f121",
   "test_count": 2886,
   "local_fixture_integration": "PASS",
@@ -204,19 +204,19 @@
   ],
   "local_checkpoint": "e8bc3e86763f11a0f9e56d1cdcb83fbbf4d1f885",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48236518131",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48239225012",
   "test_skips": 0,
   "combined_coverage_percent": 95.41,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
-  "latest_dev_ci_commit": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20",
+  "latest_dev_ci_commit": "170cc7893d9b735aadd0aae1e00a86a172502f62",
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
-  "remote_main": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20",
-  "remote_dev": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20",
-  "last_progress_utc": "2026-12-09T05:42:16Z",
+  "remote_main": "170cc7893d9b735aadd0aae1e00a86a172502f62",
+  "remote_dev": "170cc7893d9b735aadd0aae1e00a86a172502f62",
+  "last_progress_utc": "2026-12-09T06:04:00Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -224,5 +224,16 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20"
+  "remote_checkpoint": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20",
+  "source_audit": {
+    "branch": "work/navasan-source-readiness-20261209",
+    "activated_providers": 0,
+    "admitted_market_observations": 0,
+    "authentic_training_runs": 0,
+    "evidence": "docs/research/source-admission-20261209.md",
+    "parallel_prs": {
+      "1": "do not merge; displaced causal contracts",
+      "2": "separate draft archive audit"
+    }
+  }
 }
