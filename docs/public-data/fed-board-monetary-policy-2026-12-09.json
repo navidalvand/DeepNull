@@ -1,0 +1,110 @@
+{
+  "availability": "actual one-time retrieval; historical publication metadata is not observed historical availability",
+  "canonical_url": "https://www.federalreserve.gov/feeds/press_monetary.xml",
+  "http_status": 200,
+  "market_observations_written": false,
+  "news_runtime_written": false,
+  "official_monetary_items": 15,
+  "parser_status": "PASS",
+  "records": [
+    {
+      "item_id": "feed:4be1002c5c306244c3b11f38b7ca777b6ab8245e82df352779771abafc3173cb",
+      "publication_reported_utc": "2026-06-17T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260617a.htm",
+      "title_sha256": "08600faaa1aa24c58ff36f849d3eda66adceb0bef62f00e74aece293cfbc1b18"
+    },
+    {
+      "item_id": "feed:c7279ee1b0d9c322649d25ad09984de6958ac7135abadee04fe246f7d1f48940",
+      "publication_reported_utc": "2026-07-08T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260708a.htm",
+      "title_sha256": "250bde1d3f460362d26de867d04c0f8b771a65dcbfc3815420b016301dd5d45c"
+    },
+    {
+      "item_id": "feed:6e8e31204a9e0e022ecc8b57044286ce833b13ce32b79b405fe4a1b768905223",
+      "publication_reported_utc": "2026-07-09T19:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260709a.htm",
+      "title_sha256": "5141184e383a88fd2dcd88e06086c7d8c8f9437b8e2c9a7416a2f659e3fe9875"
+    },
+    {
+      "item_id": "feed:5d2c9e72b6825b681f6aebfe9082643e91bd3618066d5b894351ef7f46e8de97",
+      "publication_reported_utc": "2026-07-14T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260714a.htm",
+      "title_sha256": "81feed5f32ddcb110a72917fc04a52e3ddd1bdc0c5d224d70ff5b7387934cedc"
+    },
+    {
+      "item_id": "feed:c6db758800f4e201cf52d037723834a32b860fb3b2fa11e91bca84ed07655a6f",
+      "publication_reported_utc": "2026-07-29T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm",
+      "title_sha256": "08600faaa1aa24c58ff36f849d3eda66adceb0bef62f00e74aece293cfbc1b18"
+    },
+    {
+      "item_id": "feed:319c3944234a48c00bf4bd4b75c662e5c8cde5f1d0cbdc366a3e52b91b286a80",
+      "publication_reported_utc": "2026-08-19T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260819a.htm",
+      "title_sha256": "f56b16a88f7588639bd3c2602188359ba36a0f93c837c018d059fd2f174d2f66"
+    },
+    {
+      "item_id": "feed:a7afce3eefb0650f2e9a1a88f2370238c08e3cc2aee81193a9ebb19f2f89ef3c",
+      "publication_reported_utc": "2026-08-25T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260825a.htm",
+      "title_sha256": "c1b1bf936fbc38eabcc5e5e07e19f99769a86ddf966949428e665ff75b42d24b"
+    },
+    {
+      "item_id": "feed:d6a1a9d9650acc275a5e47dfefecd8477d4698ff06b6b78807b71e969bcf1984",
+      "publication_reported_utc": "2026-09-16T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm",
+      "title_sha256": "08600faaa1aa24c58ff36f849d3eda66adceb0bef62f00e74aece293cfbc1b18"
+    },
+    {
+      "item_id": "feed:aa0c0cfef293815f9f863b5cd2c182eedd190be5f2ef58edf1b602836e85368d",
+      "publication_reported_utc": "2026-09-16T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916b.htm",
+      "title_sha256": "343552c004c48c8ff2fd6bdcb02eaf1c8c9b6b5736d8a9a578fead1032420eeb"
+    },
+    {
+      "item_id": "feed:1e86268a96ad953b66f9e8fc46fcb25d23bb366851bedfa7aee9e8d3fc29a08f",
+      "publication_reported_utc": "2026-10-07T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261007a.htm",
+      "title_sha256": "19bf593907ffcb36bf0af77df07aba4b0d3207f3528f238cebd6c7d6864d2340"
+    },
+    {
+      "item_id": "feed:ad0898e3728d28cc61b81e7947b91807eb8f307edd038831afc0d548de0756cc",
+      "publication_reported_utc": "2026-10-13T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261013a.htm",
+      "title_sha256": "243ddceb8f0167230979f04aa6f4ddb0d267ceb2ce85cf6b3831afe15b9fecdb"
+    },
+    {
+      "item_id": "feed:9f5ebf17f99d1efcdd5eb24a9101fbb1f8ae4450469cb36beace6f77ce467f5f",
+      "publication_reported_utc": "2026-10-28T18:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm",
+      "title_sha256": "08600faaa1aa24c58ff36f849d3eda66adceb0bef62f00e74aece293cfbc1b18"
+    },
+    {
+      "item_id": "feed:2caec44b96b047330df36fc155505ebea3981b21e20cd6d5fbf2e8bad0cb4e4c",
+      "publication_reported_utc": "2026-11-12T17:45:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm",
+      "title_sha256": "c4e6cbf7ba31ebffcffdf54a2ceafc4dc6bcddfedf2b1a53541eb66a903ee6a5"
+    },
+    {
+      "item_id": "feed:c4effdf38b5e8eb377f57f8d5b7f4482c23b5f081fb972b60135f6ab47219b85",
+      "publication_reported_utc": "2026-11-18T19:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261118a.htm",
+      "title_sha256": "ff75f401ff049afc1ceb8e01572358f4b7809822cce6d9e839bf81427cf3c550"
+    },
+    {
+      "item_id": "feed:a2172285bd6bcb0295b0283f25bf9f91bc1cbc2db19efab3fc9927957858bbf8",
+      "publication_reported_utc": "2026-11-24T19:00:00+00:00",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261124a.htm",
+      "title_sha256": "6a2e9a729218ccb45e14ecd16fedc78799cf05ed7154384dfd0689009ad62998"
+    }
+  ],
+  "response_bytes": 9683,
+  "response_sha256": "140c5174aeeb6ebc190be9f6351a4a8be91698915f27ba614c7fc42762d6c4f3",
+  "retrieved_at": "2026-12-09T05:37:05.366220+00:00",
+  "schema": "official-macro-retrieval-v1",
+  "scope": "AUXILIARY_ONLY",
+  "source": "Board of Governors of the Federal Reserve System",
+  "source_rights": "https://www.federalreserve.gov/disclaimer.htm",
+  "training_eligible": false,
+  "typed_feed_items": 15
+}

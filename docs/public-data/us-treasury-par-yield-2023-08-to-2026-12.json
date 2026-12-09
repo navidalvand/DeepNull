@@ -1,0 +1,4210 @@
+{
+  "annual_receipts": [
+    {
+      "first": "2023-08-15",
+      "http_status": 200,
+      "last": "2023-12-29",
+      "response_bytes": 284423,
+      "response_sha256": "51247a31172f9b0e9b33d81d270f148b97b58b6e935a4ecf31991ed9e017eed8",
+      "retrieved_at_utc": "2026-12-09T05:41:16.830728+00:00",
+      "selected_rows": 95,
+      "source_rows": 250,
+      "source_url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2023",
+      "year": 2023
+    },
+    {
+      "first": "2024-01-02",
+      "http_status": 200,
+      "last": "2024-12-31",
+      "response_bytes": 284423,
+      "response_sha256": "f83cea1dd355da1d341bb8d939479e4e3cfe7720b043b4b8d2e80b230819dc3a",
+      "retrieved_at_utc": "2026-12-09T05:41:18.717536+00:00",
+      "selected_rows": 250,
+      "source_rows": 250,
+      "source_url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2024",
+      "year": 2024
+    },
+    {
+      "first": "2025-01-02",
+      "http_status": 200,
+      "last": "2025-12-31",
+      "response_bytes": 345104,
+      "response_sha256": "cc5379ee3ddf6f0abc6af82804a67a1d0a85f9b9b5c2fcc9d6755615c2e56972",
+      "retrieved_at_utc": "2026-12-09T05:41:20.677541+00:00",
+      "selected_rows": 249,
+      "source_rows": 249,
+      "source_url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2025",
+      "year": 2025
+    },
+    {
+      "first": "2026-01-02",
+      "http_status": 200,
+      "last": "2026-12-08",
+      "response_bytes": 362193,
+      "response_sha256": "7ca78154506987e71403594eeda9ac1eb9826db919e67353b7596563f935d8bc",
+      "retrieved_at_utc": "2026-12-09T05:41:22.691925+00:00",
+      "selected_rows": 234,
+      "source_rows": 234,
+      "source_url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2026",
+      "year": 2026
+    }
+  ],
+  "cadence": "daily_published_business_dates",
+  "classification": "AUXILIARY_ONLY",
+  "crosscheck_2026_11": {
+    "raw_month_response_sha256": "d401608174206165f5e2f91e595ff165e32c1c5c17d16eb4cba4c6ad4084c668",
+    "rows": 19
+  },
+  "feed_docs": "https://home.treasury.gov/treasury-daily-interest-rate-xml-feed",
+  "historical_availability": "UNKNOWN",
+  "methodology": "https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics/treasury-yield-curve-methodology",
+  "notes": "Official computed statistics only; no underlying price quotations, assumed closure fill, exact publication or historical first-seen timestamps.",
+  "public_domain_basis_us": "https://uscode.house.gov/us/usc/t17/s105/",
+  "publisher": "U.S. Department of the Treasury",
+  "rows": [
+    {
+      "date": "2023-08-15",
+      "par_yield_10y_pct": "4.21",
+      "par_yield_2y_pct": "4.92"
+    },
+    {
+      "date": "2023-08-16",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.97"
+    },
+    {
+      "date": "2023-08-17",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "4.94"
+    },
+    {
+      "date": "2023-08-18",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "4.92"
+    },
+    {
+      "date": "2023-08-21",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "4.97"
+    },
+    {
+      "date": "2023-08-22",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "5.02"
+    },
+    {
+      "date": "2023-08-23",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "4.95"
+    },
+    {
+      "date": "2023-08-24",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "4.98"
+    },
+    {
+      "date": "2023-08-25",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "5.03"
+    },
+    {
+      "date": "2023-08-28",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.98"
+    },
+    {
+      "date": "2023-08-29",
+      "par_yield_10y_pct": "4.12",
+      "par_yield_2y_pct": "4.87"
+    },
+    {
+      "date": "2023-08-30",
+      "par_yield_10y_pct": "4.12",
+      "par_yield_2y_pct": "4.90"
+    },
+    {
+      "date": "2023-08-31",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "4.85"
+    },
+    {
+      "date": "2023-09-01",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "4.87"
+    },
+    {
+      "date": "2023-09-05",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.94"
+    },
+    {
+      "date": "2023-09-06",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "5.01"
+    },
+    {
+      "date": "2023-09-07",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.94"
+    },
+    {
+      "date": "2023-09-08",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "4.98"
+    },
+    {
+      "date": "2023-09-11",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "4.97"
+    },
+    {
+      "date": "2023-09-12",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.98"
+    },
+    {
+      "date": "2023-09-13",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.96"
+    },
+    {
+      "date": "2023-09-14",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "5.00"
+    },
+    {
+      "date": "2023-09-15",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "5.02"
+    },
+    {
+      "date": "2023-09-18",
+      "par_yield_10y_pct": "4.32",
+      "par_yield_2y_pct": "5.05"
+    },
+    {
+      "date": "2023-09-19",
+      "par_yield_10y_pct": "4.37",
+      "par_yield_2y_pct": "5.08"
+    },
+    {
+      "date": "2023-09-20",
+      "par_yield_10y_pct": "4.35",
+      "par_yield_2y_pct": "5.12"
+    },
+    {
+      "date": "2023-09-21",
+      "par_yield_10y_pct": "4.49",
+      "par_yield_2y_pct": "5.12"
+    },
+    {
+      "date": "2023-09-22",
+      "par_yield_10y_pct": "4.44",
+      "par_yield_2y_pct": "5.10"
+    },
+    {
+      "date": "2023-09-25",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "5.09"
+    },
+    {
+      "date": "2023-09-26",
+      "par_yield_10y_pct": "4.56",
+      "par_yield_2y_pct": "5.04"
+    },
+    {
+      "date": "2023-09-27",
+      "par_yield_10y_pct": "4.61",
+      "par_yield_2y_pct": "5.10"
+    },
+    {
+      "date": "2023-09-28",
+      "par_yield_10y_pct": "4.59",
+      "par_yield_2y_pct": "5.04"
+    },
+    {
+      "date": "2023-09-29",
+      "par_yield_10y_pct": "4.59",
+      "par_yield_2y_pct": "5.03"
+    },
+    {
+      "date": "2023-10-02",
+      "par_yield_10y_pct": "4.69",
+      "par_yield_2y_pct": "5.12"
+    },
+    {
+      "date": "2023-10-03",
+      "par_yield_10y_pct": "4.81",
+      "par_yield_2y_pct": "5.15"
+    },
+    {
+      "date": "2023-10-04",
+      "par_yield_10y_pct": "4.73",
+      "par_yield_2y_pct": "5.05"
+    },
+    {
+      "date": "2023-10-05",
+      "par_yield_10y_pct": "4.72",
+      "par_yield_2y_pct": "5.03"
+    },
+    {
+      "date": "2023-10-06",
+      "par_yield_10y_pct": "4.78",
+      "par_yield_2y_pct": "5.08"
+    },
+    {
+      "date": "2023-10-10",
+      "par_yield_10y_pct": "4.66",
+      "par_yield_2y_pct": "4.96"
+    },
+    {
+      "date": "2023-10-11",
+      "par_yield_10y_pct": "4.58",
+      "par_yield_2y_pct": "4.99"
+    },
+    {
+      "date": "2023-10-12",
+      "par_yield_10y_pct": "4.70",
+      "par_yield_2y_pct": "5.06"
+    },
+    {
+      "date": "2023-10-13",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "5.04"
+    },
+    {
+      "date": "2023-10-16",
+      "par_yield_10y_pct": "4.71",
+      "par_yield_2y_pct": "5.09"
+    },
+    {
+      "date": "2023-10-17",
+      "par_yield_10y_pct": "4.83",
+      "par_yield_2y_pct": "5.19"
+    },
+    {
+      "date": "2023-10-18",
+      "par_yield_10y_pct": "4.91",
+      "par_yield_2y_pct": "5.19"
+    },
+    {
+      "date": "2023-10-19",
+      "par_yield_10y_pct": "4.98",
+      "par_yield_2y_pct": "5.14"
+    },
+    {
+      "date": "2023-10-20",
+      "par_yield_10y_pct": "4.93",
+      "par_yield_2y_pct": "5.07"
+    },
+    {
+      "date": "2023-10-23",
+      "par_yield_10y_pct": "4.86",
+      "par_yield_2y_pct": "5.05"
+    },
+    {
+      "date": "2023-10-24",
+      "par_yield_10y_pct": "4.83",
+      "par_yield_2y_pct": "5.02"
+    },
+    {
+      "date": "2023-10-25",
+      "par_yield_10y_pct": "4.95",
+      "par_yield_2y_pct": "5.08"
+    },
+    {
+      "date": "2023-10-26",
+      "par_yield_10y_pct": "4.86",
+      "par_yield_2y_pct": "5.02"
+    },
+    {
+      "date": "2023-10-27",
+      "par_yield_10y_pct": "4.84",
+      "par_yield_2y_pct": "4.99"
+    },
+    {
+      "date": "2023-10-30",
+      "par_yield_10y_pct": "4.88",
+      "par_yield_2y_pct": "5.03"
+    },
+    {
+      "date": "2023-10-31",
+      "par_yield_10y_pct": "4.88",
+      "par_yield_2y_pct": "5.07"
+    },
+    {
+      "date": "2023-11-01",
+      "par_yield_10y_pct": "4.77",
+      "par_yield_2y_pct": "4.95"
+    },
+    {
+      "date": "2023-11-02",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.98"
+    },
+    {
+      "date": "2023-11-03",
+      "par_yield_10y_pct": "4.57",
+      "par_yield_2y_pct": "4.83"
+    },
+    {
+      "date": "2023-11-06",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.93"
+    },
+    {
+      "date": "2023-11-07",
+      "par_yield_10y_pct": "4.58",
+      "par_yield_2y_pct": "4.91"
+    },
+    {
+      "date": "2023-11-08",
+      "par_yield_10y_pct": "4.49",
+      "par_yield_2y_pct": "4.93"
+    },
+    {
+      "date": "2023-11-09",
+      "par_yield_10y_pct": "4.62",
+      "par_yield_2y_pct": "5.03"
+    },
+    {
+      "date": "2023-11-10",
+      "par_yield_10y_pct": "4.61",
+      "par_yield_2y_pct": "5.04"
+    },
+    {
+      "date": "2023-11-13",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "5.02"
+    },
+    {
+      "date": "2023-11-14",
+      "par_yield_10y_pct": "4.44",
+      "par_yield_2y_pct": "4.80"
+    },
+    {
+      "date": "2023-11-15",
+      "par_yield_10y_pct": "4.53",
+      "par_yield_2y_pct": "4.90"
+    },
+    {
+      "date": "2023-11-16",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "4.83"
+    },
+    {
+      "date": "2023-11-17",
+      "par_yield_10y_pct": "4.44",
+      "par_yield_2y_pct": "4.88"
+    },
+    {
+      "date": "2023-11-20",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "4.89"
+    },
+    {
+      "date": "2023-11-21",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "4.86"
+    },
+    {
+      "date": "2023-11-22",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "4.89"
+    },
+    {
+      "date": "2023-11-24",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.92"
+    },
+    {
+      "date": "2023-11-27",
+      "par_yield_10y_pct": "4.39",
+      "par_yield_2y_pct": "4.84"
+    },
+    {
+      "date": "2023-11-28",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "4.73"
+    },
+    {
+      "date": "2023-11-29",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.64"
+    },
+    {
+      "date": "2023-11-30",
+      "par_yield_10y_pct": "4.37",
+      "par_yield_2y_pct": "4.73"
+    },
+    {
+      "date": "2023-12-01",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "4.56"
+    },
+    {
+      "date": "2023-12-04",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.64"
+    },
+    {
+      "date": "2023-12-05",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "4.57"
+    },
+    {
+      "date": "2023-12-06",
+      "par_yield_10y_pct": "4.12",
+      "par_yield_2y_pct": "4.60"
+    },
+    {
+      "date": "2023-12-07",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "4.58"
+    },
+    {
+      "date": "2023-12-08",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "4.71"
+    },
+    {
+      "date": "2023-12-11",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "4.71"
+    },
+    {
+      "date": "2023-12-12",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.73"
+    },
+    {
+      "date": "2023-12-13",
+      "par_yield_10y_pct": "4.04",
+      "par_yield_2y_pct": "4.46"
+    },
+    {
+      "date": "2023-12-14",
+      "par_yield_10y_pct": "3.92",
+      "par_yield_2y_pct": "4.37"
+    },
+    {
+      "date": "2023-12-15",
+      "par_yield_10y_pct": "3.91",
+      "par_yield_2y_pct": "4.44"
+    },
+    {
+      "date": "2023-12-18",
+      "par_yield_10y_pct": "3.95",
+      "par_yield_2y_pct": "4.43"
+    },
+    {
+      "date": "2023-12-19",
+      "par_yield_10y_pct": "3.93",
+      "par_yield_2y_pct": "4.41"
+    },
+    {
+      "date": "2023-12-20",
+      "par_yield_10y_pct": "3.86",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2023-12-21",
+      "par_yield_10y_pct": "3.89",
+      "par_yield_2y_pct": "4.33"
+    },
+    {
+      "date": "2023-12-22",
+      "par_yield_10y_pct": "3.90",
+      "par_yield_2y_pct": "4.31"
+    },
+    {
+      "date": "2023-12-26",
+      "par_yield_10y_pct": "3.89",
+      "par_yield_2y_pct": "4.26"
+    },
+    {
+      "date": "2023-12-27",
+      "par_yield_10y_pct": "3.79",
+      "par_yield_2y_pct": "4.20"
+    },
+    {
+      "date": "2023-12-28",
+      "par_yield_10y_pct": "3.84",
+      "par_yield_2y_pct": "4.26"
+    },
+    {
+      "date": "2023-12-29",
+      "par_yield_10y_pct": "3.88",
+      "par_yield_2y_pct": "4.23"
+    },
+    {
+      "date": "2024-01-02",
+      "par_yield_10y_pct": "3.95",
+      "par_yield_2y_pct": "4.33"
+    },
+    {
+      "date": "2024-01-03",
+      "par_yield_10y_pct": "3.91",
+      "par_yield_2y_pct": "4.33"
+    },
+    {
+      "date": "2024-01-04",
+      "par_yield_10y_pct": "3.99",
+      "par_yield_2y_pct": "4.38"
+    },
+    {
+      "date": "2024-01-05",
+      "par_yield_10y_pct": "4.05",
+      "par_yield_2y_pct": "4.40"
+    },
+    {
+      "date": "2024-01-08",
+      "par_yield_10y_pct": "4.01",
+      "par_yield_2y_pct": "4.36"
+    },
+    {
+      "date": "2024-01-09",
+      "par_yield_10y_pct": "4.02",
+      "par_yield_2y_pct": "4.36"
+    },
+    {
+      "date": "2024-01-10",
+      "par_yield_10y_pct": "4.04",
+      "par_yield_2y_pct": "4.37"
+    },
+    {
+      "date": "2024-01-11",
+      "par_yield_10y_pct": "3.98",
+      "par_yield_2y_pct": "4.26"
+    },
+    {
+      "date": "2024-01-12",
+      "par_yield_10y_pct": "3.96",
+      "par_yield_2y_pct": "4.14"
+    },
+    {
+      "date": "2024-01-16",
+      "par_yield_10y_pct": "4.07",
+      "par_yield_2y_pct": "4.22"
+    },
+    {
+      "date": "2024-01-17",
+      "par_yield_10y_pct": "4.10",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2024-01-18",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2024-01-19",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "4.39"
+    },
+    {
+      "date": "2024-01-22",
+      "par_yield_10y_pct": "4.11",
+      "par_yield_2y_pct": "4.37"
+    },
+    {
+      "date": "2024-01-23",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "4.31"
+    },
+    {
+      "date": "2024-01-24",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2024-01-25",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "4.28"
+    },
+    {
+      "date": "2024-01-26",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2024-01-29",
+      "par_yield_10y_pct": "4.08",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2024-01-30",
+      "par_yield_10y_pct": "4.06",
+      "par_yield_2y_pct": "4.36"
+    },
+    {
+      "date": "2024-01-31",
+      "par_yield_10y_pct": "3.99",
+      "par_yield_2y_pct": "4.27"
+    },
+    {
+      "date": "2024-02-01",
+      "par_yield_10y_pct": "3.87",
+      "par_yield_2y_pct": "4.20"
+    },
+    {
+      "date": "2024-02-02",
+      "par_yield_10y_pct": "4.03",
+      "par_yield_2y_pct": "4.36"
+    },
+    {
+      "date": "2024-02-05",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "4.46"
+    },
+    {
+      "date": "2024-02-06",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "4.39"
+    },
+    {
+      "date": "2024-02-07",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "4.41"
+    },
+    {
+      "date": "2024-02-08",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "4.46"
+    },
+    {
+      "date": "2024-02-09",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "4.48"
+    },
+    {
+      "date": "2024-02-12",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "4.46"
+    },
+    {
+      "date": "2024-02-13",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "4.64"
+    },
+    {
+      "date": "2024-02-14",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.56"
+    },
+    {
+      "date": "2024-02-15",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "4.56"
+    },
+    {
+      "date": "2024-02-16",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "4.64"
+    },
+    {
+      "date": "2024-02-20",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.59"
+    },
+    {
+      "date": "2024-02-21",
+      "par_yield_10y_pct": "4.32",
+      "par_yield_2y_pct": "4.64"
+    },
+    {
+      "date": "2024-02-22",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "4.69"
+    },
+    {
+      "date": "2024-02-23",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "4.67"
+    },
+    {
+      "date": "2024-02-26",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.69"
+    },
+    {
+      "date": "2024-02-27",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "4.70"
+    },
+    {
+      "date": "2024-02-28",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.64"
+    },
+    {
+      "date": "2024-02-29",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.64"
+    },
+    {
+      "date": "2024-03-01",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "4.54"
+    },
+    {
+      "date": "2024-03-04",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "4.61"
+    },
+    {
+      "date": "2024-03-05",
+      "par_yield_10y_pct": "4.13",
+      "par_yield_2y_pct": "4.54"
+    },
+    {
+      "date": "2024-03-06",
+      "par_yield_10y_pct": "4.11",
+      "par_yield_2y_pct": "4.55"
+    },
+    {
+      "date": "2024-03-07",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "4.50"
+    },
+    {
+      "date": "2024-03-08",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "4.48"
+    },
+    {
+      "date": "2024-03-11",
+      "par_yield_10y_pct": "4.10",
+      "par_yield_2y_pct": "4.51"
+    },
+    {
+      "date": "2024-03-12",
+      "par_yield_10y_pct": "4.16",
+      "par_yield_2y_pct": "4.58"
+    },
+    {
+      "date": "2024-03-13",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "4.61"
+    },
+    {
+      "date": "2024-03-14",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "4.68"
+    },
+    {
+      "date": "2024-03-15",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "4.72"
+    },
+    {
+      "date": "2024-03-18",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "4.73"
+    },
+    {
+      "date": "2024-03-19",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "4.68"
+    },
+    {
+      "date": "2024-03-20",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.59"
+    },
+    {
+      "date": "2024-03-21",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.62"
+    },
+    {
+      "date": "2024-03-22",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "4.59"
+    },
+    {
+      "date": "2024-03-25",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.54"
+    },
+    {
+      "date": "2024-03-26",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "4.56"
+    },
+    {
+      "date": "2024-03-27",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.54"
+    },
+    {
+      "date": "2024-03-28",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.59"
+    },
+    {
+      "date": "2024-04-01",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "4.72"
+    },
+    {
+      "date": "2024-04-02",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "4.70"
+    },
+    {
+      "date": "2024-04-03",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "4.68"
+    },
+    {
+      "date": "2024-04-04",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "4.65"
+    },
+    {
+      "date": "2024-04-05",
+      "par_yield_10y_pct": "4.39",
+      "par_yield_2y_pct": "4.73"
+    },
+    {
+      "date": "2024-04-08",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "4.78"
+    },
+    {
+      "date": "2024-04-09",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "4.74"
+    },
+    {
+      "date": "2024-04-10",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.97"
+    },
+    {
+      "date": "2024-04-11",
+      "par_yield_10y_pct": "4.56",
+      "par_yield_2y_pct": "4.93"
+    },
+    {
+      "date": "2024-04-12",
+      "par_yield_10y_pct": "4.50",
+      "par_yield_2y_pct": "4.88"
+    },
+    {
+      "date": "2024-04-15",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "4.93"
+    },
+    {
+      "date": "2024-04-16",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.97"
+    },
+    {
+      "date": "2024-04-17",
+      "par_yield_10y_pct": "4.59",
+      "par_yield_2y_pct": "4.93"
+    },
+    {
+      "date": "2024-04-18",
+      "par_yield_10y_pct": "4.64",
+      "par_yield_2y_pct": "4.98"
+    },
+    {
+      "date": "2024-04-19",
+      "par_yield_10y_pct": "4.62",
+      "par_yield_2y_pct": "4.97"
+    },
+    {
+      "date": "2024-04-22",
+      "par_yield_10y_pct": "4.62",
+      "par_yield_2y_pct": "4.97"
+    },
+    {
+      "date": "2024-04-23",
+      "par_yield_10y_pct": "4.61",
+      "par_yield_2y_pct": "4.86"
+    },
+    {
+      "date": "2024-04-24",
+      "par_yield_10y_pct": "4.65",
+      "par_yield_2y_pct": "4.89"
+    },
+    {
+      "date": "2024-04-25",
+      "par_yield_10y_pct": "4.70",
+      "par_yield_2y_pct": "4.96"
+    },
+    {
+      "date": "2024-04-26",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.96"
+    },
+    {
+      "date": "2024-04-29",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "4.97"
+    },
+    {
+      "date": "2024-04-30",
+      "par_yield_10y_pct": "4.69",
+      "par_yield_2y_pct": "5.04"
+    },
+    {
+      "date": "2024-05-01",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "4.96"
+    },
+    {
+      "date": "2024-05-02",
+      "par_yield_10y_pct": "4.58",
+      "par_yield_2y_pct": "4.87"
+    },
+    {
+      "date": "2024-05-03",
+      "par_yield_10y_pct": "4.50",
+      "par_yield_2y_pct": "4.81"
+    },
+    {
+      "date": "2024-05-06",
+      "par_yield_10y_pct": "4.49",
+      "par_yield_2y_pct": "4.82"
+    },
+    {
+      "date": "2024-05-07",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.82"
+    },
+    {
+      "date": "2024-05-08",
+      "par_yield_10y_pct": "4.48",
+      "par_yield_2y_pct": "4.84"
+    },
+    {
+      "date": "2024-05-09",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "4.80"
+    },
+    {
+      "date": "2024-05-10",
+      "par_yield_10y_pct": "4.50",
+      "par_yield_2y_pct": "4.87"
+    },
+    {
+      "date": "2024-05-13",
+      "par_yield_10y_pct": "4.48",
+      "par_yield_2y_pct": "4.85"
+    },
+    {
+      "date": "2024-05-14",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "4.81"
+    },
+    {
+      "date": "2024-05-15",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "4.73"
+    },
+    {
+      "date": "2024-05-16",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "4.78"
+    },
+    {
+      "date": "2024-05-17",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "4.83"
+    },
+    {
+      "date": "2024-05-20",
+      "par_yield_10y_pct": "4.44",
+      "par_yield_2y_pct": "4.82"
+    },
+    {
+      "date": "2024-05-21",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "4.82"
+    },
+    {
+      "date": "2024-05-22",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "4.86"
+    },
+    {
+      "date": "2024-05-23",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.91"
+    },
+    {
+      "date": "2024-05-24",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "4.93"
+    },
+    {
+      "date": "2024-05-28",
+      "par_yield_10y_pct": "4.54",
+      "par_yield_2y_pct": "4.94"
+    },
+    {
+      "date": "2024-05-29",
+      "par_yield_10y_pct": "4.61",
+      "par_yield_2y_pct": "4.96"
+    },
+    {
+      "date": "2024-05-30",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.92"
+    },
+    {
+      "date": "2024-05-31",
+      "par_yield_10y_pct": "4.51",
+      "par_yield_2y_pct": "4.89"
+    },
+    {
+      "date": "2024-06-03",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "4.82"
+    },
+    {
+      "date": "2024-06-04",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "4.77"
+    },
+    {
+      "date": "2024-06-05",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "4.72"
+    },
+    {
+      "date": "2024-06-06",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.72"
+    },
+    {
+      "date": "2024-06-07",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "4.87"
+    },
+    {
+      "date": "2024-06-10",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.87"
+    },
+    {
+      "date": "2024-06-11",
+      "par_yield_10y_pct": "4.39",
+      "par_yield_2y_pct": "4.81"
+    },
+    {
+      "date": "2024-06-12",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "4.75"
+    },
+    {
+      "date": "2024-06-13",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "4.68"
+    },
+    {
+      "date": "2024-06-14",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.67"
+    },
+    {
+      "date": "2024-06-17",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.75"
+    },
+    {
+      "date": "2024-06-18",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "4.69"
+    },
+    {
+      "date": "2024-06-20",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.70"
+    },
+    {
+      "date": "2024-06-21",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.70"
+    },
+    {
+      "date": "2024-06-24",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.71"
+    },
+    {
+      "date": "2024-06-25",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "4.65"
+    },
+    {
+      "date": "2024-06-26",
+      "par_yield_10y_pct": "4.32",
+      "par_yield_2y_pct": "4.71"
+    },
+    {
+      "date": "2024-06-27",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "4.70"
+    },
+    {
+      "date": "2024-06-28",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "4.71"
+    },
+    {
+      "date": "2024-07-01",
+      "par_yield_10y_pct": "4.48",
+      "par_yield_2y_pct": "4.77"
+    },
+    {
+      "date": "2024-07-02",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "4.74"
+    },
+    {
+      "date": "2024-07-03",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "4.71"
+    },
+    {
+      "date": "2024-07-05",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.60"
+    },
+    {
+      "date": "2024-07-08",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.62"
+    },
+    {
+      "date": "2024-07-09",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "4.62"
+    },
+    {
+      "date": "2024-07-10",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.62"
+    },
+    {
+      "date": "2024-07-11",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.50"
+    },
+    {
+      "date": "2024-07-12",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "4.45"
+    },
+    {
+      "date": "2024-07-15",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "4.44"
+    },
+    {
+      "date": "2024-07-16",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "4.43"
+    },
+    {
+      "date": "2024-07-17",
+      "par_yield_10y_pct": "4.16",
+      "par_yield_2y_pct": "4.42"
+    },
+    {
+      "date": "2024-07-18",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.46"
+    },
+    {
+      "date": "2024-07-19",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.49"
+    },
+    {
+      "date": "2024-07-22",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "4.50"
+    },
+    {
+      "date": "2024-07-23",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.40"
+    },
+    {
+      "date": "2024-07-24",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.37"
+    },
+    {
+      "date": "2024-07-25",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.41"
+    },
+    {
+      "date": "2024-07-26",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.36"
+    },
+    {
+      "date": "2024-07-29",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "4.36"
+    },
+    {
+      "date": "2024-07-30",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "4.35"
+    },
+    {
+      "date": "2024-07-31",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2024-08-01",
+      "par_yield_10y_pct": "3.99",
+      "par_yield_2y_pct": "4.16"
+    },
+    {
+      "date": "2024-08-02",
+      "par_yield_10y_pct": "3.80",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2024-08-05",
+      "par_yield_10y_pct": "3.78",
+      "par_yield_2y_pct": "3.89"
+    },
+    {
+      "date": "2024-08-06",
+      "par_yield_10y_pct": "3.90",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2024-08-07",
+      "par_yield_10y_pct": "3.96",
+      "par_yield_2y_pct": "4.00"
+    },
+    {
+      "date": "2024-08-08",
+      "par_yield_10y_pct": "3.99",
+      "par_yield_2y_pct": "4.04"
+    },
+    {
+      "date": "2024-08-09",
+      "par_yield_10y_pct": "3.94",
+      "par_yield_2y_pct": "4.05"
+    },
+    {
+      "date": "2024-08-12",
+      "par_yield_10y_pct": "3.90",
+      "par_yield_2y_pct": "4.01"
+    },
+    {
+      "date": "2024-08-13",
+      "par_yield_10y_pct": "3.85",
+      "par_yield_2y_pct": "3.93"
+    },
+    {
+      "date": "2024-08-14",
+      "par_yield_10y_pct": "3.83",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2024-08-15",
+      "par_yield_10y_pct": "3.92",
+      "par_yield_2y_pct": "4.08"
+    },
+    {
+      "date": "2024-08-16",
+      "par_yield_10y_pct": "3.89",
+      "par_yield_2y_pct": "4.06"
+    },
+    {
+      "date": "2024-08-19",
+      "par_yield_10y_pct": "3.86",
+      "par_yield_2y_pct": "4.06"
+    },
+    {
+      "date": "2024-08-20",
+      "par_yield_10y_pct": "3.82",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2024-08-21",
+      "par_yield_10y_pct": "3.79",
+      "par_yield_2y_pct": "3.92"
+    },
+    {
+      "date": "2024-08-22",
+      "par_yield_10y_pct": "3.86",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2024-08-23",
+      "par_yield_10y_pct": "3.81",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2024-08-26",
+      "par_yield_10y_pct": "3.82",
+      "par_yield_2y_pct": "3.91"
+    },
+    {
+      "date": "2024-08-27",
+      "par_yield_10y_pct": "3.83",
+      "par_yield_2y_pct": "3.83"
+    },
+    {
+      "date": "2024-08-28",
+      "par_yield_10y_pct": "3.84",
+      "par_yield_2y_pct": "3.83"
+    },
+    {
+      "date": "2024-08-29",
+      "par_yield_10y_pct": "3.87",
+      "par_yield_2y_pct": "3.87"
+    },
+    {
+      "date": "2024-08-30",
+      "par_yield_10y_pct": "3.91",
+      "par_yield_2y_pct": "3.91"
+    },
+    {
+      "date": "2024-09-03",
+      "par_yield_10y_pct": "3.84",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2024-09-04",
+      "par_yield_10y_pct": "3.77",
+      "par_yield_2y_pct": "3.76"
+    },
+    {
+      "date": "2024-09-05",
+      "par_yield_10y_pct": "3.73",
+      "par_yield_2y_pct": "3.75"
+    },
+    {
+      "date": "2024-09-06",
+      "par_yield_10y_pct": "3.72",
+      "par_yield_2y_pct": "3.66"
+    },
+    {
+      "date": "2024-09-09",
+      "par_yield_10y_pct": "3.70",
+      "par_yield_2y_pct": "3.68"
+    },
+    {
+      "date": "2024-09-10",
+      "par_yield_10y_pct": "3.65",
+      "par_yield_2y_pct": "3.59"
+    },
+    {
+      "date": "2024-09-11",
+      "par_yield_10y_pct": "3.65",
+      "par_yield_2y_pct": "3.62"
+    },
+    {
+      "date": "2024-09-12",
+      "par_yield_10y_pct": "3.68",
+      "par_yield_2y_pct": "3.64"
+    },
+    {
+      "date": "2024-09-13",
+      "par_yield_10y_pct": "3.66",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2024-09-16",
+      "par_yield_10y_pct": "3.63",
+      "par_yield_2y_pct": "3.56"
+    },
+    {
+      "date": "2024-09-17",
+      "par_yield_10y_pct": "3.65",
+      "par_yield_2y_pct": "3.59"
+    },
+    {
+      "date": "2024-09-18",
+      "par_yield_10y_pct": "3.70",
+      "par_yield_2y_pct": "3.61"
+    },
+    {
+      "date": "2024-09-19",
+      "par_yield_10y_pct": "3.73",
+      "par_yield_2y_pct": "3.59"
+    },
+    {
+      "date": "2024-09-20",
+      "par_yield_10y_pct": "3.73",
+      "par_yield_2y_pct": "3.55"
+    },
+    {
+      "date": "2024-09-23",
+      "par_yield_10y_pct": "3.75",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2024-09-24",
+      "par_yield_10y_pct": "3.74",
+      "par_yield_2y_pct": "3.49"
+    },
+    {
+      "date": "2024-09-25",
+      "par_yield_10y_pct": "3.79",
+      "par_yield_2y_pct": "3.53"
+    },
+    {
+      "date": "2024-09-26",
+      "par_yield_10y_pct": "3.79",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2024-09-27",
+      "par_yield_10y_pct": "3.75",
+      "par_yield_2y_pct": "3.55"
+    },
+    {
+      "date": "2024-09-30",
+      "par_yield_10y_pct": "3.81",
+      "par_yield_2y_pct": "3.66"
+    },
+    {
+      "date": "2024-10-01",
+      "par_yield_10y_pct": "3.74",
+      "par_yield_2y_pct": "3.61"
+    },
+    {
+      "date": "2024-10-02",
+      "par_yield_10y_pct": "3.79",
+      "par_yield_2y_pct": "3.63"
+    },
+    {
+      "date": "2024-10-03",
+      "par_yield_10y_pct": "3.85",
+      "par_yield_2y_pct": "3.70"
+    },
+    {
+      "date": "2024-10-04",
+      "par_yield_10y_pct": "3.98",
+      "par_yield_2y_pct": "3.93"
+    },
+    {
+      "date": "2024-10-07",
+      "par_yield_10y_pct": "4.03",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2024-10-08",
+      "par_yield_10y_pct": "4.04",
+      "par_yield_2y_pct": "3.98"
+    },
+    {
+      "date": "2024-10-09",
+      "par_yield_10y_pct": "4.06",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2024-10-10",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "3.98"
+    },
+    {
+      "date": "2024-10-11",
+      "par_yield_10y_pct": "4.08",
+      "par_yield_2y_pct": "3.95"
+    },
+    {
+      "date": "2024-10-15",
+      "par_yield_10y_pct": "4.03",
+      "par_yield_2y_pct": "3.95"
+    },
+    {
+      "date": "2024-10-16",
+      "par_yield_10y_pct": "4.02",
+      "par_yield_2y_pct": "3.93"
+    },
+    {
+      "date": "2024-10-17",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2024-10-18",
+      "par_yield_10y_pct": "4.08",
+      "par_yield_2y_pct": "3.95"
+    },
+    {
+      "date": "2024-10-21",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "4.02"
+    },
+    {
+      "date": "2024-10-22",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.03"
+    },
+    {
+      "date": "2024-10-23",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "4.07"
+    },
+    {
+      "date": "2024-10-24",
+      "par_yield_10y_pct": "4.21",
+      "par_yield_2y_pct": "4.07"
+    },
+    {
+      "date": "2024-10-25",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.11"
+    },
+    {
+      "date": "2024-10-28",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.12"
+    },
+    {
+      "date": "2024-10-29",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.11"
+    },
+    {
+      "date": "2024-10-30",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "4.15"
+    },
+    {
+      "date": "2024-10-31",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "4.16"
+    },
+    {
+      "date": "2024-11-01",
+      "par_yield_10y_pct": "4.37",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2024-11-04",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "4.17"
+    },
+    {
+      "date": "2024-11-05",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2024-11-06",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "4.27"
+    },
+    {
+      "date": "2024-11-07",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2024-11-08",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "4.26"
+    },
+    {
+      "date": "2024-11-12",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2024-11-13",
+      "par_yield_10y_pct": "4.44",
+      "par_yield_2y_pct": "4.27"
+    },
+    {
+      "date": "2024-11-14",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2024-11-15",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "4.31"
+    },
+    {
+      "date": "2024-11-18",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2024-11-19",
+      "par_yield_10y_pct": "4.39",
+      "par_yield_2y_pct": "4.27"
+    },
+    {
+      "date": "2024-11-20",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "4.31"
+    },
+    {
+      "date": "2024-11-21",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2024-11-22",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "4.37"
+    },
+    {
+      "date": "2024-11-25",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2024-11-26",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2024-11-27",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2024-11-29",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2024-12-02",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "4.17"
+    },
+    {
+      "date": "2024-12-03",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "4.17"
+    },
+    {
+      "date": "2024-12-04",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2024-12-05",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "4.15"
+    },
+    {
+      "date": "2024-12-06",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "4.10"
+    },
+    {
+      "date": "2024-12-09",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2024-12-10",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "4.15"
+    },
+    {
+      "date": "2024-12-11",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "4.15"
+    },
+    {
+      "date": "2024-12-12",
+      "par_yield_10y_pct": "4.32",
+      "par_yield_2y_pct": "4.18"
+    },
+    {
+      "date": "2024-12-13",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "4.25"
+    },
+    {
+      "date": "2024-12-16",
+      "par_yield_10y_pct": "4.39",
+      "par_yield_2y_pct": "4.25"
+    },
+    {
+      "date": "2024-12-17",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "4.25"
+    },
+    {
+      "date": "2024-12-18",
+      "par_yield_10y_pct": "4.50",
+      "par_yield_2y_pct": "4.35"
+    },
+    {
+      "date": "2024-12-19",
+      "par_yield_10y_pct": "4.57",
+      "par_yield_2y_pct": "4.32"
+    },
+    {
+      "date": "2024-12-20",
+      "par_yield_10y_pct": "4.52",
+      "par_yield_2y_pct": "4.30"
+    },
+    {
+      "date": "2024-12-23",
+      "par_yield_10y_pct": "4.59",
+      "par_yield_2y_pct": "4.30"
+    },
+    {
+      "date": "2024-12-24",
+      "par_yield_10y_pct": "4.59",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2024-12-26",
+      "par_yield_10y_pct": "4.58",
+      "par_yield_2y_pct": "4.30"
+    },
+    {
+      "date": "2024-12-27",
+      "par_yield_10y_pct": "4.62",
+      "par_yield_2y_pct": "4.31"
+    },
+    {
+      "date": "2024-12-30",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.24"
+    },
+    {
+      "date": "2024-12-31",
+      "par_yield_10y_pct": "4.58",
+      "par_yield_2y_pct": "4.25"
+    },
+    {
+      "date": "2025-01-02",
+      "par_yield_10y_pct": "4.57",
+      "par_yield_2y_pct": "4.25"
+    },
+    {
+      "date": "2025-01-03",
+      "par_yield_10y_pct": "4.60",
+      "par_yield_2y_pct": "4.28"
+    },
+    {
+      "date": "2025-01-06",
+      "par_yield_10y_pct": "4.62",
+      "par_yield_2y_pct": "4.28"
+    },
+    {
+      "date": "2025-01-07",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.30"
+    },
+    {
+      "date": "2025-01-08",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.28"
+    },
+    {
+      "date": "2025-01-09",
+      "par_yield_10y_pct": "4.68",
+      "par_yield_2y_pct": "4.27"
+    },
+    {
+      "date": "2025-01-10",
+      "par_yield_10y_pct": "4.77",
+      "par_yield_2y_pct": "4.40"
+    },
+    {
+      "date": "2025-01-13",
+      "par_yield_10y_pct": "4.79",
+      "par_yield_2y_pct": "4.40"
+    },
+    {
+      "date": "2025-01-14",
+      "par_yield_10y_pct": "4.78",
+      "par_yield_2y_pct": "4.37"
+    },
+    {
+      "date": "2025-01-15",
+      "par_yield_10y_pct": "4.66",
+      "par_yield_2y_pct": "4.27"
+    },
+    {
+      "date": "2025-01-16",
+      "par_yield_10y_pct": "4.61",
+      "par_yield_2y_pct": "4.23"
+    },
+    {
+      "date": "2025-01-17",
+      "par_yield_10y_pct": "4.61",
+      "par_yield_2y_pct": "4.27"
+    },
+    {
+      "date": "2025-01-21",
+      "par_yield_10y_pct": "4.57",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2025-01-22",
+      "par_yield_10y_pct": "4.60",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2025-01-23",
+      "par_yield_10y_pct": "4.65",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2025-01-24",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "4.27"
+    },
+    {
+      "date": "2025-01-27",
+      "par_yield_10y_pct": "4.53",
+      "par_yield_2y_pct": "4.17"
+    },
+    {
+      "date": "2025-01-28",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2025-01-29",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2025-01-30",
+      "par_yield_10y_pct": "4.52",
+      "par_yield_2y_pct": "4.18"
+    },
+    {
+      "date": "2025-01-31",
+      "par_yield_10y_pct": "4.58",
+      "par_yield_2y_pct": "4.22"
+    },
+    {
+      "date": "2025-02-03",
+      "par_yield_10y_pct": "4.54",
+      "par_yield_2y_pct": "4.26"
+    },
+    {
+      "date": "2025-02-04",
+      "par_yield_10y_pct": "4.52",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2025-02-05",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "4.17"
+    },
+    {
+      "date": "2025-02-06",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2025-02-07",
+      "par_yield_10y_pct": "4.49",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2025-02-10",
+      "par_yield_10y_pct": "4.51",
+      "par_yield_2y_pct": "4.28"
+    },
+    {
+      "date": "2025-02-11",
+      "par_yield_10y_pct": "4.54",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2025-02-12",
+      "par_yield_10y_pct": "4.62",
+      "par_yield_2y_pct": "4.36"
+    },
+    {
+      "date": "2025-02-13",
+      "par_yield_10y_pct": "4.52",
+      "par_yield_2y_pct": "4.31"
+    },
+    {
+      "date": "2025-02-14",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.26"
+    },
+    {
+      "date": "2025-02-18",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.29"
+    },
+    {
+      "date": "2025-02-19",
+      "par_yield_10y_pct": "4.53",
+      "par_yield_2y_pct": "4.28"
+    },
+    {
+      "date": "2025-02-20",
+      "par_yield_10y_pct": "4.50",
+      "par_yield_2y_pct": "4.28"
+    },
+    {
+      "date": "2025-02-21",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2025-02-24",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2025-02-25",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "4.07"
+    },
+    {
+      "date": "2025-02-26",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "4.05"
+    },
+    {
+      "date": "2025-02-27",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "4.07"
+    },
+    {
+      "date": "2025-02-28",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2025-03-03",
+      "par_yield_10y_pct": "4.16",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2025-03-04",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2025-03-05",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2025-03-06",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2025-03-07",
+      "par_yield_10y_pct": "4.32",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2025-03-10",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.89"
+    },
+    {
+      "date": "2025-03-11",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2025-03-12",
+      "par_yield_10y_pct": "4.32",
+      "par_yield_2y_pct": "4.01"
+    },
+    {
+      "date": "2025-03-13",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2025-03-14",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "4.02"
+    },
+    {
+      "date": "2025-03-17",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "4.06"
+    },
+    {
+      "date": "2025-03-18",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "4.04"
+    },
+    {
+      "date": "2025-03-19",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2025-03-20",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "3.95"
+    },
+    {
+      "date": "2025-03-21",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2025-03-24",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "4.04"
+    },
+    {
+      "date": "2025-03-25",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2025-03-26",
+      "par_yield_10y_pct": "4.35",
+      "par_yield_2y_pct": "3.98"
+    },
+    {
+      "date": "2025-03-27",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "3.97"
+    },
+    {
+      "date": "2025-03-28",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "3.89"
+    },
+    {
+      "date": "2025-03-31",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "3.89"
+    },
+    {
+      "date": "2025-04-01",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "3.87"
+    },
+    {
+      "date": "2025-04-02",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "3.91"
+    },
+    {
+      "date": "2025-04-03",
+      "par_yield_10y_pct": "4.06",
+      "par_yield_2y_pct": "3.71"
+    },
+    {
+      "date": "2025-04-04",
+      "par_yield_10y_pct": "4.01",
+      "par_yield_2y_pct": "3.68"
+    },
+    {
+      "date": "2025-04-07",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "3.73"
+    },
+    {
+      "date": "2025-04-08",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.71"
+    },
+    {
+      "date": "2025-04-09",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "3.91"
+    },
+    {
+      "date": "2025-04-10",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "3.84"
+    },
+    {
+      "date": "2025-04-11",
+      "par_yield_10y_pct": "4.48",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2025-04-14",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "3.84"
+    },
+    {
+      "date": "2025-04-15",
+      "par_yield_10y_pct": "4.35",
+      "par_yield_2y_pct": "3.84"
+    },
+    {
+      "date": "2025-04-16",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.77"
+    },
+    {
+      "date": "2025-04-17",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "3.81"
+    },
+    {
+      "date": "2025-04-21",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "3.75"
+    },
+    {
+      "date": "2025-04-22",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "3.76"
+    },
+    {
+      "date": "2025-04-23",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "3.81"
+    },
+    {
+      "date": "2025-04-24",
+      "par_yield_10y_pct": "4.32",
+      "par_yield_2y_pct": "3.77"
+    },
+    {
+      "date": "2025-04-25",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.74"
+    },
+    {
+      "date": "2025-04-28",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "3.67"
+    },
+    {
+      "date": "2025-04-29",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "3.65"
+    },
+    {
+      "date": "2025-04-30",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2025-05-01",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "3.70"
+    },
+    {
+      "date": "2025-05-02",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "3.83"
+    },
+    {
+      "date": "2025-05-05",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "3.83"
+    },
+    {
+      "date": "2025-05-06",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2025-05-07",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2025-05-08",
+      "par_yield_10y_pct": "4.37",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2025-05-09",
+      "par_yield_10y_pct": "4.37",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2025-05-12",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "3.98"
+    },
+    {
+      "date": "2025-05-13",
+      "par_yield_10y_pct": "4.49",
+      "par_yield_2y_pct": "4.02"
+    },
+    {
+      "date": "2025-05-14",
+      "par_yield_10y_pct": "4.53",
+      "par_yield_2y_pct": "4.05"
+    },
+    {
+      "date": "2025-05-15",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2025-05-16",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "3.98"
+    },
+    {
+      "date": "2025-05-19",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "3.97"
+    },
+    {
+      "date": "2025-05-20",
+      "par_yield_10y_pct": "4.48",
+      "par_yield_2y_pct": "3.97"
+    },
+    {
+      "date": "2025-05-21",
+      "par_yield_10y_pct": "4.58",
+      "par_yield_2y_pct": "4.00"
+    },
+    {
+      "date": "2025-05-22",
+      "par_yield_10y_pct": "4.54",
+      "par_yield_2y_pct": "4.00"
+    },
+    {
+      "date": "2025-05-23",
+      "par_yield_10y_pct": "4.51",
+      "par_yield_2y_pct": "4.00"
+    },
+    {
+      "date": "2025-05-27",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "3.92"
+    },
+    {
+      "date": "2025-05-28",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2025-05-29",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "3.92"
+    },
+    {
+      "date": "2025-05-30",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "3.89"
+    },
+    {
+      "date": "2025-06-02",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2025-06-03",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2025-06-04",
+      "par_yield_10y_pct": "4.37",
+      "par_yield_2y_pct": "3.87"
+    },
+    {
+      "date": "2025-06-05",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "3.92"
+    },
+    {
+      "date": "2025-06-06",
+      "par_yield_10y_pct": "4.51",
+      "par_yield_2y_pct": "4.04"
+    },
+    {
+      "date": "2025-06-09",
+      "par_yield_10y_pct": "4.49",
+      "par_yield_2y_pct": "4.01"
+    },
+    {
+      "date": "2025-06-10",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.01"
+    },
+    {
+      "date": "2025-06-11",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2025-06-12",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2025-06-13",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2025-06-16",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "3.97"
+    },
+    {
+      "date": "2025-06-17",
+      "par_yield_10y_pct": "4.39",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2025-06-18",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2025-06-20",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2025-06-23",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "3.84"
+    },
+    {
+      "date": "2025-06-24",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "3.75"
+    },
+    {
+      "date": "2025-06-25",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.74"
+    },
+    {
+      "date": "2025-06-26",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.70"
+    },
+    {
+      "date": "2025-06-27",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.73"
+    },
+    {
+      "date": "2025-06-30",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "3.72"
+    },
+    {
+      "date": "2025-07-01",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2025-07-02",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2025-07-03",
+      "par_yield_10y_pct": "4.35",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2025-07-07",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2025-07-08",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2025-07-09",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "3.86"
+    },
+    {
+      "date": "2025-07-10",
+      "par_yield_10y_pct": "4.35",
+      "par_yield_2y_pct": "3.86"
+    },
+    {
+      "date": "2025-07-11",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2025-07-14",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2025-07-15",
+      "par_yield_10y_pct": "4.50",
+      "par_yield_2y_pct": "3.95"
+    },
+    {
+      "date": "2025-07-16",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2025-07-17",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "3.91"
+    },
+    {
+      "date": "2025-07-18",
+      "par_yield_10y_pct": "4.44",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2025-07-21",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "3.85"
+    },
+    {
+      "date": "2025-07-22",
+      "par_yield_10y_pct": "4.35",
+      "par_yield_2y_pct": "3.83"
+    },
+    {
+      "date": "2025-07-23",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2025-07-24",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "3.91"
+    },
+    {
+      "date": "2025-07-25",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "3.91"
+    },
+    {
+      "date": "2025-07-28",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "3.91"
+    },
+    {
+      "date": "2025-07-29",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "3.86"
+    },
+    {
+      "date": "2025-07-30",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2025-07-31",
+      "par_yield_10y_pct": "4.37",
+      "par_yield_2y_pct": "3.94"
+    },
+    {
+      "date": "2025-08-01",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "3.69"
+    },
+    {
+      "date": "2025-08-04",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.69"
+    },
+    {
+      "date": "2025-08-05",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.72"
+    },
+    {
+      "date": "2025-08-06",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.69"
+    },
+    {
+      "date": "2025-08-07",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "3.72"
+    },
+    {
+      "date": "2025-08-08",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "3.76"
+    },
+    {
+      "date": "2025-08-11",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "3.76"
+    },
+    {
+      "date": "2025-08-12",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.72"
+    },
+    {
+      "date": "2025-08-13",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "3.67"
+    },
+    {
+      "date": "2025-08-14",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.74"
+    },
+    {
+      "date": "2025-08-15",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "3.75"
+    },
+    {
+      "date": "2025-08-18",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "3.77"
+    },
+    {
+      "date": "2025-08-19",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "3.75"
+    },
+    {
+      "date": "2025-08-20",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.74"
+    },
+    {
+      "date": "2025-08-21",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "3.79"
+    },
+    {
+      "date": "2025-08-22",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.68"
+    },
+    {
+      "date": "2025-08-25",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "3.73"
+    },
+    {
+      "date": "2025-08-26",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.61"
+    },
+    {
+      "date": "2025-08-27",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "3.59"
+    },
+    {
+      "date": "2025-08-28",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.62"
+    },
+    {
+      "date": "2025-08-29",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "3.59"
+    },
+    {
+      "date": "2025-09-02",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "3.66"
+    },
+    {
+      "date": "2025-09-03",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.61"
+    },
+    {
+      "date": "2025-09-04",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "3.59"
+    },
+    {
+      "date": "2025-09-05",
+      "par_yield_10y_pct": "4.10",
+      "par_yield_2y_pct": "3.51"
+    },
+    {
+      "date": "2025-09-08",
+      "par_yield_10y_pct": "4.05",
+      "par_yield_2y_pct": "3.49"
+    },
+    {
+      "date": "2025-09-09",
+      "par_yield_10y_pct": "4.08",
+      "par_yield_2y_pct": "3.54"
+    },
+    {
+      "date": "2025-09-10",
+      "par_yield_10y_pct": "4.04",
+      "par_yield_2y_pct": "3.54"
+    },
+    {
+      "date": "2025-09-11",
+      "par_yield_10y_pct": "4.01",
+      "par_yield_2y_pct": "3.52"
+    },
+    {
+      "date": "2025-09-12",
+      "par_yield_10y_pct": "4.06",
+      "par_yield_2y_pct": "3.56"
+    },
+    {
+      "date": "2025-09-15",
+      "par_yield_10y_pct": "4.05",
+      "par_yield_2y_pct": "3.54"
+    },
+    {
+      "date": "2025-09-16",
+      "par_yield_10y_pct": "4.04",
+      "par_yield_2y_pct": "3.51"
+    },
+    {
+      "date": "2025-09-17",
+      "par_yield_10y_pct": "4.06",
+      "par_yield_2y_pct": "3.52"
+    },
+    {
+      "date": "2025-09-18",
+      "par_yield_10y_pct": "4.11",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2025-09-19",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2025-09-22",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "3.61"
+    },
+    {
+      "date": "2025-09-23",
+      "par_yield_10y_pct": "4.12",
+      "par_yield_2y_pct": "3.53"
+    },
+    {
+      "date": "2025-09-24",
+      "par_yield_10y_pct": "4.16",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2025-09-25",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.64"
+    },
+    {
+      "date": "2025-09-26",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "3.63"
+    },
+    {
+      "date": "2025-09-29",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "3.63"
+    },
+    {
+      "date": "2025-09-30",
+      "par_yield_10y_pct": "4.16",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2025-10-01",
+      "par_yield_10y_pct": "4.12",
+      "par_yield_2y_pct": "3.55"
+    },
+    {
+      "date": "2025-10-02",
+      "par_yield_10y_pct": "4.10",
+      "par_yield_2y_pct": "3.55"
+    },
+    {
+      "date": "2025-10-03",
+      "par_yield_10y_pct": "4.13",
+      "par_yield_2y_pct": "3.58"
+    },
+    {
+      "date": "2025-10-06",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2025-10-07",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2025-10-08",
+      "par_yield_10y_pct": "4.13",
+      "par_yield_2y_pct": "3.58"
+    },
+    {
+      "date": "2025-10-09",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2025-10-10",
+      "par_yield_10y_pct": "4.05",
+      "par_yield_2y_pct": "3.52"
+    },
+    {
+      "date": "2025-10-14",
+      "par_yield_10y_pct": "4.03",
+      "par_yield_2y_pct": "3.48"
+    },
+    {
+      "date": "2025-10-15",
+      "par_yield_10y_pct": "4.05",
+      "par_yield_2y_pct": "3.50"
+    },
+    {
+      "date": "2025-10-16",
+      "par_yield_10y_pct": "3.99",
+      "par_yield_2y_pct": "3.41"
+    },
+    {
+      "date": "2025-10-17",
+      "par_yield_10y_pct": "4.02",
+      "par_yield_2y_pct": "3.46"
+    },
+    {
+      "date": "2025-10-20",
+      "par_yield_10y_pct": "4.00",
+      "par_yield_2y_pct": "3.46"
+    },
+    {
+      "date": "2025-10-21",
+      "par_yield_10y_pct": "3.98",
+      "par_yield_2y_pct": "3.45"
+    },
+    {
+      "date": "2025-10-22",
+      "par_yield_10y_pct": "3.97",
+      "par_yield_2y_pct": "3.45"
+    },
+    {
+      "date": "2025-10-23",
+      "par_yield_10y_pct": "4.01",
+      "par_yield_2y_pct": "3.48"
+    },
+    {
+      "date": "2025-10-24",
+      "par_yield_10y_pct": "4.02",
+      "par_yield_2y_pct": "3.48"
+    },
+    {
+      "date": "2025-10-27",
+      "par_yield_10y_pct": "4.01",
+      "par_yield_2y_pct": "3.48"
+    },
+    {
+      "date": "2025-10-28",
+      "par_yield_10y_pct": "3.99",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2025-10-29",
+      "par_yield_10y_pct": "4.08",
+      "par_yield_2y_pct": "3.59"
+    },
+    {
+      "date": "2025-10-30",
+      "par_yield_10y_pct": "4.11",
+      "par_yield_2y_pct": "3.61"
+    },
+    {
+      "date": "2025-10-31",
+      "par_yield_10y_pct": "4.11",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2025-11-03",
+      "par_yield_10y_pct": "4.13",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2025-11-04",
+      "par_yield_10y_pct": "4.10",
+      "par_yield_2y_pct": "3.58"
+    },
+    {
+      "date": "2025-11-05",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "3.63"
+    },
+    {
+      "date": "2025-11-06",
+      "par_yield_10y_pct": "4.11",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2025-11-07",
+      "par_yield_10y_pct": "4.11",
+      "par_yield_2y_pct": "3.55"
+    },
+    {
+      "date": "2025-11-10",
+      "par_yield_10y_pct": "4.13",
+      "par_yield_2y_pct": "3.58"
+    },
+    {
+      "date": "2025-11-12",
+      "par_yield_10y_pct": "4.08",
+      "par_yield_2y_pct": "3.56"
+    },
+    {
+      "date": "2025-11-13",
+      "par_yield_10y_pct": "4.11",
+      "par_yield_2y_pct": "3.58"
+    },
+    {
+      "date": "2025-11-14",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "3.62"
+    },
+    {
+      "date": "2025-11-17",
+      "par_yield_10y_pct": "4.13",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2025-11-18",
+      "par_yield_10y_pct": "4.12",
+      "par_yield_2y_pct": "3.58"
+    },
+    {
+      "date": "2025-11-19",
+      "par_yield_10y_pct": "4.13",
+      "par_yield_2y_pct": "3.58"
+    },
+    {
+      "date": "2025-11-20",
+      "par_yield_10y_pct": "4.10",
+      "par_yield_2y_pct": "3.55"
+    },
+    {
+      "date": "2025-11-21",
+      "par_yield_10y_pct": "4.06",
+      "par_yield_2y_pct": "3.51"
+    },
+    {
+      "date": "2025-11-24",
+      "par_yield_10y_pct": "4.04",
+      "par_yield_2y_pct": "3.46"
+    },
+    {
+      "date": "2025-11-25",
+      "par_yield_10y_pct": "4.01",
+      "par_yield_2y_pct": "3.43"
+    },
+    {
+      "date": "2025-11-26",
+      "par_yield_10y_pct": "4.00",
+      "par_yield_2y_pct": "3.45"
+    },
+    {
+      "date": "2025-11-28",
+      "par_yield_10y_pct": "4.02",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2025-12-01",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "3.54"
+    },
+    {
+      "date": "2025-12-02",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "3.51"
+    },
+    {
+      "date": "2025-12-03",
+      "par_yield_10y_pct": "4.06",
+      "par_yield_2y_pct": "3.49"
+    },
+    {
+      "date": "2025-12-04",
+      "par_yield_10y_pct": "4.11",
+      "par_yield_2y_pct": "3.52"
+    },
+    {
+      "date": "2025-12-05",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "3.56"
+    },
+    {
+      "date": "2025-12-08",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2025-12-09",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.61"
+    },
+    {
+      "date": "2025-12-10",
+      "par_yield_10y_pct": "4.13",
+      "par_yield_2y_pct": "3.54"
+    },
+    {
+      "date": "2025-12-11",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "3.52"
+    },
+    {
+      "date": "2025-12-12",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "3.52"
+    },
+    {
+      "date": "2025-12-15",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.51"
+    },
+    {
+      "date": "2025-12-16",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "3.48"
+    },
+    {
+      "date": "2025-12-17",
+      "par_yield_10y_pct": "4.16",
+      "par_yield_2y_pct": "3.49"
+    },
+    {
+      "date": "2025-12-18",
+      "par_yield_10y_pct": "4.12",
+      "par_yield_2y_pct": "3.46"
+    },
+    {
+      "date": "2025-12-19",
+      "par_yield_10y_pct": "4.16",
+      "par_yield_2y_pct": "3.48"
+    },
+    {
+      "date": "2025-12-22",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "3.44"
+    },
+    {
+      "date": "2025-12-23",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.48"
+    },
+    {
+      "date": "2025-12-24",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2025-12-26",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "3.46"
+    },
+    {
+      "date": "2025-12-29",
+      "par_yield_10y_pct": "4.12",
+      "par_yield_2y_pct": "3.45"
+    },
+    {
+      "date": "2025-12-30",
+      "par_yield_10y_pct": "4.14",
+      "par_yield_2y_pct": "3.45"
+    },
+    {
+      "date": "2025-12-31",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2026-01-02",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2026-01-05",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "3.46"
+    },
+    {
+      "date": "2026-01-06",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2026-01-07",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2026-01-08",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "3.49"
+    },
+    {
+      "date": "2026-01-09",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.54"
+    },
+    {
+      "date": "2026-01-12",
+      "par_yield_10y_pct": "4.19",
+      "par_yield_2y_pct": "3.54"
+    },
+    {
+      "date": "2026-01-13",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.53"
+    },
+    {
+      "date": "2026-01-14",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "3.51"
+    },
+    {
+      "date": "2026-01-15",
+      "par_yield_10y_pct": "4.17",
+      "par_yield_2y_pct": "3.56"
+    },
+    {
+      "date": "2026-01-16",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "3.59"
+    },
+    {
+      "date": "2026-01-20",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2026-01-21",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2026-01-22",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.61"
+    },
+    {
+      "date": "2026-01-23",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "3.60"
+    },
+    {
+      "date": "2026-01-26",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.56"
+    },
+    {
+      "date": "2026-01-27",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "3.53"
+    },
+    {
+      "date": "2026-01-28",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.56"
+    },
+    {
+      "date": "2026-01-29",
+      "par_yield_10y_pct": "4.24",
+      "par_yield_2y_pct": "3.53"
+    },
+    {
+      "date": "2026-01-30",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.52"
+    },
+    {
+      "date": "2026-02-02",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2026-02-03",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2026-02-04",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2026-02-05",
+      "par_yield_10y_pct": "4.21",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2026-02-06",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.50"
+    },
+    {
+      "date": "2026-02-09",
+      "par_yield_10y_pct": "4.22",
+      "par_yield_2y_pct": "3.48"
+    },
+    {
+      "date": "2026-02-10",
+      "par_yield_10y_pct": "4.16",
+      "par_yield_2y_pct": "3.45"
+    },
+    {
+      "date": "2026-02-11",
+      "par_yield_10y_pct": "4.18",
+      "par_yield_2y_pct": "3.52"
+    },
+    {
+      "date": "2026-02-12",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2026-02-13",
+      "par_yield_10y_pct": "4.04",
+      "par_yield_2y_pct": "3.40"
+    },
+    {
+      "date": "2026-02-17",
+      "par_yield_10y_pct": "4.05",
+      "par_yield_2y_pct": "3.43"
+    },
+    {
+      "date": "2026-02-18",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2026-02-19",
+      "par_yield_10y_pct": "4.08",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2026-02-20",
+      "par_yield_10y_pct": "4.08",
+      "par_yield_2y_pct": "3.48"
+    },
+    {
+      "date": "2026-02-23",
+      "par_yield_10y_pct": "4.03",
+      "par_yield_2y_pct": "3.43"
+    },
+    {
+      "date": "2026-02-24",
+      "par_yield_10y_pct": "4.04",
+      "par_yield_2y_pct": "3.43"
+    },
+    {
+      "date": "2026-02-25",
+      "par_yield_10y_pct": "4.05",
+      "par_yield_2y_pct": "3.45"
+    },
+    {
+      "date": "2026-02-26",
+      "par_yield_10y_pct": "4.02",
+      "par_yield_2y_pct": "3.42"
+    },
+    {
+      "date": "2026-02-27",
+      "par_yield_10y_pct": "3.97",
+      "par_yield_2y_pct": "3.38"
+    },
+    {
+      "date": "2026-03-02",
+      "par_yield_10y_pct": "4.05",
+      "par_yield_2y_pct": "3.47"
+    },
+    {
+      "date": "2026-03-03",
+      "par_yield_10y_pct": "4.06",
+      "par_yield_2y_pct": "3.51"
+    },
+    {
+      "date": "2026-03-04",
+      "par_yield_10y_pct": "4.09",
+      "par_yield_2y_pct": "3.54"
+    },
+    {
+      "date": "2026-03-05",
+      "par_yield_10y_pct": "4.13",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2026-03-06",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "3.56"
+    },
+    {
+      "date": "2026-03-09",
+      "par_yield_10y_pct": "4.12",
+      "par_yield_2y_pct": "3.56"
+    },
+    {
+      "date": "2026-03-10",
+      "par_yield_10y_pct": "4.15",
+      "par_yield_2y_pct": "3.57"
+    },
+    {
+      "date": "2026-03-11",
+      "par_yield_10y_pct": "4.21",
+      "par_yield_2y_pct": "3.64"
+    },
+    {
+      "date": "2026-03-12",
+      "par_yield_10y_pct": "4.27",
+      "par_yield_2y_pct": "3.76"
+    },
+    {
+      "date": "2026-03-13",
+      "par_yield_10y_pct": "4.28",
+      "par_yield_2y_pct": "3.73"
+    },
+    {
+      "date": "2026-03-16",
+      "par_yield_10y_pct": "4.23",
+      "par_yield_2y_pct": "3.68"
+    },
+    {
+      "date": "2026-03-17",
+      "par_yield_10y_pct": "4.20",
+      "par_yield_2y_pct": "3.68"
+    },
+    {
+      "date": "2026-03-18",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.76"
+    },
+    {
+      "date": "2026-03-19",
+      "par_yield_10y_pct": "4.25",
+      "par_yield_2y_pct": "3.79"
+    },
+    {
+      "date": "2026-03-20",
+      "par_yield_10y_pct": "4.39",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2026-03-23",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "3.83"
+    },
+    {
+      "date": "2026-03-24",
+      "par_yield_10y_pct": "4.39",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2026-03-25",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "3.84"
+    },
+    {
+      "date": "2026-03-26",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "3.96"
+    },
+    {
+      "date": "2026-03-27",
+      "par_yield_10y_pct": "4.44",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2026-03-30",
+      "par_yield_10y_pct": "4.35",
+      "par_yield_2y_pct": "3.82"
+    },
+    {
+      "date": "2026-03-31",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "3.79"
+    },
+    {
+      "date": "2026-04-01",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "3.81"
+    },
+    {
+      "date": "2026-04-02",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "3.79"
+    },
+    {
+      "date": "2026-04-03",
+      "par_yield_10y_pct": "4.35",
+      "par_yield_2y_pct": "3.84"
+    },
+    {
+      "date": "2026-04-06",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "3.84"
+    },
+    {
+      "date": "2026-04-07",
+      "par_yield_10y_pct": "4.33",
+      "par_yield_2y_pct": "3.81"
+    },
+    {
+      "date": "2026-04-08",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.79"
+    },
+    {
+      "date": "2026-04-09",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2026-04-10",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "3.81"
+    },
+    {
+      "date": "2026-04-13",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2026-04-14",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.76"
+    },
+    {
+      "date": "2026-04-15",
+      "par_yield_10y_pct": "4.29",
+      "par_yield_2y_pct": "3.76"
+    },
+    {
+      "date": "2026-04-16",
+      "par_yield_10y_pct": "4.32",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2026-04-17",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.71"
+    },
+    {
+      "date": "2026-04-20",
+      "par_yield_10y_pct": "4.26",
+      "par_yield_2y_pct": "3.72"
+    },
+    {
+      "date": "2026-04-21",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2026-04-22",
+      "par_yield_10y_pct": "4.30",
+      "par_yield_2y_pct": "3.79"
+    },
+    {
+      "date": "2026-04-23",
+      "par_yield_10y_pct": "4.34",
+      "par_yield_2y_pct": "3.83"
+    },
+    {
+      "date": "2026-04-24",
+      "par_yield_10y_pct": "4.31",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2026-04-27",
+      "par_yield_10y_pct": "4.35",
+      "par_yield_2y_pct": "3.78"
+    },
+    {
+      "date": "2026-04-28",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "3.84"
+    },
+    {
+      "date": "2026-04-29",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "3.92"
+    },
+    {
+      "date": "2026-04-30",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2026-05-01",
+      "par_yield_10y_pct": "4.39",
+      "par_yield_2y_pct": "3.88"
+    },
+    {
+      "date": "2026-05-04",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "3.95"
+    },
+    {
+      "date": "2026-05-05",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "3.93"
+    },
+    {
+      "date": "2026-05-06",
+      "par_yield_10y_pct": "4.36",
+      "par_yield_2y_pct": "3.87"
+    },
+    {
+      "date": "2026-05-07",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "3.92"
+    },
+    {
+      "date": "2026-05-08",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "3.90"
+    },
+    {
+      "date": "2026-05-11",
+      "par_yield_10y_pct": "4.42",
+      "par_yield_2y_pct": "3.95"
+    },
+    {
+      "date": "2026-05-12",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "4.00"
+    },
+    {
+      "date": "2026-05-13",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "3.98"
+    },
+    {
+      "date": "2026-05-14",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.00"
+    },
+    {
+      "date": "2026-05-15",
+      "par_yield_10y_pct": "4.59",
+      "par_yield_2y_pct": "4.09"
+    },
+    {
+      "date": "2026-05-18",
+      "par_yield_10y_pct": "4.61",
+      "par_yield_2y_pct": "4.07"
+    },
+    {
+      "date": "2026-05-19",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2026-05-20",
+      "par_yield_10y_pct": "4.57",
+      "par_yield_2y_pct": "4.04"
+    },
+    {
+      "date": "2026-05-21",
+      "par_yield_10y_pct": "4.57",
+      "par_yield_2y_pct": "4.08"
+    },
+    {
+      "date": "2026-05-22",
+      "par_yield_10y_pct": "4.56",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2026-05-26",
+      "par_yield_10y_pct": "4.50",
+      "par_yield_2y_pct": "4.01"
+    },
+    {
+      "date": "2026-05-27",
+      "par_yield_10y_pct": "4.48",
+      "par_yield_2y_pct": "4.00"
+    },
+    {
+      "date": "2026-05-28",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "3.99"
+    },
+    {
+      "date": "2026-05-29",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "3.98"
+    },
+    {
+      "date": "2026-06-01",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.05"
+    },
+    {
+      "date": "2026-06-02",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "4.05"
+    },
+    {
+      "date": "2026-06-03",
+      "par_yield_10y_pct": "4.49",
+      "par_yield_2y_pct": "4.08"
+    },
+    {
+      "date": "2026-06-04",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.05"
+    },
+    {
+      "date": "2026-06-05",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.17"
+    },
+    {
+      "date": "2026-06-08",
+      "par_yield_10y_pct": "4.56",
+      "par_yield_2y_pct": "4.15"
+    },
+    {
+      "date": "2026-06-09",
+      "par_yield_10y_pct": "4.53",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2026-06-10",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2026-06-11",
+      "par_yield_10y_pct": "4.45",
+      "par_yield_2y_pct": "4.05"
+    },
+    {
+      "date": "2026-06-12",
+      "par_yield_10y_pct": "4.48",
+      "par_yield_2y_pct": "4.09"
+    },
+    {
+      "date": "2026-06-15",
+      "par_yield_10y_pct": "4.47",
+      "par_yield_2y_pct": "4.07"
+    },
+    {
+      "date": "2026-06-16",
+      "par_yield_10y_pct": "4.43",
+      "par_yield_2y_pct": "4.05"
+    },
+    {
+      "date": "2026-06-17",
+      "par_yield_10y_pct": "4.49",
+      "par_yield_2y_pct": "4.20"
+    },
+    {
+      "date": "2026-06-18",
+      "par_yield_10y_pct": "4.46",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2026-06-22",
+      "par_yield_10y_pct": "4.51",
+      "par_yield_2y_pct": "4.24"
+    },
+    {
+      "date": "2026-06-23",
+      "par_yield_10y_pct": "4.50",
+      "par_yield_2y_pct": "4.16"
+    },
+    {
+      "date": "2026-06-24",
+      "par_yield_10y_pct": "4.41",
+      "par_yield_2y_pct": "4.11"
+    },
+    {
+      "date": "2026-06-25",
+      "par_yield_10y_pct": "4.40",
+      "par_yield_2y_pct": "4.09"
+    },
+    {
+      "date": "2026-06-26",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "4.07"
+    },
+    {
+      "date": "2026-06-29",
+      "par_yield_10y_pct": "4.38",
+      "par_yield_2y_pct": "4.10"
+    },
+    {
+      "date": "2026-06-30",
+      "par_yield_10y_pct": "4.44",
+      "par_yield_2y_pct": "4.14"
+    },
+    {
+      "date": "2026-07-01",
+      "par_yield_10y_pct": "4.48",
+      "par_yield_2y_pct": "4.17"
+    },
+    {
+      "date": "2026-07-02",
+      "par_yield_10y_pct": "4.49",
+      "par_yield_2y_pct": "4.14"
+    },
+    {
+      "date": "2026-07-06",
+      "par_yield_10y_pct": "4.48",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2026-07-07",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2026-07-08",
+      "par_yield_10y_pct": "4.56",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2026-07-09",
+      "par_yield_10y_pct": "4.54",
+      "par_yield_2y_pct": "4.16"
+    },
+    {
+      "date": "2026-07-10",
+      "par_yield_10y_pct": "4.56",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2026-07-13",
+      "par_yield_10y_pct": "4.62",
+      "par_yield_2y_pct": "4.26"
+    },
+    {
+      "date": "2026-07-14",
+      "par_yield_10y_pct": "4.58",
+      "par_yield_2y_pct": "4.18"
+    },
+    {
+      "date": "2026-07-15",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.13"
+    },
+    {
+      "date": "2026-07-16",
+      "par_yield_10y_pct": "4.57",
+      "par_yield_2y_pct": "4.16"
+    },
+    {
+      "date": "2026-07-17",
+      "par_yield_10y_pct": "4.55",
+      "par_yield_2y_pct": "4.18"
+    },
+    {
+      "date": "2026-07-20",
+      "par_yield_10y_pct": "4.60",
+      "par_yield_2y_pct": "4.21"
+    },
+    {
+      "date": "2026-07-21",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "4.26"
+    },
+    {
+      "date": "2026-07-22",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.31"
+    },
+    {
+      "date": "2026-07-23",
+      "par_yield_10y_pct": "4.71",
+      "par_yield_2y_pct": "4.37"
+    },
+    {
+      "date": "2026-07-24",
+      "par_yield_10y_pct": "4.69",
+      "par_yield_2y_pct": "4.33"
+    },
+    {
+      "date": "2026-07-27",
+      "par_yield_10y_pct": "4.65",
+      "par_yield_2y_pct": "4.31"
+    },
+    {
+      "date": "2026-07-28",
+      "par_yield_10y_pct": "4.61",
+      "par_yield_2y_pct": "4.26"
+    },
+    {
+      "date": "2026-07-29",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.22"
+    },
+    {
+      "date": "2026-07-30",
+      "par_yield_10y_pct": "4.68",
+      "par_yield_2y_pct": "4.23"
+    },
+    {
+      "date": "2026-07-31",
+      "par_yield_10y_pct": "4.75",
+      "par_yield_2y_pct": "4.28"
+    },
+    {
+      "date": "2026-08-03",
+      "par_yield_10y_pct": "4.70",
+      "par_yield_2y_pct": "4.25"
+    },
+    {
+      "date": "2026-08-04",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "4.20"
+    },
+    {
+      "date": "2026-08-05",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "4.18"
+    },
+    {
+      "date": "2026-08-06",
+      "par_yield_10y_pct": "4.69",
+      "par_yield_2y_pct": "4.25"
+    },
+    {
+      "date": "2026-08-07",
+      "par_yield_10y_pct": "4.65",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2026-08-10",
+      "par_yield_10y_pct": "4.72",
+      "par_yield_2y_pct": "4.25"
+    },
+    {
+      "date": "2026-08-11",
+      "par_yield_10y_pct": "4.70",
+      "par_yield_2y_pct": "4.22"
+    },
+    {
+      "date": "2026-08-12",
+      "par_yield_10y_pct": "4.68",
+      "par_yield_2y_pct": "4.20"
+    },
+    {
+      "date": "2026-08-13",
+      "par_yield_10y_pct": "4.63",
+      "par_yield_2y_pct": "4.15"
+    },
+    {
+      "date": "2026-08-14",
+      "par_yield_10y_pct": "4.68",
+      "par_yield_2y_pct": "4.17"
+    },
+    {
+      "date": "2026-08-17",
+      "par_yield_10y_pct": "4.72",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2026-08-18",
+      "par_yield_10y_pct": "4.71",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2026-08-19",
+      "par_yield_10y_pct": "4.65",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2026-08-20",
+      "par_yield_10y_pct": "4.69",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2026-08-21",
+      "par_yield_10y_pct": "4.74",
+      "par_yield_2y_pct": "4.24"
+    },
+    {
+      "date": "2026-08-24",
+      "par_yield_10y_pct": "4.70",
+      "par_yield_2y_pct": "4.24"
+    },
+    {
+      "date": "2026-08-25",
+      "par_yield_10y_pct": "4.64",
+      "par_yield_2y_pct": "4.17"
+    },
+    {
+      "date": "2026-08-26",
+      "par_yield_10y_pct": "4.66",
+      "par_yield_2y_pct": "4.19"
+    },
+    {
+      "date": "2026-08-27",
+      "par_yield_10y_pct": "4.67",
+      "par_yield_2y_pct": "4.20"
+    },
+    {
+      "date": "2026-08-28",
+      "par_yield_10y_pct": "4.73",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2026-08-31",
+      "par_yield_10y_pct": "4.75",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2026-09-01",
+      "par_yield_10y_pct": "4.79",
+      "par_yield_2y_pct": "4.39"
+    },
+    {
+      "date": "2026-09-02",
+      "par_yield_10y_pct": "4.79",
+      "par_yield_2y_pct": "4.39"
+    },
+    {
+      "date": "2026-09-03",
+      "par_yield_10y_pct": "4.77",
+      "par_yield_2y_pct": "4.34"
+    },
+    {
+      "date": "2026-09-04",
+      "par_yield_10y_pct": "4.78",
+      "par_yield_2y_pct": "4.37"
+    },
+    {
+      "date": "2026-09-08",
+      "par_yield_10y_pct": "4.80",
+      "par_yield_2y_pct": "4.39"
+    },
+    {
+      "date": "2026-09-09",
+      "par_yield_10y_pct": "4.83",
+      "par_yield_2y_pct": "4.43"
+    },
+    {
+      "date": "2026-09-10",
+      "par_yield_10y_pct": "4.95",
+      "par_yield_2y_pct": "4.56"
+    },
+    {
+      "date": "2026-09-11",
+      "par_yield_10y_pct": "4.96",
+      "par_yield_2y_pct": "4.63"
+    },
+    {
+      "date": "2026-09-14",
+      "par_yield_10y_pct": "4.97",
+      "par_yield_2y_pct": "4.65"
+    },
+    {
+      "date": "2026-09-15",
+      "par_yield_10y_pct": "5.00",
+      "par_yield_2y_pct": "4.67"
+    },
+    {
+      "date": "2026-09-16",
+      "par_yield_10y_pct": "5.01",
+      "par_yield_2y_pct": "4.74"
+    },
+    {
+      "date": "2026-09-17",
+      "par_yield_10y_pct": "4.94",
+      "par_yield_2y_pct": "4.67"
+    },
+    {
+      "date": "2026-09-18",
+      "par_yield_10y_pct": "5.01",
+      "par_yield_2y_pct": "4.76"
+    },
+    {
+      "date": "2026-09-21",
+      "par_yield_10y_pct": "4.96",
+      "par_yield_2y_pct": "4.76"
+    },
+    {
+      "date": "2026-09-22",
+      "par_yield_10y_pct": "4.96",
+      "par_yield_2y_pct": "4.71"
+    },
+    {
+      "date": "2026-09-23",
+      "par_yield_10y_pct": "5.11",
+      "par_yield_2y_pct": "4.85"
+    },
+    {
+      "date": "2026-09-24",
+      "par_yield_10y_pct": "5.18",
+      "par_yield_2y_pct": "4.87"
+    },
+    {
+      "date": "2026-09-25",
+      "par_yield_10y_pct": "5.17",
+      "par_yield_2y_pct": "4.81"
+    },
+    {
+      "date": "2026-09-28",
+      "par_yield_10y_pct": "5.24",
+      "par_yield_2y_pct": "4.92"
+    },
+    {
+      "date": "2026-09-29",
+      "par_yield_10y_pct": "5.26",
+      "par_yield_2y_pct": "4.89"
+    },
+    {
+      "date": "2026-09-30",
+      "par_yield_10y_pct": "5.29",
+      "par_yield_2y_pct": "4.88"
+    },
+    {
+      "date": "2026-10-01",
+      "par_yield_10y_pct": "5.24",
+      "par_yield_2y_pct": "4.78"
+    },
+    {
+      "date": "2026-10-02",
+      "par_yield_10y_pct": "5.28",
+      "par_yield_2y_pct": "4.83"
+    },
+    {
+      "date": "2026-10-05",
+      "par_yield_10y_pct": "5.31",
+      "par_yield_2y_pct": "4.84"
+    },
+    {
+      "date": "2026-10-06",
+      "par_yield_10y_pct": "5.27",
+      "par_yield_2y_pct": "4.79"
+    },
+    {
+      "date": "2026-10-07",
+      "par_yield_10y_pct": "5.28",
+      "par_yield_2y_pct": "4.77"
+    },
+    {
+      "date": "2026-10-08",
+      "par_yield_10y_pct": "5.22",
+      "par_yield_2y_pct": "4.75"
+    },
+    {
+      "date": "2026-10-09",
+      "par_yield_10y_pct": "5.24",
+      "par_yield_2y_pct": "4.80"
+    },
+    {
+      "date": "2026-10-13",
+      "par_yield_10y_pct": "5.21",
+      "par_yield_2y_pct": "4.79"
+    },
+    {
+      "date": "2026-10-14",
+      "par_yield_10y_pct": "5.19",
+      "par_yield_2y_pct": "4.82"
+    },
+    {
+      "date": "2026-10-15",
+      "par_yield_10y_pct": "5.10",
+      "par_yield_2y_pct": "4.77"
+    },
+    {
+      "date": "2026-10-16",
+      "par_yield_10y_pct": "5.09",
+      "par_yield_2y_pct": "4.74"
+    },
+    {
+      "date": "2026-10-19",
+      "par_yield_10y_pct": "5.15",
+      "par_yield_2y_pct": "4.77"
+    },
+    {
+      "date": "2026-10-20",
+      "par_yield_10y_pct": "5.12",
+      "par_yield_2y_pct": "4.79"
+    },
+    {
+      "date": "2026-10-21",
+      "par_yield_10y_pct": "5.13",
+      "par_yield_2y_pct": "4.81"
+    },
+    {
+      "date": "2026-10-22",
+      "par_yield_10y_pct": "4.96",
+      "par_yield_2y_pct": "4.65"
+    },
+    {
+      "date": "2026-10-23",
+      "par_yield_10y_pct": "5.00",
+      "par_yield_2y_pct": "4.69"
+    },
+    {
+      "date": "2026-10-26",
+      "par_yield_10y_pct": "5.00",
+      "par_yield_2y_pct": "4.68"
+    },
+    {
+      "date": "2026-10-27",
+      "par_yield_10y_pct": "4.99",
+      "par_yield_2y_pct": "4.70"
+    },
+    {
+      "date": "2026-10-28",
+      "par_yield_10y_pct": "5.05",
+      "par_yield_2y_pct": "4.67"
+    },
+    {
+      "date": "2026-10-29",
+      "par_yield_10y_pct": "4.98",
+      "par_yield_2y_pct": "4.61"
+    },
+    {
+      "date": "2026-10-30",
+      "par_yield_10y_pct": "4.94",
+      "par_yield_2y_pct": "4.56"
+    },
+    {
+      "date": "2026-11-02",
+      "par_yield_10y_pct": "4.91",
+      "par_yield_2y_pct": "4.59"
+    },
+    {
+      "date": "2026-11-03",
+      "par_yield_10y_pct": "4.95",
+      "par_yield_2y_pct": "4.61"
+    },
+    {
+      "date": "2026-11-04",
+      "par_yield_10y_pct": "4.90",
+      "par_yield_2y_pct": "4.58"
+    },
+    {
+      "date": "2026-11-05",
+      "par_yield_10y_pct": "4.84",
+      "par_yield_2y_pct": "4.46"
+    },
+    {
+      "date": "2026-11-06",
+      "par_yield_10y_pct": "4.86",
+      "par_yield_2y_pct": "4.51"
+    },
+    {
+      "date": "2026-11-09",
+      "par_yield_10y_pct": "4.88",
+      "par_yield_2y_pct": "4.56"
+    },
+    {
+      "date": "2026-11-10",
+      "par_yield_10y_pct": "4.98",
+      "par_yield_2y_pct": "4.73"
+    },
+    {
+      "date": "2026-11-12",
+      "par_yield_10y_pct": "5.10",
+      "par_yield_2y_pct": "4.86"
+    },
+    {
+      "date": "2026-11-13",
+      "par_yield_10y_pct": "5.15",
+      "par_yield_2y_pct": "4.88"
+    },
+    {
+      "date": "2026-11-16",
+      "par_yield_10y_pct": "5.12",
+      "par_yield_2y_pct": "4.83"
+    },
+    {
+      "date": "2026-11-17",
+      "par_yield_10y_pct": "5.10",
+      "par_yield_2y_pct": "4.80"
+    },
+    {
+      "date": "2026-11-18",
+      "par_yield_10y_pct": "5.07",
+      "par_yield_2y_pct": "4.80"
+    },
+    {
+      "date": "2026-11-19",
+      "par_yield_10y_pct": "5.04",
+      "par_yield_2y_pct": "4.76"
+    },
+    {
+      "date": "2026-11-20",
+      "par_yield_10y_pct": "4.92",
+      "par_yield_2y_pct": "4.63"
+    },
+    {
+      "date": "2026-11-23",
+      "par_yield_10y_pct": "4.92",
+      "par_yield_2y_pct": "4.63"
+    },
+    {
+      "date": "2026-11-24",
+      "par_yield_10y_pct": "4.91",
+      "par_yield_2y_pct": "4.63"
+    },
+    {
+      "date": "2026-11-25",
+      "par_yield_10y_pct": "4.85",
+      "par_yield_2y_pct": "4.61"
+    },
+    {
+      "date": "2026-11-27",
+      "par_yield_10y_pct": "4.94",
+      "par_yield_2y_pct": "4.69"
+    },
+    {
+      "date": "2026-11-30",
+      "par_yield_10y_pct": "4.93",
+      "par_yield_2y_pct": "4.74"
+    },
+    {
+      "date": "2026-12-01",
+      "par_yield_10y_pct": "5.06",
+      "par_yield_2y_pct": "4.84"
+    },
+    {
+      "date": "2026-12-02",
+      "par_yield_10y_pct": "5.07",
+      "par_yield_2y_pct": "4.86"
+    },
+    {
+      "date": "2026-12-03",
+      "par_yield_10y_pct": "5.08",
+      "par_yield_2y_pct": "4.86"
+    },
+    {
+      "date": "2026-12-04",
+      "par_yield_10y_pct": "5.01",
+      "par_yield_2y_pct": "4.79"
+    },
+    {
+      "date": "2026-12-07",
+      "par_yield_10y_pct": "5.01",
+      "par_yield_2y_pct": "4.79"
+    },
+    {
+      "date": "2026-12-08",
+      "par_yield_10y_pct": "5.01",
+      "par_yield_2y_pct": "4.83"
+    }
+  ],
+  "schema": "official-us-treasury-daily-yield-subset-v2",
+  "training_eligible": false,
+  "unit": "PERCENT_PER_YEAR",
+  "values": "Treasury-published derived par yields, not transactions"
+}

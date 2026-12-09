@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The repository is private. Stable `main` is [fa5430b](https://github.com/navidalvand/DeepNull/commit/fa5430bfb423a051ac60951b7c69f6805200015b), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48232807397) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
+The code repository is public by owner direction; the application and owner-testing artifacts remain private. Stable `main` is [1d32a79](https://github.com/navidalvand/DeepNull/commit/1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20), promoted by fast-forward after [exact hosted checks](https://github.com/navidalvand/DeepNull/actions/runs/48236518131) passed real PostgreSQL 16, both fixture Docker profiles, authenticated scope isolation and security. GitHub verifies author and committer as the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -49,3 +49,5 @@ The private offline soak checker distinguishes a complete one-cycle smoke from t
 2026-12-09: exact hosted checks passed the synthetic database replay proof and private main advanced to `1487514`. The next source-health presentation fix passed independent local product tests. It does not enable actual source telemetry, collection, or financial publication.
 
 2026-12-09: exact hosted checks verified the source-health presentation fix and private main advanced to `fa5430b`. The local keyboard-focus fix visibly improves the section picker and refresh button in both themes, with real scoped browser checks. No live source or financial operation changed.
+
+2026-12-09: data acquisition now takes priority over fixture/UI work. The [public data samples](public-data/README.md) package official Treasury rates and Board release metadata. They are genuine auxiliary inputs, not executable Iranian-market labels. Core data remains unadmitted.

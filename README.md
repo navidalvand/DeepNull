@@ -6,7 +6,9 @@ CPU-first probabilistic intelligence and forecasting platform for the Iranian go
 
 The [V3 specification](docs/specifications/DeepNull_Master_Product_Engineering_Specification_v3.md) is authoritative; the [V2 roadmap](docs/specifications/DeepNull_Final_Engineering_Roadmap_v2.md) supplements it. See [task ledger](docs/task-ledger.md), [verification](docs/verification-report.md) and [blockers](docs/blockers.md). The [data card](docs/data-card.md), [feature dictionary](docs/feature-dictionary.md) and [model card](docs/model-card.md) distinguish verified fixture behavior from blocked authentic use.
 
-## Private development
+The public source repository also includes [verified public macro data samples](docs/public-data/README.md). They are auxiliary only and not loaded by the application. Neither upstream vendor snapshots nor private testing artifacts are published.
+
+## Local/private development
 
 Requirements: Python 3.12, uv, Docker Engine 28+ with Compose v2, and Make. Never expose the local API or dashboard directly to the internet.
 

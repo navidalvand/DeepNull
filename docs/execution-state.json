@@ -1,5 +1,5 @@
 {
-  "phase": "P08\u2013P10 integration of verified private fixture components; earlier data/model gates still blocked",
+  "phase": "P02 authentic data and source rights prioritized; P03 causality and G2\u2013G10 gated",
   "publication_mode": "COLLECT_ONLY",
   "local_branch": "dev",
   "remote_verified": true,
@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Push exact two-control F15 keyboard focus presentation fix after required checks and verify hosted. Then assess one actual disposable multi-component fixture recovery drill (DN-036), no production restoration.",
+  "next": "Run pinned dual-archive PriceDB chronology report, integrate independently reviewed DN-008 tooling, complete source-specific retention/ML and causal availability review; no authentic training yet.",
   "repository": "navidalvand/DeepNull",
-  "visibility": "private",
+  "visibility": "public",
   "default_branch": "main",
-  "ci": "Private main/dev/checkpoint fa5430b exact dev 48232807397 terminal green, separate main-trigger 48235183897 active. F15 signed browser and full native exact verification passed, hosted separate.",
-  "last_verified_push": "fa5430bfb423a051ac60951b7c69f6805200015b",
+  "ci": "F15 exact hosted 48236518131 terminal all green; public main advanced expected one parent, independently observed.",
+  "last_verified_push": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20",
   "last_integrated_test_commit": "4f0f6cca760b81e1d7f953dee3fdb7654db7f121",
   "test_count": 2886,
   "local_fixture_integration": "PASS",
@@ -196,23 +196,27 @@
     "F09 only dashboard: after worsening mocked payload showed unverifiable telemetry, card hides times, lag, health quota/error and labels together on invalid row; valid expired historical group still visible with current quota/error unknown. Refuse asset-filtered output on unfiltered view and incompatible rights before displaying identity/admission. Independent 372 valid dated + four no-telemetry API projections passed; exact signed native 2885/0 skips/95.41% five critical plus empty authentic TCP. No backend, rights, provider or runtime change.",
     "Owner author and committer fa5430b pushed nonforced to private dev/checkpoint and independently observed. Tree 1309d305735803f7ceb903f7419a58faeccb0aab equals clean exact local companion 66d8a51. Signed native 2885/95.41% at 938cfe5 and exact lock/Ruff/myPy/redacted history pass; hosted 48232807397 active, stable main unchanged. F09 UI safety only.",
     "Exact F09 fa5430b owner author/committer hosted 48232807397 all green on PG16 2885/95.41%, both Docker fixture profiles unchanged authentic and all security. Expected nonforce one-parent advance from 1487514 to private main independently observed; 48235183897 is separate.",
-    "F15 signed test and CSS only on two keyed controls: independent exact baseline found dark same-pixel native edge 2.002613:1. Candidate exact 4f0f6cc independent signed PG17.12 Chrome in both themes and widths verified trusted Tabs, a two-row edge 17.739717:1 light,18.083233:1 dark, and Highlight forced-colors control; separate signed mock browser verified widths/themes, pointer behavior and unchanged calls. Full native 2886/0 skips/95.41% all critical and actual empty authentic TCP; no full accessibility or live claim."
+    "F15 signed test and CSS only on two keyed controls: independent exact baseline found dark same-pixel native edge 2.002613:1. Candidate exact 4f0f6cc independent signed PG17.12 Chrome in both themes and widths verified trusted Tabs, a two-row edge 17.739717:1 light,18.083233:1 dark, and Highlight forced-colors control; separate signed mock browser verified widths/themes, pointer behavior and unchanged calls. Full native 2886/0 skips/95.41% all critical and actual empty authentic TCP; no full accessibility or live claim.",
+    "Owner author and committer 1d32a79 observed on private dev/checkpoint after expected parent fa5430b, tree 360a0d038d867f5aaeb01daefe85fef35d3351c0 equals clean exact local e8bc3e8; F15 exact signed native + independent Chrome and exact lock/Ruff/types/redacted history pass, hosted 48236518131 active. F09 stable both exact hosted and secondary all green.",
+    "Owner explicitly confirmed public code repository. Public reuse reviewed separately: official macro data examples only; no licensed-vendor raw rates, credentials, private owner-testing bundles or unreleased signals published. Runtime access and release scope remain private.",
+    "F15 exact hosted 48236518131 terminal green PG16 2886/95.41%, Docker fixture isolation/pinned evaluation and security. Owner author/committer; nonforce main update 1d32a79 from fa5430b independently observed.",
+    "Public macro samples from documented official sources: 828 daily US Treasury yield rows and 15 monetary-policy release metadata records. Retrieval/time receipts and hashes verified; both non-training auxiliary with no historic availability inference. No core prices admitted."
   ],
-  "local_checkpoint": "4f0f6cca760b81e1d7f953dee3fdb7654db7f121",
+  "local_checkpoint": "e8bc3e86763f11a0f9e56d1cdcb83fbbf4d1f885",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48232807397",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48236518131",
   "test_skips": 0,
   "combined_coverage_percent": 95.41,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
-  "latest_dev_ci_commit": "fa5430bfb423a051ac60951b7c69f6805200015b",
+  "latest_dev_ci_commit": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20",
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
-  "remote_main": "fa5430bfb423a051ac60951b7c69f6805200015b",
-  "remote_dev": "fa5430bfb423a051ac60951b7c69f6805200015b",
-  "last_progress_utc": "2026-12-09T05:29:44Z",
+  "remote_main": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20",
+  "remote_dev": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20",
+  "last_progress_utc": "2026-12-09T05:42:16Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -220,5 +224,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "fa5430bfb423a051ac60951b7c69f6805200015b"
+  "remote_checkpoint": "1d32a79b61b33fb6f8a60e375875ad6f2f8e1a20"
 }
