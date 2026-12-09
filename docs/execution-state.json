@@ -256,7 +256,7 @@
         "hosted_run_id": 48243081873
       }
     ],
-    "verification": "P09_0015_LOCKED_PG17_LOCAL_PASS",
+    "verification": "P09_0015_FULL_LOCAL_AND_P09_0016_FOCUSED_LOCAL_PASS",
     "deployment": "NOT_RELEASED",
     "fixture_soak": {
       "state": "INCOMPLETE_NO_END",
@@ -269,6 +269,13 @@
       "skipped": 0,
       "combined_coverage_pct": 95.4,
       "exit_code": 0
+    },
+    "receipt_boundary": {
+      "schema": "p09_0016",
+      "focused_passed": 77,
+      "skipped": 0,
+      "exit_code": 0,
+      "runtime_granted": false
     }
   }
 }
