@@ -81,6 +81,7 @@ _INTERVAL: Mapping[str, str] = {
     "PAIRED_DAY_BOOTSTRAP": "بازنمونه‌گیری جفت‌شده بر پایهٔ روز",
     "PAIRED_TIME_BLOCK_BOOTSTRAP": "بازنمونه‌گیری جفت‌شده در بلوک‌های زمانی",
 }
+_DIRECTION: Mapping[str, str] = {"UP": "افزایش", "FLAT": "خنثی", "DOWN": "کاهش"}
 
 
 class EvaluationWire(EvaluationPage):
@@ -375,6 +376,35 @@ def _report(report: CompletedReport) -> None:
                         f"کاهش {_ratio(recall.down)}",
                     ]
                 )
+            )
+        if metrics.class_precision is not None:
+            precision = metrics.class_precision
+            st.subheader("صحت پیش‌بینی به تفکیک کلاس")
+            st.markdown("از پیش‌بینی‌های هر کلاس، چه سهمی درست بوده است؟")
+            st.table(
+                {
+                    "کلاس": [_DIRECTION[key] for key in ("UP", "FLAT", "DOWN")],
+                    "صحت (Precision)": [
+                        _ratio(precision.up),
+                        _ratio(precision.flat),
+                        _ratio(precision.down),
+                    ],
+                }
+            )
+        if metrics.confusion_matrix is not None:
+            matrix = metrics.confusion_matrix
+            classes = [_DIRECTION[key] for key in matrix.class_order]
+            st.subheader("ماتریس خطا")
+            st.markdown(
+                "ردیف‌ها نتیجهٔ واقعی‌اند. ستون‌ها کلاس پیش‌بینی‌شده با بیشترین احتمالِ یکتا را نشان می‌دهند. "
+                "موارد تساوی در بیشترین احتمال در این جدول شمرده نمی‌شوند."
+            )
+            st.text(f"تعداد نمونه‌های ماتریس: {matrix.hard_scored:,}")
+            st.table(
+                {
+                    "نتیجهٔ واقعی": classes,
+                    **{label: [row[i] for row in matrix.counts] for i, label in enumerate(classes)},
+                }
             )
         if metrics.reliability:
             st.subheader("کالیبراسیون به تفکیک بازه")

@@ -1282,11 +1282,15 @@ def _evaluation_page(*items: CompletedReport, fixture: bool = True) -> dict[str,
 def test_evaluation_labels_scope_denominators_zero_and_missing_without_a_fake_chart(
     offline: Callable[..., Any],
 ) -> None:
+    legacy = _evaluation_page(_completed())
+    metrics = legacy["items"][0]["metrics"]
+    metrics.pop("class_precision", None)
+    metrics.pop("confusion_matrix", None)
     calls = offline(
         {
             _STATUS: _status(fixture=True),
             _MARKET: _market(fixture=True),
-            _EVAL: _evaluation_page(_completed()),
+            _EVAL: legacy,
         }
     )
     app = _select(_start(), "ارزیابی")
@@ -1301,6 +1305,102 @@ def test_evaluation_labels_scope_denominators_zero_and_missing_without_a_fake_ch
     assert calibration["نمونه"].tolist() == [0, 3]
     assert calibration["دقت ثبت‌شده"].tolist() == ["ثبت نشده", "50.00%"]
     assert "estimate = -0.2\ninterval = [-0.4, 0.1]" in _values(app, "code")
+    assert "صحت پیش‌بینی به تفکیک کلاس" not in _values(app, "subheader")
+    assert "ماتریس خطا" not in _values(app, "subheader")
+
+
+def _class_metrics_page(*, tied: bool = False) -> dict[str, Any]:
+    # One scored row lacks a unique argmax. UP is never predicted; FLAT receives
+    # one incorrect prediction, and DOWN one correct prediction. The all-tied
+    # case is measured too, but its decision matrix has empty support.
+    body = _evaluation_page(_completed())
+    empty = {"up": None, "flat": None, "down": None}
+    body["items"][0]["metrics"].update(
+        balanced_accuracy=None,
+        class_recall=empty if tied else {"up": 0.0, "flat": None, "down": 1.0},
+        class_precision=empty if tied else {"up": None, "flat": 0.0, "down": 1.0},
+        reliability=[
+            {
+                "lower": 0.0,
+                "upper": 1.0,
+                "count": 0 if tied else 2,
+                "mean_confidence": None if tied else 0.8,
+                "accuracy": None if tied else 0.5,
+            }
+        ],
+        confusion_matrix={
+            "class_order": ["UP", "FLAT", "DOWN"],
+            "counts": [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+            if tied
+            else [[0, 1, 0], [0, 0, 0], [0, 0, 1]],
+            "hard_scored": 0 if tied else 2,
+        },
+    )
+    return body
+
+
+def test_evaluation_displays_supplied_precision_and_actual_rows_predicted_columns(
+    offline: Callable[..., Any],
+) -> None:
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _EVAL: _class_metrics_page(),
+        }
+    )
+    app = _select(_start(), "ارزیابی")
+    assert not app.exception and not _chart_elements(app)
+    assert calls == [_STATUS, _MARKET, _STATUS, _EVAL]
+    headings = _values(app, "subheader")
+    assert "صحت پیش‌بینی به تفکیک کلاس" in headings and "ماتریس خطا" in headings
+    text = _values(app, "markdown")
+    assert any(
+        "ردیف‌ها نتیجهٔ واقعی‌اند" in line and "ستون‌ها کلاس پیش‌بینی‌شده" in line for line in text
+    )
+    assert any("موارد تساوی در بیشترین احتمال" in line for line in text)
+    assert "تعداد نمونه‌های ماتریس: 2" in _values(app, "text")
+    assert any("امتیازهای آزمایشی مصنوعی‌اند" in msg for msg in _values(app, "warning"))
+    counts, _, precision, matrix, _ = [table.value for table in app.table]
+    assert counts.set_index("شمارش").loc["امتیازدهی‌شده", "مقدار"] == 3
+    assert precision["کلاس"].tolist() == ["افزایش", "خنثی", "کاهش"]
+    assert precision["صحت (Precision)"].tolist() == ["ثبت نشده", "0.00%", "100.00%"]
+    assert matrix.columns.tolist() == ["نتیجهٔ واقعی", "افزایش", "خنثی", "کاهش"]
+    assert matrix["نتیجهٔ واقعی"].tolist() == ["افزایش", "خنثی", "کاهش"]
+    assert matrix[["افزایش", "خنثی", "کاهش"]].to_numpy().tolist() == [
+        [0, 1, 0],
+        [0, 0, 0],
+        [0, 0, 1],
+    ]
+
+
+def test_evaluation_measured_empty_hard_cohort_does_not_invent_precision(
+    offline: Callable[..., Any],
+) -> None:
+    offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _EVAL: _class_metrics_page(tied=True),
+        }
+    )
+    app = _select(_start(), "ارزیابی")
+    assert not app.exception and not _chart_elements(app)
+    assert "تعداد نمونه‌های ماتریس: 0" in _values(app, "text")
+    _, _, precision, matrix, _ = [table.value for table in app.table]
+    assert precision["صحت (Precision)"].tolist() == ["ثبت نشده"] * 3
+    assert matrix[["افزایش", "خنثی", "کاهش"]].to_numpy().tolist() == [[0, 0, 0]] * 3
+
+
+def test_evaluation_refuses_a_malformed_measured_class_order(
+    offline: Callable[..., Any],
+) -> None:
+    body = _class_metrics_page()
+    body["items"][0]["metrics"]["confusion_matrix"]["class_order"] = ["UP", "DOWN", "FLAT"]
+    offline({_STATUS: _status(fixture=True), _MARKET: _market(fixture=True), _EVAL: body})
+    app = _select(_start(), "ارزیابی")
+    assert not app.exception and not app.table and not _chart_elements(app)
+    assert any("گزارش‌های ارزیابی در دسترس نیستند" in msg for msg in _values(app, "warning"))
 
 
 def test_evaluation_empty_is_pending_and_wire_coverage_mismatch_shows_no_metrics(
