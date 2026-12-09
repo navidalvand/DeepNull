@@ -19,6 +19,7 @@ from sqlalchemy.exc import DBAPIError
 from deepnull import cli
 from deepnull.api.fixture_forecast_port import FixtureForecastReader
 from deepnull.api.main import create_app
+from deepnull.clock import utc_iso
 from deepnull.storage import is_api_ready, read_fixture_latest
 from deepnull.storage.forecast_invalidations import (
     FixtureInvalidationReason,
@@ -163,18 +164,26 @@ def _row_snapshots(conn: Connection, forecast_id: UUID) -> tuple[object, object]
     )
 
 
-def test_actual_fixture_cli_event_reaches_exact_api_detail_without_rewriting_history(
+def test_actual_fixture_event_reaches_exact_api_detail_without_rewriting_history(
     fixture_db: _Roles, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    target = fixture_db.owner.url
+    compose_alias = target.host == "db"
     with fixture_db.owner.begin() as conn:
+        if not compose_alias:
+            address, port = conn.exec_driver_sql(
+                "SELECT pg_catalog.host(pg_catalog.inet_server_addr()), pg_catalog.inet_server_port()"
+            ).one()
+            assert address in {"127.0.0.1", "::1"} and port == (target.port or 5432)
+            assert target.host in {address, "localhost"}
+            # Use exactly the peer reached by the harness, not a second resolution of localhost.
+            target = target.set(host=address, port=port)
         forecast = _forecast(conn, with_outcome=True)
         originals = _row_snapshots(conn, forecast)
     before_event = _clock(fixture_db.owner)
     monkeypatch.setenv("DEEPNULL_PROFILE", "test")
     monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "true")
-    monkeypatch.setenv(
-        "DEEPNULL_DATABASE_URL", fixture_db.owner.url.render_as_string(hide_password=False)
-    )
+    monkeypatch.setenv("DEEPNULL_DATABASE_URL", target.render_as_string(hide_password=False))
     args = [
         "fixtures",
         "invalidate",
@@ -184,21 +193,54 @@ def test_actual_fixture_cli_event_reaches_exact_api_detail_without_rewriting_his
         "DATA_STALE",
     ]
     assert cli.main(args) == 2
-    assert capsys.readouterr().out == ""
-    assert cli.main([*args, "--confirm"]) == 0
-    printed = capsys.readouterr()
-    assert not printed.err
-    event = json.loads(printed.out)
-    assert event == {
-        "status": "APPENDED",
-        "forecast_id": str(forecast),
-        "reason": "DATA_STALE",
-        "recorded_at": event["recorded_at"],
-    }
-    assert before_event < datetime.fromisoformat(event["recorded_at"])
-    assert cli.main([*args, "--confirm"]) == 0
-    repeated = json.loads(capsys.readouterr().out)
-    assert repeated == event | {"status": "ALREADY_PRESENT"}
+    unconfirmed = capsys.readouterr()
+    assert not unconfirmed.out and "and --confirm" in unconfirmed.err
+    if compose_alias:
+        # The disposable CI database is reached through its internal Compose alias.
+        # The product CLI must still refuse it, even with explicit confirmation.
+        assert cli.main([*args, "--confirm"]) == 2
+        refusal = capsys.readouterr()
+        assert not refusal.out and refusal.err == (
+            "deepnull: fixture invalidation requires explicit fixture mode "
+            "and a local dedicated migrator URL\n"
+        )
+        empty = read_fixture_forecast_detail(
+            fixture_db.api, forecast_id=forecast, cutoff=_clock(fixture_db.owner)
+        )
+        assert empty is not None and not empty.invalidations
+        with fixture_db.owner.connect() as conn:
+            assert _row_snapshots(conn, forecast) == originals
+
+        written = append_fixture_forecast_invalidation(
+            fixture_db.owner, forecast_id=forecast, reason=_REASON
+        )
+        replayed = append_fixture_forecast_invalidation(
+            fixture_db.owner, forecast_id=forecast, reason=_REASON
+        )
+        assert written.status == "APPENDED" and replayed.status == "ALREADY_PRESENT"
+        assert written.forecast_id == replayed.forecast_id == forecast
+        assert (
+            written.event_id == replayed.event_id and written.invalidation == replayed.invalidation
+        )
+        assert written.invalidation.reason is _REASON
+        recorded_at = utc_iso(written.invalidation.invalidated_at)
+    else:
+        assert cli.main([*args, "--confirm"]) == 0
+        printed = capsys.readouterr()
+        assert not printed.err
+        event = json.loads(printed.out)
+        recorded_at = event["recorded_at"]
+        assert event == {
+            "status": "APPENDED",
+            "forecast_id": str(forecast),
+            "reason": "DATA_STALE",
+            "recorded_at": recorded_at,
+        }
+        assert cli.main([*args, "--confirm"]) == 0
+        replayed_cli = capsys.readouterr()
+        assert not replayed_cli.err
+        assert json.loads(replayed_cli.out) == event | {"status": "ALREADY_PRESENT"}
+    assert before_event < datetime.fromisoformat(recorded_at)
 
     token = "fixture-invalidation-e2e-synthetic-reader"
     endpoint = f"/v1/forecasts/{forecast}"
@@ -225,10 +267,9 @@ def test_actual_fixture_cli_event_reaches_exact_api_detail_without_rewriting_his
         assert response.status_code == 200
     body = response.json()
     assert body["data_mode"] == "FIXTURE" and body["forecast"]["status"] == "NO_SIGNAL"
+    assert body["forecast"]["forecast_id"] == str(forecast)
     assert body["outcome"]["state"] == "UNRESOLVED"
-    assert body["invalidations"] == [
-        {"invalidated_at": event["recorded_at"], "reason": "DATA_STALE"}
-    ]
+    assert body["invalidations"] == [{"invalidated_at": recorded_at, "reason": "DATA_STALE"}]
     with fixture_db.owner.connect() as conn:
         assert _row_snapshots(conn, forecast) == originals
 
