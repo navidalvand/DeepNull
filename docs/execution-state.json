@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Before stable promotion or dev replacement, verify exact hosted 48197151277 for 0df54f8. Local 2,324-test fixture F08 candidate can advance checkpoint independently. Independent actual F08 browser acceptance and bounded F16 JSON evidence over the same operator/rights projection are underway. No authentic cohort, holdout, external or published mode change.",
+  "next": "Verify completed exact hosted 48197151277/0df54f8 before the next stable fast-forward and dev replacement. Preserve verified F08 checkpoint; actual viewport acceptance underway. Review independent bounded F16 JSON and optional fixture evaluation Compose integration. No real/provider/source/money operation or public visibility change.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main exact e1243c1 completed strict hosted 48196074777 with new Node24 pins. Owner-authored private dev and work/p03-verified 0df54f8 their own strict run 48197151277 in progress.",
-  "last_verified_push": "0df54f80cb204804c67345af89265306d7aa6932",
+  "ci": "Private main exact e1243c1 hosted-green at 48196074777. Private dev 0df54f8 strict 48197151277 ongoing; owner-authored verified F08 checkpoint b99eafd did not interrupt it.",
+  "last_verified_push": "b99eafdc0c5e2e5d9a4d7b2828344a4dd9f6519d",
   "last_integrated_test_commit": "f47ff7f3158322d05623577e6c7a76ef7f8803a9",
   "test_count": 2324,
   "local_fixture_integration": "PASS",
@@ -121,7 +121,8 @@
     "Independent F08 recorded class precision and confusion matrix API and Persian view under development and external-to-author native fixture verification; no authentic evaluation change.",
     "Private main exact e1243c1 hosted success and main fast-forward observed; user received updated fixture walkthrough and contrast/proof CLI. Private dev/checkpoint 0df54f8 observed under navidalvand after exact 2291-source proof and static/secret scans; strict 48197151277 started.",
     "F08 current measured fixture-only API and UI integrated. Actual independent PG17 mode-isolated native locked benchmark\u2192pinned report\u2192authenticated API confirms six matrices, precision and recall, prior ties, exact nulls and wrong-cohort rejection. 58 AppTests prove Persian table rendering with the intended DTO; full combined native suite underway.",
-    "Fresh unmigrated signed native PG17.12 F08 integrated exact f47ff7f: 2,324 pass, no skips, 92.43% combined and five critical line gates. Check suite established the schema in normal test order, including all 10 source-disable cases; separate authentic-role TCP remained empty. No live source change or model claims."
+    "Fresh unmigrated signed native PG17.12 F08 integrated exact f47ff7f: 2,324 pass, no skips, 92.43% combined and five critical line gates. Check suite established the schema in normal test order, including all 10 source-disable cases; separate authentic-role TCP remained empty. No live source change or model claims.",
+    "Observed exact owner-attributed private work/p03-verified b99eafd on GitHub (2,324-test runtime and exact static/secret scans), dev 0df54f8 and main e1243c1 stayed unchanged."
   ],
   "local_checkpoint": "f47ff7f3158322d05623577e6c7a76ef7f8803a9",
   "checkpoint_branch": "work/p03-verified",
@@ -137,7 +138,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "e1243c1b723105a7fd6d2f9640c2e341660fa08b",
   "remote_dev": "0df54f80cb204804c67345af89265306d7aa6932",
-  "last_progress_utc": "2026-12-09T00:38:04Z",
+  "last_progress_utc": "2026-12-09T00:39:09Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -145,5 +146,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "0df54f80cb204804c67345af89265306d7aa6932"
+  "remote_checkpoint": "b99eafdc0c5e2e5d9a4d7b2828344a4dd9f6519d"
 }
