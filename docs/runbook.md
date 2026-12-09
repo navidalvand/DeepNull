@@ -116,3 +116,14 @@ uv run --locked python tools/load_fixture_history_export.py \
 ```
 
 The protected preflight checks fixture profile, known scope, anonymous/reader CSV denial and exact operator response. This separate workload alternates bounded archive and export requests; malformed responses or provenance mismatch stop the run and must not pass even in the final slot. A smoke, halted/short run or unmeasured timeout is not a full pass. A pass here claims only this history/export fixture subset, not authentic API/forecast latency or a deployment SLO.
+
+## Disable one existing source (private operator only)
+
+On a protected operator host with the current schema, set the dedicated migrator connection in `DEEPNULL_SOURCE_OPS_DATABASE_URL` using the host's approved secret configuration. There is no fallback to another service's connection. Never place credentials in the command, logs or chat. Confirm the exact source ID and current configuration version before disabling that source. Use a short incident identifier, not private notes.
+
+```sh
+uv run --offline --no-sync deepnull ops disable-source --source source-id \
+  --expect-config-version EXACT_CURRENT_VERSION --reason INCIDENT_ID --confirm
+```
+
+`DISABLED` records a private audit-event hash and revokes that source's live admission epoch in the same transaction. An exact repeated request returns `ALREADY_DISABLED` without recording a second change. If the configuration version changed or the outcome is uncertain, verify current state and the audit before retrying. The command cannot admit or re-enable a source, start collection, change a model, or publish forecasts. The existing migrator still owns its schema; this is a scoped command, not a new restricted SQL role. Verified only on disposable databases.
