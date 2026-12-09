@@ -27,3 +27,9 @@ The tool is offline, bounded and metadata-only; it never grants admission or der
 ## Remaining action
 
 Confirm source-specific rights, instrument/calendar/availability evidence; then compare aligned domestic gold and independently observed free USD against valid bar-close XAU context. Do not treat any retrospective inspected period as untouched holdout. Continue independent runtime work in a separate branch. No gate changed. No claim of independent reviewer signoff or production readiness.
+
+## Independent exact-archive and image-input follow-up
+
+The published H1 bytes were obtained through the GitHub connector after two bounded HTTPS requests timed out. The exact branch Python audit successfully processed 2,205,968 bytes at 06:12:51Z under locked CPython 3.12.16: 33,991 unique H1 rows, 2021-01-03T23:00:00Z to 2026-10-01T14:00:00Z, publisher SHA-256 `50e80d0cc3639cfb2e7170d887d8529d39bfadb15f0c86b7c03441748a29ac1c`. It found 1,484 gaps over one hour and 16,329 intervening absent calendar hours (not a trading-session outage count). The file has 29,987 zero-spread rows; no spread-based liquidity inference. No raw file retained; zero eligible training rows and unknown historical availability.
+
+[Initial hosted check](https://github.com/navidalvand/DeepNull/actions/runs/48240091382/job/148084755206) stopped before tests: the checks-only image copied the tests but omitted their audit module. The follow-up copies that exact module only into the checks stage, leaving the deployed images and explicit allowlist intact. Reproduced the checks-stage layout locally and ran all 10 targeted tests on the locked interpreter; the hosted full Docker rerun is a separate check.
