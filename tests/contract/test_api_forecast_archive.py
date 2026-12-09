@@ -89,6 +89,7 @@ class FakePort:
     rows: tuple[ForecastReadRecord, ...] = ()
     unfiltered: bool = False
     calls: list[ArchiveRead | UUID] = field(default_factory=list)
+    detail_cutoffs: list[datetime] = field(default_factory=list)
 
     def list_forecasts(self, request: ArchiveRead, /) -> tuple[ForecastReadRecord, ...]:
         self.calls.append(request)
@@ -118,8 +119,10 @@ class FakePort:
         *,
         data_mode: DataMode,
         visible_cohorts: tuple[VisibleCohort, ...],
+        cutoff: datetime,
     ) -> ForecastReadRecord | None:
         self.calls.append(forecast_id)
+        self.detail_cutoffs.append(cutoff)
         return next(
             (
                 r
@@ -284,6 +287,7 @@ def test_approved_read_filters_include_separate_actual_outcomes() -> None:
     assert page.status_code == detail.status_code == other.status_code == 200
     assert other.json()["items"] == []
     assert port.calls[0].visible_cohorts == ("PUBLISHED", "RESEARCH")
+    assert port.detail_cutoffs == [NOW] and port.detail_cutoffs[0].tzinfo is UTC
     assert page.json()["items"][0] == detail.json()["forecast"]
     payload = detail.json()
     assert (

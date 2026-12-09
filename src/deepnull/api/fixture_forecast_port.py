@@ -1,5 +1,6 @@
 """Compose only the physically isolated fixture ledger into private archive reads."""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import cast
 from uuid import UUID
@@ -9,11 +10,13 @@ from sqlalchemy import Engine
 from deepnull.api.forecast_history import (
     ArchivedOutcome,
     ArchiveForecast,
+    ArchiveInvalidation,
     ArchiveRead,
     ForecastReadRecord,
     VisibleCohort,
 )
 from deepnull.api.schemas import DataMode
+from deepnull.clock import as_utc
 from deepnull.config import Grid
 from deepnull.domain.forecast import ForecastStatus, Reason
 from deepnull.storage.forecast_ledger import FixtureForecastRow, read_fixture_forecast_ledger
@@ -98,10 +101,75 @@ class FixtureForecastReader:
         *,
         data_mode: DataMode,
         visible_cohorts: tuple[VisibleCohort, ...],
+        cutoff: datetime,
     ) -> ForecastReadRecord | None:
         if data_mode != "FIXTURE" or visible_cohorts != ("FIXTURE",):
             return None
-        rows = read_fixture_forecast_ledger(
-            self._engine, forecast_id=forecast_id, finalized_only=True, limit=1
+        from deepnull.storage.forecast_invalidations import (
+            FixtureForecastDetail,
+            FixtureInvalidationReason,
+            FixtureInvalidationRow,
+            read_fixture_forecast_detail,
         )
-        return _archived(rows[0]) if rows else None
+
+        cutoff = as_utc(cutoff)
+        detail = read_fixture_forecast_detail(self._engine, forecast_id=forecast_id, cutoff=cutoff)
+        if detail is None:
+            return None
+        if (
+            not isinstance(detail, FixtureForecastDetail)
+            or not isinstance(detail.forecast, FixtureForecastRow)
+            or type(detail.invalidations) is not tuple
+            or len(detail.invalidations) > len(FixtureInvalidationReason)
+        ):
+            raise ValueError("Invalid fixture forecast detail")
+        raw = detail.forecast
+        if (
+            raw.forecast_id != forecast_id
+            or raw.asset_id != "GOLD_18K_IRR_PER_GRAM"
+            or raw.slot_state != "FINAL"
+            or raw.outcome_status not in {"PENDING", "UNRESOLVED", "RESOLVED"}
+            or (
+                raw.outcome_status == "PENDING"
+                and (raw.outcome_revision is not None or raw.resolved_at is not None)
+            )
+        ):
+            raise ValueError("Fixture forecast detail is outside the requested record")
+        record = _archived(raw)
+        issued_at = record.forecast.issued_at
+        if issued_at > cutoff or (
+            record.outcome is not None and record.outcome.resolved_at > cutoff
+        ):
+            raise ValueError("Fixture forecast detail is outside the requested cutoff")
+        invalidations: list[ArchiveInvalidation] = []
+        previous: tuple[datetime, str] | None = None
+        reasons: set[FixtureInvalidationReason] = set()
+        for event in detail.invalidations:
+            if not isinstance(event, FixtureInvalidationRow) or not isinstance(
+                event.reason, FixtureInvalidationReason
+            ):
+                raise ValueError("Invalid fixture forecast invalidation")
+            stamp = as_utc(event.invalidated_at)
+            key = (stamp, event.reason.value)
+            if (
+                not issued_at < stamp <= cutoff
+                or event.reason in reasons
+                or (previous is not None and key <= previous)
+            ):
+                raise ValueError("Fixture invalidation is outside the requested cutoff or order")
+            invalidations.append(
+                ArchiveInvalidation.model_validate(
+                    {
+                        "invalidated_at": stamp,
+                        "reason": event.reason.value,
+                    }
+                )
+            )
+            reasons.add(event.reason)
+            previous = key
+        return ForecastReadRecord(
+            cohort="FIXTURE",
+            forecast=record.forecast,
+            outcome=record.outcome,
+            invalidations=tuple(invalidations),
+        )

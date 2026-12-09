@@ -1,5 +1,6 @@
 """Native PostgreSQL tests for the physical fixture-only forecast event ledger."""
 
+import json
 import os
 import re
 from collections.abc import Iterator
@@ -11,9 +12,14 @@ from threading import Barrier
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, make_url, text
 from sqlalchemy.exc import DBAPIError
 
+from deepnull import cli
+from deepnull.api.fixture_forecast_port import FixtureForecastReader
+from deepnull.api.main import create_app
+from deepnull.storage import is_api_ready
 from deepnull.storage.forecast_invalidations import (
     FixtureInvalidationReason,
     FixtureInvalidationRow,
@@ -155,6 +161,68 @@ def _row_snapshots(conn: Connection, forecast_id: UUID) -> tuple[object, object]
             {"forecast": forecast_id},
         ).scalar_one_or_none(),
     )
+
+
+def test_actual_fixture_cli_event_reaches_exact_api_detail_without_rewriting_history(
+    fixture_db: _Roles, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with fixture_db.owner.begin() as conn:
+        forecast = _forecast(conn, with_outcome=True)
+        originals = _row_snapshots(conn, forecast)
+    before_event = _clock(fixture_db.owner)
+    monkeypatch.setenv("DEEPNULL_PROFILE", "test")
+    monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "true")
+    monkeypatch.setenv(
+        "DEEPNULL_DATABASE_URL", fixture_db.owner.url.render_as_string(hide_password=False)
+    )
+    args = [
+        "fixtures",
+        "invalidate",
+        "--forecast",
+        str(forecast),
+        "--reason",
+        "DATA_STALE",
+    ]
+    assert cli.main(args) == 2
+    assert capsys.readouterr().out == ""
+    assert cli.main([*args, "--confirm"]) == 0
+    printed = capsys.readouterr()
+    assert not printed.err
+    event = json.loads(printed.out)
+    assert event == {
+        "status": "APPENDED",
+        "forecast_id": str(forecast),
+        "reason": "DATA_STALE",
+        "recorded_at": event["recorded_at"],
+    }
+    assert before_event < datetime.fromisoformat(event["recorded_at"])
+    assert cli.main([*args, "--confirm"]) == 0
+    repeated = json.loads(capsys.readouterr().out)
+    assert repeated == event | {"status": "ALREADY_PRESENT"}
+
+    token = "fixture-invalidation-e2e-synthetic-reader"
+    endpoint = f"/v1/forecasts/{forecast}"
+    now = _clock(fixture_db.owner)
+    with TestClient(
+        create_app(
+            ready=lambda: is_api_ready(fixture_db.api, fixture_mode=True),
+            read_token=token,
+            fixture_mode=True,
+            forecast_reader=FixtureForecastReader(fixture_db.api),
+            clock=lambda: now,
+        )
+    ) as client:
+        assert client.get(endpoint).status_code == 401
+        response = client.get(endpoint, headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 200
+    body = response.json()
+    assert body["data_mode"] == "FIXTURE" and body["forecast"]["status"] == "NO_SIGNAL"
+    assert body["outcome"]["state"] == "UNRESOLVED"
+    assert body["invalidations"] == [
+        {"invalidated_at": event["recorded_at"], "reason": "DATA_STALE"}
+    ]
+    with fixture_db.owner.connect() as conn:
+        assert _row_snapshots(conn, forecast) == originals
 
 
 def test_append_and_read_exact_bounded_event_set_preserve_forecast_and_outcome(

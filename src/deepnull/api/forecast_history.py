@@ -301,6 +301,7 @@ class ForecastReadPort(Protocol):
         *,
         data_mode: DataMode,
         visible_cohorts: tuple[VisibleCohort, ...],
+        cutoff: datetime,
     ) -> ForecastReadRecord | None: ...
 
 
@@ -440,7 +441,10 @@ def forecast_details(
     if port is None:
         return None
     visible = _visible_cohorts(data_mode)
-    candidate = port.get_forecast(forecast_id, data_mode=data_mode, visible_cohorts=visible)
+    cutoff = as_utc(cutoff)
+    candidate = port.get_forecast(
+        forecast_id, data_mode=data_mode, visible_cohorts=visible, cutoff=cutoff
+    )
     if candidate is None:
         return None
     if not isinstance(candidate, ForecastReadRecord):

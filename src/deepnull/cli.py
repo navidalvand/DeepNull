@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Never, cast
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import httpx
 from sqlalchemy.exc import SQLAlchemyError
@@ -47,6 +48,19 @@ _SOURCE_OPS_INCIDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}")
 _SOURCE_OPS_REFUSED: Final = (
     "source disable not verified; check private audit state before retrying"
 )
+_FIXTURE_INVALIDATION_REASONS: Final = (
+    "SOURCE_CONFLICT",
+    "DATA_STALE",
+    "MODE_CHANGED",
+    "MODEL_REVOKED",
+)
+_FIXTURE_INVALIDATION_DB = re.compile(r"deepnull_(?:fixture|test(?:_[a-z0-9_]+)?)")
+_FIXTURE_INVALIDATION_CONFIG: Final = (
+    "fixture invalidation requires explicit fixture mode and a local dedicated migrator URL"
+)
+_FIXTURE_INVALIDATION_REFUSED: Final = (
+    "fixture invalidation not verified; check fixture history before retrying"
+)
 
 
 class _SourceDisableArgumentParser(argparse.ArgumentParser):
@@ -56,6 +70,14 @@ class _SourceDisableArgumentParser(argparse.ArgumentParser):
         self.exit(
             2,
             "deepnull: invalid source disable arguments; see 'deepnull ops disable-source --help'\n",
+        )
+
+
+class _FixtureInvalidateArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> Never:
+        self.exit(
+            2,
+            "deepnull: invalid fixture invalidate arguments; see 'deepnull fixtures invalidate --help'\n",
         )
 
 
@@ -128,6 +150,102 @@ def _fixture_archive_demo() -> int:
         raise ConfigError("archive demo requires the migrated synthetic fixture database") from None
     finally:
         engine.dispose()
+    return 0
+
+
+def _fixture_invalidate(opts: argparse.Namespace) -> int:
+    invalid = (
+        "fixture invalidation requires one canonical forecast UUID, a reason code and --confirm"
+    )
+    if opts.confirm != 1 or len(opts.forecast) != 1 or len(opts.reason) != 1:
+        raise ConfigError(invalid)
+    raw_id = opts.forecast[0]
+    if len(raw_id) != 36:
+        raise ConfigError(invalid)
+    try:
+        forecast_id = UUID(raw_id)
+    except ValueError:
+        raise ConfigError(invalid) from None
+    if forecast_id.int == 0 or str(forecast_id) != raw_id:
+        raise ConfigError(invalid)
+
+    deployment = load_deployment(os.environ)
+    if not deployment.fixture_mode or deployment.database_url is None:
+        raise ConfigError(_FIXTURE_INVALIDATION_CONFIG)
+    dsn = deployment.database_url.get_secret_value()
+    # libpq can otherwise take a host address or service from the ambient env
+    # even when the URL presents an explicitly local hostname.
+    if (
+        not 1 <= len(dsn) <= 4096
+        or any(c.isspace() or not c.isprintable() for c in dsn)
+        or any(name in os.environ for name in ("PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE"))
+    ):
+        raise ConfigError(_FIXTURE_INVALIDATION_CONFIG)
+
+    from sqlalchemy import make_url
+
+    from deepnull.clock import utc_iso
+    from deepnull.storage import make_engine
+    from deepnull.storage.forecast_ledger import FixtureLedgerError
+
+    try:
+        url = make_url(dsn)
+    except (SQLAlchemyError, ValueError):
+        raise ConfigError(_FIXTURE_INVALIDATION_CONFIG) from None
+    database = url.database or ""
+    if (
+        url.drivername not in {"postgresql", "postgresql+psycopg"}
+        or url.host not in {"localhost", "127.0.0.1", "::1", "db"}
+        or url.username != "deepnull_migrate"
+        or url.query
+        or (url.port is not None and not 1 <= url.port <= 65535)
+        or len(database) > 63
+        or _FIXTURE_INVALIDATION_DB.fullmatch(database) is None
+    ):
+        raise ConfigError(_FIXTURE_INVALIDATION_CONFIG)
+    url = url.set(host="127.0.0.1" if url.host == "localhost" else url.host, port=url.port or 5432)
+
+    try:
+        from deepnull.storage.forecast_invalidations import (
+            FixtureInvalidationReason,
+            FixtureInvalidationRow,
+            FixtureInvalidationWrite,
+            append_fixture_forecast_invalidation,
+        )
+    except ImportError:
+        raise ConfigError("fixture invalidation is unavailable in this build") from None
+
+    try:
+        reason = FixtureInvalidationReason(opts.reason[0])
+        engine = make_engine(url, dedicated=True)
+        try:
+            result = append_fixture_forecast_invalidation(
+                engine, forecast_id=forecast_id, reason=reason
+            )
+        finally:
+            engine.dispose()
+        if (
+            not isinstance(result, FixtureInvalidationWrite)
+            or result.forecast_id != forecast_id
+            or not isinstance(result.invalidation, FixtureInvalidationRow)
+            or result.invalidation.reason is not reason
+            or result.status not in {"APPENDED", "ALREADY_PRESENT"}
+        ):
+            raise FixtureLedgerError(_FIXTURE_INVALIDATION_REFUSED)
+        recorded_at = utc_iso(result.invalidation.invalidated_at)
+    except (FixtureLedgerError, SQLAlchemyError, ValueError):
+        raise ConfigError(_FIXTURE_INVALIDATION_REFUSED) from None
+    print(
+        json.dumps(
+            {
+                "status": result.status,
+                "forecast_id": str(forecast_id),
+                "reason": reason.value,
+                "recorded_at": recorded_at,
+            },
+            sort_keys=True,
+        )
+    )
     return 0
 
 
@@ -802,11 +920,11 @@ def _replay_fixture_cli(opts: argparse.Namespace) -> int:
 
 def main(args: list[str] | None = None) -> int:
     argv = sys.argv[1:] if args is None else args
-    parser_type = (
-        _SourceDisableArgumentParser
-        if argv[:2] == ["ops", "disable-source"]
-        else argparse.ArgumentParser
-    )
+    parser_type: type[argparse.ArgumentParser] = argparse.ArgumentParser
+    if argv[:2] == ["ops", "disable-source"]:
+        parser_type = _SourceDisableArgumentParser
+    elif argv[:2] == ["fixtures", "invalidate"]:
+        parser_type = _FixtureInvalidateArgumentParser
     # parse_args() reports unknown leftovers on the root parser even when
     # their subcommand was recognized, so redact there and in its subparsers.
     parser = parser_type(prog="deepnull", description="DeepNull private research runtime")
@@ -821,6 +939,14 @@ def main(args: list[str] | None = None) -> int:
     fixture_commands = fixture.add_subparsers(dest="fixture_command", required=True)
     fixture_commands.add_parser("ingest")
     fixture_commands.add_parser("archive-demo", help="seed three expressly synthetic past outcomes")
+    invalidate = fixture_commands.add_parser(
+        "invalidate", help="append one reason to a historical fixture forecast", allow_abbrev=False
+    )
+    invalidate.add_argument("--forecast", required=True, action="append", help="exact fixture UUID")
+    invalidate.add_argument(
+        "--reason", required=True, action="append", choices=_FIXTURE_INVALIDATION_REASONS
+    )
+    invalidate.add_argument("--confirm", action="count", help="explicit operator confirmation")
     sources = commands.add_parser("sources", help="inspect market-source admission")
     probe = sources.add_subparsers(dest="source_command", required=True).add_parser(
         "probe", help="report bounded, pinned source-validation evidence without network access"
@@ -969,6 +1095,8 @@ def main(args: list[str] | None = None) -> int:
             return _fixture_ingest()
         if opts.command == "fixtures" and opts.fixture_command == "archive-demo":
             return _fixture_archive_demo()
+        if opts.command == "fixtures" and opts.fixture_command == "invalidate":
+            return _fixture_invalidate(opts)
         if opts.command == "sources" and opts.source_command == "probe":
             load_config(opts.config)
             catalog = load_catalog(opts.registry)
