@@ -25,3 +25,5 @@ The [private acceptance walkthrough](fixture-acceptance.md) and [fixture model c
 The historical synthetic coverage auditor explicitly separates pre-maturity from missing final evidence after maturity. Exact `1b7368d` passed 2,231 local tests (92.36% combined), including the signed native database and separate empty authentic API smoke. Exposing this calculation as an explicit offline fixture-only command is the next independent slice.
 
 2026-12-09 01:21Z: private stable `36d81fd` passed its exact hosted checks. The next F07 fixture audit candidate passed 2,434 native checks and an actual paired TCP/mobile browser rehearsal without changing recorded decisions or outcomes. Hosted F07 checks, full keyboard evidence and owner-testing release remain open; `COLLECT_ONLY` is unchanged.
+
+2026-12-09 01:35Z: forecast audit history is on private main `47c0b39` after exact hosted success. The next package and local Docker-boundary checkpoint passed 2,487 fresh native tests and the exact package reproduced byte for byte. The new hosted Docker check and separate 24-hour soak evidence remain open. No release tag or live forecast.
