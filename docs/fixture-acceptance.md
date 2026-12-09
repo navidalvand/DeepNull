@@ -19,6 +19,7 @@ Open the Persian dashboard on the same host at `http://127.0.0.1:18501`. Its rea
 - The first view labels data as synthetic and shows exactly one primary gold price with its time, units and source; no forecast is active. Use the IRR/toman toggle and check that switching units changes the same gold quote by exactly a factor of ten.
 - Navigate by keyboard at a narrow screen size. Check that the selected panel and fixture notice remain visible and the chart does not convert unavailable periods into observations.
 - In forecast history, use the historical **UTC** range `2000-01-01T00:00:00Z` to `2000-01-01T06:00:00Z` (exclusive end). Three deliberately old examples distinguish `PENDING`, `UNRESOLVED` and `RESOLVED`. None has a trading direction. A latest-slot query must not display an old archive record as active.
+- In **اخبار**, turn on **نمایش خبرهای قدیمی آزمایشی** to see three dated, labeled synthetic news cards from January 2–3, 2025. The ordinary recent fixture view remains empty. No publisher link, real news feed or forecast is implied.
 - To test the owner-only CSV projection, follow [the protected export steps](runbook.md#operator-csv-in-the-isolated-fixture-preview). The fixture operator can see the exact bounded synthetic export; a fixture reader or anonymous request cannot. Never place either token in a URL, shell argument, screenshot, or chat.
 
 ## Check the offline synthetic dataset
