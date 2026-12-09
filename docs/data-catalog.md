@@ -43,3 +43,5 @@ uv run --locked deepnull data audit > artifacts/reports/source-audit.json
 ```
 
 This checks registry policy/configuration, not feed reachability or genuine historical coverage. The 2026-12-08 exact run showed all three required assets not admitted, no point-in-time dataset, no network attempted, and `COLLECT_ONLY`. The output is stored in the checkout's ignored artifact directory, not mixed with raw provider records or checked into public history.
+
+The separate offline `uv run --offline --no-sync deepnull data audit-fixture` evaluates the deterministic synthetic training recipe at a fixed historical check time. It reports exact quote co-coverage (all required quotes divided by declared open cutoffs), matched labels and a predetermined nominal nonoverlap subset. It does not read the authentic source registry or alter its outcome.

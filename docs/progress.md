@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [b3019f4](https://github.com/navidalvand/DeepNull/commit/b3019f49b42ef4edb8d9d2d203b1b5e33a89a4eb), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48186102510) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
+The private GitHub repository is `navidalvand/DeepNull`. The current stable `main` is [5fe5948](https://github.com/navidalvand/DeepNull/commit/5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48193969712) passed real PostgreSQL 16, Docker, dependency advisories, secret history and the four-image scan. New commits are attributed by GitHub to the owner.
 
 ## P02 source safety and P03/P04 fixture work
 

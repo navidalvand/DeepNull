@@ -21,6 +21,16 @@ Open the Persian dashboard on the same host at `http://127.0.0.1:18501`. Its rea
 - In forecast history, use the historical **UTC** range `2000-01-01T00:00:00Z` to `2000-01-01T06:00:00Z` (exclusive end). Three deliberately old examples distinguish `PENDING`, `UNRESOLVED` and `RESOLVED`. None has a trading direction. A latest-slot query must not display an old archive record as active.
 - To test the owner-only CSV projection, follow [the protected export steps](runbook.md#operator-csv-in-the-isolated-fixture-preview). The fixture operator can see the exact bounded synthetic export; a fixture reader or anonymous request cannot. Never place either token in a URL, shell argument, screenshot, or chat.
 
+## Check the offline synthetic dataset
+
+After `make bootstrap`, the following does not require the database, running apps, network, or a token:
+
+```sh
+uv run --offline --no-sync deepnull data audit-fixture
+```
+
+Expect `data_mode=FIXTURE`, three eligible quotes at all 104 declared cutoffs, and 40 resolved labels in the nominal nonoverlapping subset. These counts validate the synthetic fixture recipe only; they do not establish independent samples or real-market coverage. The separate `deepnull data audit` checks the authentic source configuration.
+
 ## Minimal authenticated API example
 
 Set `DEEPNULL_READ_TOKEN` privately for the **fixture reader**, not the operator or authentic deployment. The following prints only the three outcome-state strings; it does not display a URL with credentials, save a token, export data or issue a forecast.
