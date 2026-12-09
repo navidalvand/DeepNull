@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Verify Markdown formatting and rerun combined signed native PG17 and fixture/API proofs on the corrected private descendant. Then submit exact corrected dev and checkpoint while keeping main unchanged until hosted passes. Isolated causal fixture end-to-end guard correction and nonadmitted news/FX preview work continue; no real collection or publication.",
+  "next": "Recheck hosted d761aea exact before stable promotion or dev replacement. Locally compose and verify only independently reviewed synthetic lifecycle/test-DB guard, near-duplicate provenance corrections and offline nonadmitted NerkhAra preview. Keep 24h fixture run separate. No authentic capture/production publication, and no repeated restore or history experiments.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main still exact hosted-green 12a3b6f (48190656058). Exact de5c13e dev 48191841261 failed before integration because one new Markdown Python fence was not Ruff-formatted. Corrected docs-only with no production or scope change. New exact local suite/hosted check required.",
-  "last_verified_push": "de5c13ecc7f0f4597924d72d799cd8616c50330c",
+  "ci": "Private main exact hosted-green 12a3b6f. Corrected owner-authored dev and checkpoint d761aea confirmed; its own strict run 48192480235 started. Exact corrected static quality + redacted scan pass; runtime source is exact unchanged 2096-test local 296704f. Older de5c13e hosted failed on Markdown formatting before any test, never promoted.",
+  "last_verified_push": "d761aea00da021c45a3506e1a9fb21d76b7c96fe",
   "last_integrated_test_commit": "296704f756acb64040413d92bfad737d59c1fa24",
   "test_count": 2096,
   "local_fixture_integration": "PASS",
@@ -100,7 +100,7 @@
   ],
   "local_checkpoint": "296704f756acb64040413d92bfad737d59c1fa24",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48191841261",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48192480235",
   "test_skips": 0,
   "combined_coverage_percent": 91.99,
   "auth_ingest_guard_local": "PASS",
@@ -111,8 +111,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "12a3b6f4ae4fb851ee55d74445299edd83e7e7d5",
-  "remote_dev": "de5c13ecc7f0f4597924d72d799cd8616c50330c",
-  "last_progress_utc": "2026-12-09T00:02:54Z",
+  "remote_dev": "d761aea00da021c45a3506e1a9fb21d76b7c96fe",
+  "last_progress_utc": "2026-12-09T00:03:54Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -120,5 +120,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "de5c13ecc7f0f4597924d72d799cd8616c50330c"
+  "remote_checkpoint": "d761aea00da021c45a3506e1a9fb21d76b7c96fe"
 }

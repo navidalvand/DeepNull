@@ -2,6 +2,8 @@
 
 ## Startup and checks
 
+Run `make check-static` on the exact candidate before pushing, including documentation-only changes: Ruff checks Python fenced examples in Markdown. Record a hosted preflight failure separately from the tests that did not run.
+
 Use a private working checkout. Follow [README](../README.md) to create a generated local `.env` and start the collect-only or dedicated fixture Compose project. Keep the fixture port, volumes and DB separate. Never run the test harness against an actual deployment database. The health endpoint verifies process availability and reader role/schema attestation; it does not certify fresh or lawful market data.
 
 - API returns **503** when role, schema, mode or connectivity is unqualified. Check migration status, intended database, read credentials and exact profile without printing DSNs or exposing ports.
