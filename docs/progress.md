@@ -51,3 +51,5 @@ The private offline soak checker distinguishes a complete one-cycle smoke from t
 2026-12-09: exact hosted checks verified the source-health presentation fix and private main advanced to `fa5430b`. The local keyboard-focus fix visibly improves the section picker and refresh button in both themes, with real scoped browser checks. No live source or financial operation changed.
 
 2026-12-09: data acquisition now takes priority over fixture/UI work. The [public data samples](public-data/README.md) package official Treasury rates and Board release metadata. They are genuine auxiliary inputs, not executable Iranian-market labels. Core data remains unadmitted.
+
+2026-12-09: independently audited current main/dev and both drafts. Added guarded Navasan day-pair audit, four disabled typed source entries and a GDELT v2 manifest diagnostic, plus authentic 8-file GAL language/coverage evidence. See [source admission checkpoint](research/source-admission-20261209.md). PR #1 should remain unmerged; its conflicts regress canonical causal boundaries. PR #2 owns separate XAU/Nabz code. No authentic market data admission or runtime activation.

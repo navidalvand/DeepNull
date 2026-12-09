@@ -10,7 +10,7 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Never, cast
 from urllib.parse import urlsplit
@@ -1008,6 +1008,11 @@ def main(args: list[str] | None = None) -> int:
     data_commands.add_parser(
         "audit-fixture", help="audit the built-in synthetic coverage ledger offline without writes"
     )
+    navasan = data_commands.add_parser(
+        "audit-navasan", help="inspect hash-pinned local Navasan day pairs without ingestion"
+    )
+    navasan.add_argument("--directory", type=Path, required=True, help="private input directory")
+    navasan.add_argument("--manifest-sha256", required=True, help="exact local manifest digest")
     backfill = data_commands.add_parser("backfill", help="validate a local archive without writes")
     backfill.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
     backfill.add_argument("--source", required=True)
@@ -1155,6 +1160,19 @@ def main(args: list[str] | None = None) -> int:
             return 0
         if opts.command == "data" and opts.data_command == "audit":
             print(json.dumps(readiness_report(load_catalog(opts.registry)), sort_keys=True))
+            return 0
+        if opts.command == "data" and opts.data_command == "audit-navasan":
+            from deepnull.collectors.navasan_audit import NavasanAuditError, audit_navasan_days
+
+            try:
+                report = audit_navasan_days(
+                    opts.directory,
+                    manifest_sha256=opts.manifest_sha256,
+                    checked_at=datetime.now(UTC),
+                )
+            except NavasanAuditError as error:
+                raise RegistryError(str(error)) from None
+            print(json.dumps(report, sort_keys=True, allow_nan=False))
             return 0
         if opts.command == "data" and opts.data_command == "audit-fixture":
             from deepnull.features.fixture_dataset import audit_fixture_dataset
