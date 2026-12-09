@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Check exact completed hosted 48200509017/611e7fa before stable promotion or dev replacement. F05 synthetic old-window API/UI has 2,349 native passes and actual independent 360px/TCP proof. No quote/model activation, real news feed, provider contact, or publication.",
+  "next": "Check exact completed hosted 48200509017/611e7fa before stable promotion and dev replacement. Locally and physically verified 2,349-case F05 synthetic old-window checkpoint 02fbb69 is owner-attributed on GitHub. Separately rehearse restoration of a trusted synthetic native model artifact only; no repeat of prior database-only/Parquet-only restore or active soak. No quote/model activation, real news feed, provider contact, or publication.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main exact e140e26 hosted-green at 48199315683. Private dev/checkpoint 611e7fa exact owner-attributed 48200509017 is ongoing; physical opt-in fixture launcher has its first hosted check.",
-  "last_verified_push": "611e7fadde8f08dd124a0224171d0c1cd4a7af05",
+  "ci": "Private main exact e140e26 hosted-green 48199315683. Private dev 611e7fa exact first physical owner-launch smoke 48200509017 ongoing; newer verified F05 checkpoint 02fbb69 did not interrupt it.",
+  "last_verified_push": "02fbb69a8f6ec8e1cee96324a070788f48e1816e",
   "last_integrated_test_commit": "c7d156503fd2446c2b3330a014093088dec4d4c0",
   "test_count": 2349,
   "local_fixture_integration": "PASS",
@@ -133,7 +133,8 @@
     "Observed exact owner-attributed private work/p03-verified 611e7fa following verified 2,331-case fresh signed native launcher proof and exact static/secret scans. Old strict dev remains untouched.",
     "F05 integrated fixture-only dated synthetic bilingual news with real offline normalizer/rules and explicit Persian old-window toggle. Contract and AppTests passed in isolation, independent real browser/TCP and full fresh native checks pending; default recent and authentic reads remain empty.",
     "Observed exact private main e140e26 CI success and fast-forward, the rights-scoped fixture JSON export includes no authentic port. Exact private dev/checkpoint 611e7fa their own guarded launch run.",
-    "F05 actual Chromium 360px paired signed fixtures/TCP: default empty and no historical request; explicit keyboard toggle shows only three old synthetic linkless cards, exact Tehran times, mixed and authentic scopes suppress cards. Fresh native exact c7d1565 2,349 passes, zero skips, 92.52%, static, all five critical line gates and separate empty authentic TCP. No provider, live ingest, storage, release or forecasts."
+    "F05 actual Chromium 360px paired signed fixtures/TCP: default empty and no historical request; explicit keyboard toggle shows only three old synthetic linkless cards, exact Tehran times, mixed and authentic scopes suppress cards. Fresh native exact c7d1565 2,349 passes, zero skips, 92.52%, static, all five critical line gates and separate empty authentic TCP. No provider, live ingest, storage, release or forecasts.",
+    "Observed exact owner-attributed private work/p03-verified 02fbb69 (2,349 signed native tests, independent actual synthetic preview/TCP/browser, exact static and redacted reachable scans). Older strict dev 611e7fa unchanged. Distinct test-only native model artifact recovery assigned."
   ],
   "local_checkpoint": "c7d156503fd2446c2b3330a014093088dec4d4c0",
   "checkpoint_branch": "work/p03-verified",
@@ -149,7 +150,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "e140e2652392b9dad473d4f2999feee30bd2dd77",
   "remote_dev": "611e7fadde8f08dd124a0224171d0c1cd4a7af05",
-  "last_progress_utc": "2026-12-09T00:59:28Z",
+  "last_progress_utc": "2026-12-09T01:00:17Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -157,5 +158,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "611e7fadde8f08dd124a0224171d0c1cd4a7af05"
+  "remote_checkpoint": "02fbb69a8f6ec8e1cee96324a070788f48e1816e"
 }
