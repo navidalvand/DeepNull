@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -11,15 +12,23 @@ from enum import StrEnum
 from typing import Final
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, Engine, RowMapping, text
+from sqlalchemy import URL, Connection, Engine, RowMapping, text
 from sqlalchemy.exc import DBAPIError
 
 from deepnull.clock import as_utc
-from deepnull.storage.postgres import make_engine
+from deepnull.storage.postgres import (
+    SCHEMA_REVISION,
+    FixtureBoundaryError,
+    _check_fixture,
+    make_engine,
+)
 
 _SCHEDULER_CLASS: Final = 72508831
 _SCHEDULER_LOCK: Final = 1
 _SCOPE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}")
+_FIXTURE_DATABASE = re.compile(r"deepnull_(?:fixture|test(?:_[a-z0-9_]+)?)")
+_FIXTURE_HOSTS: Final = frozenset({"db", "127.0.0.1", "::1"})
+_FIXTURE_LIBPQ_OVERRIDES: Final = ("PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")
 
 
 class JobStoreError(ValueError):
@@ -135,6 +144,56 @@ def _worker_pid(conn: Connection) -> int:
     return pid
 
 
+def fixture_worker_transport_allowed(url: URL) -> bool:
+    """Preflight the fixture worker transport without reading or connecting.
+
+    Numeric loopback is the standalone boundary. The `db` spelling is solely
+    an alias for a trusted, isolated Compose network; this function does not
+    verify a caller-controlled DNS environment.
+    """
+    database = url.database or ""
+    return (
+        url.drivername == "postgresql+psycopg"
+        and url.username == "deepnull_worker"
+        and url.host in _FIXTURE_HOSTS
+        and not url.query
+        and 1 <= len(database) <= 63
+        and _FIXTURE_DATABASE.fullmatch(database) is not None
+        and (url.port is None or (type(url.port) is int and 1 <= url.port <= 65535))
+        and not any(name in os.environ for name in _FIXTURE_LIBPQ_OVERRIDES)
+    )
+
+
+def _fixture_scheduler_clock(conn: Connection) -> datetime:
+    """Attest the local fixture worker profile and sample the database clock."""
+    try:
+        _check_fixture(conn)
+    except FixtureBoundaryError:
+        raise JobStoreError("Fixture scheduling requires a dedicated fixture database") from None
+    stamp: datetime | None = conn.execute(
+        text("""
+          SELECT pg_catalog.clock_timestamp()
+          FROM pg_catalog.pg_stat_activity backend
+          JOIN pg_catalog.pg_database db ON db.oid=backend.datid
+          JOIN pg_catalog.pg_roles worker ON worker.oid=backend.usesysid
+          WHERE backend.pid=pg_catalog.pg_backend_pid()
+            AND SESSION_USER='deepnull_worker' AND CURRENT_USER=SESSION_USER
+            AND worker.rolname=SESSION_USER AND worker.rolcanlogin
+            AND NOT (worker.rolinherit OR worker.rolsuper OR worker.rolcreatedb
+                     OR worker.rolcreaterole OR worker.rolreplication OR worker.rolbypassrls)
+            AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members m
+                            WHERE worker.oid IN (m.member,m.roleid))
+            AND db.datname=:database AND pg_catalog.pg_get_userbyid(db.datdba)='deepnull_migrate'
+            AND (SELECT pg_catalog.array_agg(version_num::text) FROM public.api_schema_status)
+                = ARRAY[CAST(:revision AS text)]
+        """),
+        {"database": conn.engine.url.database, "revision": SCHEMA_REVISION},
+    ).scalar_one_or_none()
+    if stamp is None:
+        raise JobStoreError("Fixture scheduling requires an authenticated worker and exact schema")
+    return as_utc(stamp)
+
+
 def _bounded(value: object, lower: int, upper: int) -> bool:
     return type(value) is int and lower <= value <= upper
 
@@ -146,9 +205,10 @@ def _valid_uuid(value: object) -> bool:
 class Scheduler:
     """Single-consumer job scheduling operations on one pinned PostgreSQL session."""
 
-    def __init__(self, conn: Connection, backend_pid: int) -> None:
+    def __init__(self, conn: Connection, backend_pid: int, *, fixture_only: bool = False) -> None:
         self._conn = conn
         self._backend_pid = backend_pid
+        self._fixture_only = fixture_only
 
     def _ensure_current(self) -> None:
         if (
@@ -157,6 +217,16 @@ class Scheduler:
             or _worker_pid(self._conn) != self._backend_pid
         ):
             raise SchedulerLost("The active scheduler SQL connection was lost")
+
+    def fixture_database_now(self) -> datetime:
+        """Sample trusted UTC only through a fixture-attested worker session."""
+        if not self._fixture_only:
+            raise JobStoreError("An explicitly fixture-only scheduler is required")
+        if self._conn.closed or self._conn.invalidated:
+            raise SchedulerLost("The active scheduler SQL connection was lost")
+        with self._conn.begin():
+            self._ensure_current()
+            return _fixture_scheduler_clock(self._conn)
 
     def enqueue(
         self,
@@ -181,6 +251,11 @@ class Scheduler:
             raise SchedulerLost("The active scheduler SQL connection was lost")
         with self._conn.begin():
             self._ensure_current()
+            if self._fixture_only:
+                # Planning is not authorization to enqueue. Recheck the
+                # fixture DB, authenticated worker and exact schema in this
+                # very transaction, immediately before the guarded write.
+                _fixture_scheduler_clock(self._conn)
             row = (
                 self._conn.execute(
                     text("""
@@ -215,22 +290,34 @@ class Scheduler:
 
 
 @contextmanager
-def scheduler_connection(engine: Engine) -> Iterator[Scheduler | None]:
+def scheduler_connection(
+    engine: Engine, *, fixture_only: bool = False
+) -> Iterator[Scheduler | None]:
     """Nonblocking exclusive scheduler; physical close always releases its lock.
 
     No pooling, retry or transparent scheduler reacquisition. A broken connection
     requires the caller to stop scheduling and enter a new context explicitly.
+    The isolated fixture adapter opts into attestation before taking any lock.
     """
-    dedicated = make_engine(engine.url, dedicated=True)
+    url = engine.url
+    if fixture_only:
+        if not fixture_worker_transport_allowed(url):
+            raise JobStoreError("A dedicated local fixture worker database is required")
+        # Do not let libpq fill an unspecified port from the environment.
+        if url.port is None:
+            url = url.set(port=5432)
+    dedicated = make_engine(url, dedicated=True)
     try:
         with dedicated.connect() as conn:
             with conn.begin():
                 pid = _worker_pid(conn)
+                if fixture_only:
+                    _fixture_scheduler_clock(conn)
                 locked: bool = conn.execute(
                     text("SELECT pg_try_advisory_lock(:classid,:key)"),
                     {"classid": _SCHEDULER_CLASS, "key": _SCHEDULER_LOCK},
                 ).scalar_one()
-            yield Scheduler(conn, pid) if locked else None
+            yield Scheduler(conn, pid, fixture_only=fixture_only) if locked else None
     finally:
         dedicated.dispose()
 

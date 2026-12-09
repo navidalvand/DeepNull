@@ -27,3 +27,5 @@ The historical synthetic coverage auditor explicitly separates pre-maturity from
 2026-12-09 01:21Z: private stable `36d81fd` passed its exact hosted checks. The next F07 fixture audit candidate passed 2,434 native checks and an actual paired TCP/mobile browser rehearsal without changing recorded decisions or outcomes. Hosted F07 checks, full keyboard evidence and owner-testing release remain open; `COLLECT_ONLY` is unchanged.
 
 2026-12-09 01:35Z: forecast audit history is on private main `47c0b39` after exact hosted success. The next package and local Docker-boundary checkpoint passed 2,487 fresh native tests and the exact package reproduced byte for byte. The new hosted Docker check and separate 24-hour soak evidence remain open. No release tag or live forecast.
+
+2026-12-09 02:13Z: private `main` is `0821d8f`. Exact hosted verification covers ordinary Docker fixture startup and archive, the guarded native evaluation view, authentic isolation, and security checks. The owner has the standard preview instructions. No real market admission, release tag or financial claim.

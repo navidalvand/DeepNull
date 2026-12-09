@@ -70,6 +70,7 @@ check-local-db:
 	$(RUN) python -m pytest $(PYTEST_FLAGS)
 	@$(RUN) coverage json -q -o - | $(RUN) python -c '$(COVERAGE_GATE)' $(CRITICAL)
 
+# The real planner-to-queue test must not change the ordinary lease-test queue.
 check-container-db:
 	@set -eu; export COMPOSE_PROJECT_NAME=deepnull-ci-$$(python3 -c 'import secrets;print(secrets.token_hex(6))') DEEPNULL_DB_NAME=deepnull_test DEEPNULL_PROFILE=test; \
 	 docker image inspect '$(PG_IMAGE)' deepnull-local-checks:0.1 >/dev/null || { echo 'Run make bootstrap-db first; offline checks never pull images.' >&2; exit 2; }; \
@@ -78,8 +79,12 @@ check-container-db:
 	 $(COMPOSE) run --rm --no-deps --pull never db-roles; \
 	 $(COMPOSE) exec -T db createdb -U postgres -O deepnull_migrate deepnull_collectcheck_ci; \
 	 $(COMPOSE) exec -T db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "REVOKE ALL ON DATABASE deepnull_collectcheck_ci FROM PUBLIC" -c "GRANT CONNECT ON DATABASE deepnull_collectcheck_ci TO deepnull_worker, deepnull_api"; \
+	 $(COMPOSE) exec -T db createdb -U postgres -O deepnull_migrate deepnull_test_queue_ci; \
+	 $(COMPOSE) exec -T db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "REVOKE ALL ON DATABASE deepnull_test_queue_ci FROM PUBLIC" -c "GRANT CONNECT ON DATABASE deepnull_test_queue_ci TO deepnull_worker"; \
 	 $(COMPOSE) --profile checks run --rm --no-deps --pull never checks sh -ec \
-	   'cd /app; sha256sum --status -c /opt/checks-lock.sha256 || { echo "Lock changed; rebuild with make bootstrap-db" >&2; exit 2; }; python -m pytest $(PYTEST_FLAGS); coverage json -q -o /tmp/coverage.json; python -c "$$1" $(CRITICAL) < /tmp/coverage.json' sh '$(COVERAGE_GATE)'
+	   'cd /app; sha256sum --status -c /opt/checks-lock.sha256 || { echo "Lock changed; rebuild with make bootstrap-db" >&2; exit 2; }; \
+	    DEEPNULL_MIGRATION_DATABASE_URL="$$DEEPNULL_TEST_QUEUE_MIGRATE_DATABASE_URL" python -m alembic upgrade head; \
+	    python -m pytest $(PYTEST_FLAGS); coverage json -q -o /tmp/coverage.json; python -c "$$1" $(CRITICAL) < /tmp/coverage.json' sh '$(COVERAGE_GATE)'
 
 # This target contacts advisory servers (never providers); no secrets or datasets are submitted.
 audit:

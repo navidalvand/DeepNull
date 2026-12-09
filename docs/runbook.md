@@ -12,6 +12,7 @@ Use a private working checkout. Follow [README](../README.md) to create a genera
 - Authenticated `/v1/sources` distinguishes missing monitoring from measured health. The attested database projects only its bounded internal admission facts, with `UNKNOWN/NOT_MONITORED` until genuine live monitoring evidence exists; an old backfill cannot establish freshness. A trusted `DEEPNULL_SOURCE_REGISTRY` deployment file is optionally loaded once at startup for redacted catalog metadata; it never enables a source. Deployment bootstrap does not set it or expose source URLs.
 - Fixture mode is for explicit synthetic data only. It remains in COLLECT_ONLY and must never issue a live direction.
 - Use `make down` to stop without dropping volumes. Do not run `down --volumes` on a deployment. Controlled fixture-only migration rollback is tested separately; use compatible app rollback or verified backup restore for real deployments.
+- `make check` provisions a disjoint `deepnull_test_queue_ci` when it boots disposable PostgreSQL with Compose. For operator-provided loopback test databases, supply both `DEEPNULL_TEST_QUEUE_MIGRATE_DATABASE_URL` and `DEEPNULL_TEST_QUEUE_WORKER_DATABASE_URL` on a separate, current-schema `deepnull_test_queue_*` database. Do not share it with the ordinary lease-test queue; the fixture scheduling test deliberately leaves a due job unclaimed.
 
 ## Migration compatibility and recovery
 
@@ -41,6 +42,19 @@ The normal reader quota stays 60 requests per minute per authorized principal. F
 The repository's offline fixture benchmark writes real QA report bytes to stdout. Use their exact SHA-256 as `calibrate --run-id`, pass the original bytes with `--report`, and the same verified `--artifact-root`, `--dataset-id` and code revision. Add `--fixture --experiment E01` or `E02`. This evaluates only the disjoint fixture calibration block; it does not deploy the native model or score held-out labels.
 
 To display a completed synthetic benchmark, configure **only an explicitly isolated and migrated fixture API** with `DEEPNULL_FIXTURE_EVALUATION_REPORT` pointing to an operator-provided read-only local file, plus its exact `DEEPNULL_FIXTURE_EVALUATION_SHA256` and trusted UTC `DEEPNULL_FIXTURE_EVALUATION_COMPLETED_AT` captured at benchmark completion. In a container use a deliberate read-only mount of the one file. The default does not mount evidence. Use the dashboard's explicit old fixture-evaluation range (Jan 1–8, 2025). Authentic mode ignores fixture evaluation inputs. Native CatBoost container bytes include run metadata, so differing binary checksums across repetitions are not silently treated as identical; compare the separate semantic reproducibility digest.
+
+## Offline prospective fixture audit
+
+Run this against the tracked [synthetic example](examples/fixture-prospective.json) from the repository root. It needs no database, credentials, model service, or network after the locked dependencies are installed.
+
+```sh
+sample=docs/examples/fixture-prospective.json
+digest=$(sha256sum "$sample" | cut -d' ' -f1)
+uv run --offline --no-sync deepnull fixtures audit-prospective \
+  --expected-sha256 "$digest" < "$sample"
+```
+
+Expect `FIXTURE_QA` and `admission_granted: false`: two scheduled origins, one abstention, one missed issuance and zero issued forecasts. The input freezes a synthetic schedule and describes one result per reached cutoff. The reader checks bounded JSON from stdin, exact bytes, schedule membership, issue deadlines and outcome maturity. For a different file delivered by someone else, obtain its expected checksum through a trusted channel instead of computing and accepting it from an untrusted copy. A checksum does not authenticate market facts. This audit does not open a holdout, start shadow validation, or change publication mode; it refuses authentic input.
 
 ## Read-only incident rollback preflight
 

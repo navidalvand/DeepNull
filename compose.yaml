@@ -313,6 +313,8 @@ services:
       DEEPNULL_TEST_AUTH_MIGRATE_DATABASE_URL: postgresql+psycopg://deepnull_migrate:${DEEPNULL_MIGRATE_PASSWORD:?run make bootstrap}@db:5432/deepnull_collectcheck_ci
       DEEPNULL_TEST_AUTH_API_DATABASE_URL: postgresql+psycopg://deepnull_api:${DEEPNULL_API_PASSWORD:?run make bootstrap}@db:5432/deepnull_collectcheck_ci
       DEEPNULL_TEST_AUTH_WORKER_DATABASE_URL: postgresql+psycopg://deepnull_worker:${DEEPNULL_WORKER_PASSWORD:?run make bootstrap}@db:5432/deepnull_collectcheck_ci
+      DEEPNULL_TEST_QUEUE_MIGRATE_DATABASE_URL: postgresql+psycopg://deepnull_migrate:${DEEPNULL_MIGRATE_PASSWORD:?run make bootstrap}@db:5432/deepnull_test_queue_ci
+      DEEPNULL_TEST_QUEUE_WORKER_DATABASE_URL: postgresql+psycopg://deepnull_worker:${DEEPNULL_WORKER_PASSWORD:?run make bootstrap}@db:5432/deepnull_test_queue_ci
       DEEPNULL_TEST_API_DATABASE_URL: postgresql+psycopg://deepnull_api:${DEEPNULL_API_PASSWORD:?run make bootstrap}@db:5432/deepnull_test
       DEEPNULL_TEST_DATABASE_URL: postgresql+psycopg://deepnull_migrate:${DEEPNULL_MIGRATE_PASSWORD:?run make bootstrap}@db:5432/deepnull_test
     restart: "no"

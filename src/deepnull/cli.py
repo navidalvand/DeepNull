@@ -81,6 +81,36 @@ class _FixtureInvalidateArgumentParser(argparse.ArgumentParser):
         )
 
 
+class _FixtureProspectiveArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> Never:
+        self.exit(
+            2,
+            "deepnull: invalid fixture audit arguments; see 'deepnull fixtures audit-prospective --help'\n",
+        )
+
+
+def _audit_fixture_prospective(opts: argparse.Namespace) -> int:
+    from deepnull.evaluation.fixture_prospective import (
+        MAX_FIXTURE_AUDIT_BYTES,
+        audit_fixture_prospective,
+    )
+
+    try:
+        digests = opts.expected_sha256
+        if len(digests) != 1 or not re.fullmatch(r"[0-9a-f]{64}", digests[0]):
+            raise ValueError
+        if sys.stdin.isatty():
+            raise ValueError
+        raw = sys.stdin.buffer.read(MAX_FIXTURE_AUDIT_BYTES + 1)
+        report = audit_fixture_prospective(raw, expected_sha256=digests[0])
+        print(json.dumps(report, sort_keys=True, allow_nan=False))
+    except (AttributeError, OSError, ValueError):
+        raise ConfigError(
+            "fixture prospective audit refused; provide bounded fixture JSON on stdin"
+        ) from None
+    return 0
+
+
 def _serve_check(url: str) -> int:
     try:
         parsed = urlsplit(url)
@@ -926,6 +956,8 @@ def main(args: list[str] | None = None) -> int:
         parser_type = _SourceDisableArgumentParser
     elif argv[:2] == ["fixtures", "invalidate"]:
         parser_type = _FixtureInvalidateArgumentParser
+    elif argv[:2] == ["fixtures", "audit-prospective"]:
+        parser_type = _FixtureProspectiveArgumentParser
     # parse_args() reports unknown leftovers on the root parser even when
     # their subcommand was recognized, so redact there and in its subparsers.
     parser = parser_type(prog="deepnull", description="DeepNull private research runtime")
@@ -940,6 +972,17 @@ def main(args: list[str] | None = None) -> int:
     fixture_commands = fixture.add_subparsers(dest="fixture_command", required=True)
     fixture_commands.add_parser("ingest")
     fixture_commands.add_parser("archive-demo", help="seed three expressly synthetic past outcomes")
+    prospective = fixture_commands.add_parser(
+        "audit-prospective",
+        help="check a bounded synthetic schedule and outcomes offline from stdin",
+        allow_abbrev=False,
+    )
+    prospective.add_argument(
+        "--expected-sha256",
+        action="append",
+        required=True,
+        help="exact SHA-256 of the fixture input bytes",
+    )
     invalidate = fixture_commands.add_parser(
         "invalidate", help="append one reason to a historical fixture forecast", allow_abbrev=False
     )
@@ -1096,6 +1139,8 @@ def main(args: list[str] | None = None) -> int:
             return _fixture_ingest()
         if opts.command == "fixtures" and opts.fixture_command == "archive-demo":
             return _fixture_archive_demo()
+        if opts.command == "fixtures" and opts.fixture_command == "audit-prospective":
+            return _audit_fixture_prospective(opts)
         if opts.command == "fixtures" and opts.fixture_command == "invalidate":
             return _fixture_invalidate(opts)
         if opts.command == "sources" and opts.source_command == "probe":
