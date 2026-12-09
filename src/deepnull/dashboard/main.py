@@ -241,10 +241,14 @@ def _render_quote(
     in_toman: bool,
     primary: bool = False,
 ) -> None:
+    # Primary qualifiers carry meaning (fixture, stale, unavailable, provenance).
+    # Native paragraph text respects the theme without the muted caption opacity.
+    # Only controlled prose goes here; source IDs and exact values stay in code widgets.
+    detail = st.markdown if primary else st.caption
     with st.container(border=True):
         st.subheader(_ASSET[asset])
         if quote is None or isinstance(quote, MissingQuote):
-            st.caption("قیمتی ثبت نشده است.")
+            detail("قیمتی ثبت نشده است.")
             return
         if isinstance(quote, FixtureQuote):
             eligible = (
@@ -262,23 +266,23 @@ def _render_quote(
             else:
                 note = "قیمت مشاهده‌شده، نه پیش‌بینی"
         if not eligible:
-            st.caption("منشأ، زمان یا وضعیت تازگی قیمت تأیید نشد.")
+            detail("منشأ، زمان یا وضعیت تازگی قیمت تأیید نشد.")
             return
         try:
             formatted = _amount(quote.price, quote.unit, quote.asset_id, in_toman=in_toman)
         except ValueError:
-            st.caption("قیمت یا واحد آن معتبر نیست.")
+            detail("قیمت یا واحد آن معتبر نیست.")
             return
-        st.caption(note)
+        detail(note)
         st.code(formatted, language=None, wrap_lines=True)
         if primary:
-            st.caption("شناسهٔ منبع · زمان مشاهده به وقت تهران")
+            detail("شناسهٔ منبع · زمان مشاهده به وقت تهران")
             st.code(f"{quote.source_id}\n{_tehran(quote.event_at)}", language=None, wrap_lines=True)
         else:
             st.caption("شناسهٔ منبع")
             st.code(quote.source_id, language=None, wrap_lines=True)
             _time_field("زمان مشاهده به وقت تهران", quote.event_at)
-        st.caption("عمر مشاهده نسبت به ساعت سرور")
+        detail("عمر مشاهده نسبت به ساعت سرور")
         st.text(f"{quote.age_seconds:,} ثانیه")
 
 

@@ -197,12 +197,13 @@ def test_overview_never_infers_open_market_or_fills_missing_observations(
     assert "main h1, main h2, main h3 { direction: rtl; text-align: right !important; }" in style
     assert "pre, code { direction: ltr;" in style
     assert "وضعیت جلسهٔ بازار: نامشخص" in _values(app, "caption")
-    assert _values(app, "caption").count("قیمتی ثبت نشده است.") == 4
+    assert _values(app, "markdown").count("قیمتی ثبت نشده است.") == 1
+    assert _values(app, "caption").count("قیمتی ثبت نشده است.") == 3
     elements = list(app)
     assert elements.index(app.selectbox(key="dashboard_view")) > next(
         i
         for i, element in enumerate(elements)
-        if element.type == "caption" and element.value == "قیمتی ثبت نشده است."
+        if element.type == "markdown" and element.value == "قیمتی ثبت نشده است."
     )
     assert _values(app, "subheader").count("طلای ۱۸ عیار / گرم") == 1
     assert not any("IRR_" in entry or "USD_PER_TROY_OZ" in entry for entry in _values(app, "code"))
@@ -235,6 +236,23 @@ def test_exact_fixture_presentation_switches_only_irr_and_keeps_real_zero_age(
         and element.value == "fixture:p01\n2026-12-08 14:30:00.012000+03:30"
     )
     assert gold < provenance < elements.index(app.selectbox(key="dashboard_view"))
+    qualifier = "قیمت نمونهٔ آزمایشی، نه قیمت بازار"
+    label = "شناسهٔ منبع · زمان مشاهده به وقت تهران"
+    age = "عمر مشاهده نسبت به ساعت سرور"
+    qualifier_index, label_index, age_index = (
+        next(
+            i
+            for i, element in enumerate(elements)
+            if element.type == "markdown" and element.value == text
+        )
+        for text in (qualifier, label, age)
+    )
+    assert qualifier_index < gold < label_index < provenance < age_index
+    assert all(not elements[i].proto.allow_html for i in (qualifier_index, label_index, age_index))
+    assert label not in _values(app, "caption")
+    assert _values(app, "caption").count(qualifier) == 1  # Secondary XAU only.
+    assert _values(app, "caption").count(age) == 1
+    assert all("fixture:p01" not in text for text in _values(app, "markdown"))
     assert "23.4567890000 USD_PER_TROY_OZ" in _values(app, "code")
     assert "2026-12-08 14:30:00.012000+03:30" in _values(app, "code")
     assert _values(app, "text").count("0 ثانیه") == 2
@@ -275,7 +293,8 @@ def test_market_invalid_money_is_not_displayed_as_an_observation(
     offline({_STATUS: _status(fixture=True), _MARKET: body})
     app = _start()
     assert not app.exception
-    assert "قیمت یا واحد آن معتبر نیست." in _values(app, "caption")
+    assert _values(app, "markdown").count("قیمت یا واحد آن معتبر نیست.") == 1
+    assert "قیمت یا واحد آن معتبر نیست." not in _values(app, "caption")
     assert all(not value.endswith(unit) for value in _values(app, "code"))
 
 
@@ -1689,7 +1708,7 @@ def test_synthetic_observed_wire_prices_distinguish_stale_fresh_trade_and_unavai
     app = _start()
     assert not app.exception
     notes = _values(app, "caption")
-    assert "قیمت مشاهده‌شده، نه پیش‌بینی" in notes
+    assert "قیمت مشاهده‌شده، نه پیش‌بینی" in _values(app, "markdown")
     assert "آخرین قیمت مشاهده‌شده کهنه است؛ قیمت فعلی نیست." in notes
     assert "قیمت معاملهٔ مشاهده‌شده، نه پیش‌بینی" in notes
     assert "قیمتی ثبت نشده است." in notes
@@ -1714,9 +1733,29 @@ def test_observed_future_or_false_freshness_remains_unverifiable_in_dashboard(
     offline({_STATUS: _status(), _MARKET: body})
     app = _start()
     assert not app.exception
-    assert _values(app, "caption").count("منشأ، زمان یا وضعیت تازگی قیمت تأیید نشد.") == 2
+    reason = "منشأ، زمان یا وضعیت تازگی قیمت تأیید نشد."
+    assert _values(app, "markdown").count(reason) == 1
+    assert _values(app, "caption").count(reason) == 1
     assert "101.1234567890 IRR_PER_GRAM" not in _values(app, "code")
     assert "1,200.01 IRR_PER_USD" not in _values(app, "code")
+
+
+def test_stale_primary_quote_exposes_unmuted_staleness_and_keeps_exact_money(
+    offline: Callable[..., Any],
+) -> None:
+    body = _observed_market()
+    gold = body["items"][0]
+    gold["event_at"] = utc_iso(_NOW - timedelta(seconds=301))
+    gold["age_seconds"] = 301
+    gold["status"] = "STALE"
+    offline({_STATUS: _status(), _MARKET: body})
+    app = _start()
+    assert not app.exception
+    stale = "آخرین قیمت مشاهده‌شده کهنه است؛ قیمت فعلی نیست."
+    assert _values(app, "markdown").count(stale) == 1
+    assert _values(app, "caption").count(stale) == 1  # Secondary FX only.
+    assert "101.1234567890 IRR_PER_GRAM" in _values(app, "code")
+    assert "qa-observed-gold\n2026-12-08 14:24:59.012000+03:30" in _values(app, "code")
 
 
 def test_dashboard_hides_mixed_observed_and_fixture_cohorts(
