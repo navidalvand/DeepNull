@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Verify the combined collect-only candidate without promoting stable branches. Finish private exact receipt and settlement together and reject stale/revoked work before any credential or transport enrollment. Require lawful domestic history and availability; rerun the 24-hour fixture soak on a durable host.",
+  "next": "Verify exact hosted checks for the private receipt witness. Do not start a canonical writer until lawful observed source/time evidence, exact correction/duplicate identity and cutoff membership, reviewed durable transaction protocol and narrowly approved runtime identity are available. Keep main/dev unchanged.",
   "repository": "navidalvand/DeepNull",
   "visibility": "public",
   "default_branch": "main",
@@ -216,7 +216,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "170cc7893d9b735aadd0aae1e00a86a172502f62",
   "remote_dev": "170cc7893d9b735aadd0aae1e00a86a172502f62",
-  "last_progress_utc": "2026-12-09T06:04:00Z",
+  "last_progress_utc": "2026-12-09T07:09:21Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -256,7 +256,7 @@
         "hosted_run_id": 48243081873
       }
     ],
-    "verification": "P09_0015_FULL_LOCAL_AND_P09_0016_FOCUSED_LOCAL_PASS",
+    "verification": "P09_0016_EXACT_HOSTED_PASS",
     "deployment": "NOT_RELEASED",
     "fixture_soak": {
       "state": "INCOMPLETE_NO_END",
@@ -276,6 +276,24 @@
       "skipped": 0,
       "exit_code": 0,
       "runtime_granted": false
+    },
+    "hosted": {
+      "sha": "802deb2c7f2adf7e8ea92ed2fd64990909412014",
+      "run_id": 48245785973,
+      "job_id": 148103793273,
+      "passed": 2964,
+      "skipped": 0,
+      "combined_coverage_pct": 95.4,
+      "conclusion": "success"
+    },
+    "receipt_visibility_witness": {
+      "branch": "work/collect-only-witness-20261209",
+      "focused_passed": 83,
+      "skipped": 0,
+      "exit_code": 0,
+      "mutates": false,
+      "runtime_granted": false,
+      "certifies_cutoff_availability": false
     }
   }
 }
