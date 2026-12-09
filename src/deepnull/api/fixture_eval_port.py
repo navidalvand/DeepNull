@@ -12,8 +12,10 @@ from uuid import NAMESPACE_URL, uuid5
 from pydantic import BaseModel, ConfigDict, Field
 
 from deepnull.api.evaluation_read import (
+    ClassPrecision,
     ClassRecall,
     CompletedReport,
+    ConfusionMatrix,
     Counts,
     EvaluationRead,
     EvaluationReadPort,
@@ -58,7 +60,9 @@ class _Selection(_Input):
 class _Class(_Input):
     direction: Literal["UP", "FLAT", "DOWN"]
     support: _N
+    predicted: _N
     recall: _R | None
+    precision: _R | None
 
 
 class _Score(_Input):
@@ -105,32 +109,60 @@ class _Score(_Input):
             )
 
 
-class _FullScore(_Score):
+class _HardScore(_Score):
+    # Native core v2 always records these together; a partial v2 score is invalid.
+    confusion: Annotated[
+        list[Annotated[list[_N], Field(min_length=3, max_length=3)]],
+        Field(min_length=3, max_length=3),
+    ]
+    class_scores: Annotated[list[_Class], Field(min_length=3, max_length=3)]
+
+    def classification(self) -> tuple[ClassRecall, ClassPrecision, ConfusionMatrix]:
+        if tuple(item.direction for item in self.class_scores) != _CLASSES or any(
+            item.support != sum(self.confusion[i])
+            or item.predicted != sum(row[i] for row in self.confusion)
+            for i, item in enumerate(self.class_scores)
+        ):
+            raise FixtureEvaluationRefused(
+                "Fixture confusion rows or columns disagree with recorded class counts"
+            )
+        matrix = ConfusionMatrix.model_validate(
+            {"class_order": _CLASSES, "counts": self.confusion, "hard_scored": self.hard_scored}
+        )
+        up, flat, down = (item.recall for item in self.class_scores)
+        recall = ClassRecall(up=up, flat=flat, down=down)
+        up, flat, down = (item.precision for item in self.class_scores)
+        precision = ClassPrecision(up=up, flat=flat, down=down)
+        if not matrix.agrees_with(recall, precision):
+            raise FixtureEvaluationRefused(
+                "Fixture class precision or recall disagrees with hard-scored denominators"
+            )
+        return recall, precision, matrix
+
+
+class _FullScore(_HardScore):
     log_loss: Annotated[float, Field(ge=0, allow_inf_nan=False)]
     brier: Annotated[float, Field(ge=0, le=2, allow_inf_nan=False)]
     macro_f1: _R | None
     balanced_accuracy: _R | None
     ece: _R | None
-    class_scores: Annotated[list[_Class], Field(min_length=3, max_length=3)]
     reliability: Annotated[list[ReliabilityBin], Field(max_length=20)]
 
     def metrics(self) -> MeasuredMetrics:
-        if (
-            tuple(item.direction for item in self.class_scores) != _CLASSES
-            or sum(item.support for item in self.class_scores) != self.hard_scored
-            or sum(item.count for item in self.reliability) != self.hard_scored
-        ):
+        if sum(item.count for item in self.reliability) != self.hard_scored:
             raise FixtureEvaluationRefused(
-                "Fixture class/reliability counts disagree with hard-scored rows"
+                "Fixture reliability counts disagree with hard-scored rows"
             )
-        up, flat, down = (item.recall for item in self.class_scores)
+        recall, precision, matrix = self.classification()
         return MeasuredMetrics(
             log_loss=self.log_loss,
             brier=self.brier,
             macro_f1=self.macro_f1,
             balanced_accuracy=self.balanced_accuracy,
             ece=self.ece,
-            class_recall=ClassRecall(up=up, flat=flat, down=down),
+            class_recall=recall,
+            class_precision=precision,
+            confusion_matrix=matrix,
             reliability=tuple(self.reliability),
         )
 
@@ -370,8 +402,17 @@ def _records(
     out: list[EvaluationReadRecord] = []
     for key, score in all_scores.items():
         score.verify(oof)
-        subset = _Score.model_validate(non_scores[key])
+        subset = _HardScore.model_validate(non_scores[key])
         subset.verify(nonoverlap)
+        _, _, subset_matrix = subset.classification()
+        if any(
+            part > whole
+            for row, full_row in zip(subset_matrix.counts, score.confusion, strict=True)
+            for part, whole in zip(row, full_row, strict=True)
+        ):
+            raise FixtureEvaluationRefused(
+                "Fixture non-overlapping confusion is not a subset of the full OOF confusion"
+            )
         interval = _Pair.model_validate(paired[key]).interval(
             sample_size=oof,
             n_blocks=sessions,

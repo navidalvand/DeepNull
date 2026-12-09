@@ -60,7 +60,20 @@ def test_exact_native_fixture_projects_six_immutable_reports(native: bytes) -> N
         )
         assert item.counts.accepted == item.eligible_coverage == 0
         assert item.metrics.log_loss == score["log_loss"] and item.metrics.brier == score["brier"]
-        assert item.metrics.class_recall.up == score["class_scores"][0]["recall"]
+        assert item.metrics.class_recall is not None
+        assert item.metrics.class_precision is not None
+        assert item.metrics.confusion_matrix is not None
+        assert item.metrics.class_recall.model_dump() == {
+            entry["direction"].lower(): entry["recall"] for entry in score["class_scores"]
+        }
+        assert item.metrics.class_precision.model_dump() == {
+            entry["direction"].lower(): entry["precision"] for entry in score["class_scores"]
+        }
+        assert item.metrics.confusion_matrix.model_dump(mode="json") == {
+            "class_order": source["class_order"],
+            "counts": score["confusion"],
+            "hard_scored": score["hard_scored"],
+        }
         assert sum(b.count for b in item.metrics.reliability) == score["hard_scored"]
         if key == "prior":
             assert item.baseline_id is item.uncertainty is None
@@ -182,4 +195,82 @@ def test_projection_rejects_inconsistent_scope_counts_and_pairs(
     else:
         doc["development_oof"]["prior"]["class_scores"][0]["direction"] = "DOWN"
     with pytest.raises(FixtureEvaluationRefused):
+        _load(_encode(doc))
+
+
+@pytest.mark.parametrize("scope", ["development_oof", "non_overlapping_development_oof"])
+@pytest.mark.parametrize(
+    "profile",
+    (
+        "missing_matrix",
+        "short_axis",
+        "bool_count",
+        "float_count",
+        "negative_count",
+        "oversize_count",
+        "wrong_total",
+        "wrong_row_support",
+        "wrong_column_support",
+        "missing_precision",
+        "wrong_precision",
+        "wrong_recall",
+        "null_denominator",
+    ),
+)
+def test_native_v2_details_never_fall_back_on_incomplete_or_inconsistent_evidence(
+    native: bytes, scope: str, profile: str
+) -> None:
+    doc = json.loads(native)
+    score = doc[scope]["persistence"]
+    row = score["class_scores"][0]
+    if profile == "missing_matrix":
+        del score["confusion"]
+    elif profile == "short_axis":
+        score["confusion"][0].pop()
+    elif profile == "bool_count":
+        score["confusion"][0][0] = False
+    elif profile == "float_count":
+        score["confusion"][0][0] = float(score["confusion"][0][0])
+    elif profile == "negative_count":
+        score["confusion"][0][0] = -1
+    elif profile == "oversize_count":
+        score["confusion"][0][0] = 2001
+    elif profile == "wrong_total":
+        score["hard_scored"] -= 1
+    elif profile == "wrong_row_support":
+        row["support"] += 1
+    elif profile == "wrong_column_support":
+        row["predicted"] += 1
+    elif profile == "missing_precision":
+        del row["precision"]
+    elif profile == "wrong_precision":
+        row["precision"] = 1.0 if row["precision"] != 1.0 else 0.0
+    elif profile == "wrong_recall":
+        row["recall"] = 1.0 if row["recall"] != 1.0 else 0.0
+    else:
+        row["precision"] = None if row["predicted"] else 0.0
+    with pytest.raises(FixtureEvaluationRefused):
+        _load(_encode(doc))
+
+
+def test_self_consistent_nonoverlapping_confusion_must_be_contained_in_full_matrix(native: bytes):
+    doc = json.loads(native)
+    key = "persistence"
+    full = doc["development_oof"][key]
+    subset = doc["non_overlapping_development_oof"][key]
+    # Put every hard-scored subset result into a full-matrix cell too small to hold it.
+    a, b = min(
+        ((i, j) for i in range(3) for j in range(3)), key=lambda ij: full["confusion"][ij[0]][ij[1]]
+    )
+    n = subset["hard_scored"]
+    assert n > full["confusion"][a][b]
+    subset["confusion"] = [[n if (i, j) == (a, b) else 0 for j in range(3)] for i in range(3)]
+    for i, row in enumerate(subset["class_scores"]):
+        row.update(
+            support=n if i == a else 0,
+            predicted=n if i == b else 0,
+            recall=float(a == b) if i == a else None,
+            precision=float(a == b) if i == b else None,
+        )
+    with pytest.raises(FixtureEvaluationRefused, match="not a subset"):
         _load(_encode(doc))

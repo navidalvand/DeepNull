@@ -8,8 +8,10 @@ from fastapi.testclient import TestClient
 
 from deepnull.api.cursor import CursorCodec
 from deepnull.api.evaluation_read import (
+    ClassPrecision,
     ClassRecall,
     CompletedReport,
+    ConfusionMatrix,
     Counts,
     EvaluationRead,
     EvaluationReadRecord,
@@ -157,6 +159,8 @@ def test_evaluation_projects_only_completed_methodology_and_denominators() -> No
     assert output["items"][0]["completed_at"] == utc_iso(AT + 30 * MIN)
     assert output["items"][0]["uncertainty"]["samples"] == 24
     assert output["items"][0]["metrics"]["class_recall"]["down"] is None
+    assert output["items"][0]["metrics"]["class_precision"] is None
+    assert output["items"][0]["metrics"]["confusion_matrix"] is None
     assert calls[0].maximum_rows == 51 and calls[0].data_mode == "AUTHENTIC"
 
 
@@ -343,3 +347,93 @@ def test_private_research_route_schema_describes_bounds_and_filters() -> None:
         "bundle_id",
         "limit",
     }
+
+
+def _matrix_fixture_report() -> EvaluationReadRecord:
+    fixture = _report(cohort="FIXTURE_QA", data_mode="FIXTURE")
+    metrics = MeasuredMetrics(
+        log_loss=1.2,
+        brier=0.6,
+        class_recall=ClassRecall(up=0.0, flat=1.0, down=0.0),
+        class_precision=ClassPrecision(up=None, flat=0.3000000000001, down=None),
+        confusion_matrix=ConfusionMatrix(
+            class_order=("UP", "FLAT", "DOWN"),
+            counts=((0, 6, 0), (0, 3, 0), (0, 1, 0)),
+            hard_scored=10,
+        ),
+    )
+    return fixture.model_copy(
+        update={"report": fixture.report.model_copy(update={"metrics": metrics})}
+    )
+
+
+def test_fixture_evaluation_exposes_exact_orientation_and_null_not_zero() -> None:
+    fixture = _matrix_fixture_report()
+    with _client(eval_reader=lambda _: (fixture,), fixture=True) as c:
+        assert c.get("/v1/evaluation", params=RANGE).status_code == 401
+        response = c.get("/v1/evaluation", params=RANGE, headers=HEADERS)
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "RESEARCH_ONLY" and payload["mode"] == "COLLECT_ONLY"
+    metrics = payload["items"][0]["metrics"]
+    assert metrics["class_recall"] == {"up": 0.0, "flat": 1.0, "down": 0.0}
+    assert metrics["class_precision"] == {"up": None, "flat": 0.3000000000001, "down": None}
+    assert metrics["confusion_matrix"] == {
+        "class_order": ["UP", "FLAT", "DOWN"],
+        "counts": [[0, 6, 0], [0, 3, 0], [0, 1, 0]],
+        "hard_scored": 10,
+    }
+
+
+def test_invalid_or_wrong_cohort_matrix_is_not_a_completed_evaluation() -> None:
+    fixture = _matrix_fixture_report()
+    report = fixture.report
+    metrics = report.metrics
+    matrix = metrics.confusion_matrix
+    assert matrix is not None
+    failures = (
+        {
+            "report": report.model_copy(
+                update={"metrics": metrics.model_copy(update={"class_precision": None})}
+            )
+        },
+        {
+            "report": report.model_copy(
+                update={
+                    "metrics": metrics.model_copy(
+                        update={"confusion_matrix": matrix.model_copy(update={"hard_scored": 9})}
+                    )
+                }
+            )
+        },
+        {
+            "report": report.model_copy(
+                update={"counts": report.counts.model_copy(update={"scored": 9})}
+            )
+        },
+        {"data_mode": "AUTHENTIC", "cohort": "DEVELOPMENT"},
+    )
+    for updates in failures:
+        wrong_lane = "data_mode" in updates
+        broken = fixture.model_copy(update=updates)
+        with _client(eval_reader=lambda _, row=broken: (row,), fixture=not wrong_lane) as c:
+            response = c.get("/v1/evaluation", params=RANGE, headers=HEADERS)
+        assert response.status_code == 503 and "metrics" not in response.json()
+
+
+def test_zero_hard_rows_do_not_create_class_ratios_when_soft_predictions_were_scored() -> None:
+    fixture = _matrix_fixture_report()
+    report = fixture.report
+    metrics = MeasuredMetrics(
+        log_loss=report.metrics.log_loss,
+        brier=report.metrics.brier,
+        class_recall=ClassRecall(up=None, flat=None, down=None),
+        class_precision=ClassPrecision(up=None, flat=None, down=None),
+        confusion_matrix=ConfusionMatrix(
+            class_order=("UP", "FLAT", "DOWN"), counts=((0, 0, 0),) * 3, hard_scored=0
+        ),
+    )
+    checked = CompletedReport.model_validate(report.model_copy(update={"metrics": metrics}))
+    assert checked.counts.scored == 24
+    assert checked.metrics.confusion_matrix is not None
+    assert checked.metrics.confusion_matrix.hard_scored == 0

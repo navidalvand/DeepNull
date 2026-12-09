@@ -1,10 +1,11 @@
 """Private read-only access to precomputed, separately labeled evaluation reports."""
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import pairwise
-from typing import Annotated, Literal, Self
+from typing import Annotated, Final, Literal, Self
 from uuid import UUID
 
 from pydantic import Field, computed_field, model_validator
@@ -17,6 +18,8 @@ type Cohort = Literal["DEVELOPMENT", "LOCKED_HOLDOUT", "PROSPECTIVE", "FIXTURE_Q
 type StoredCohort = Cohort | Literal["SHADOW", "REPLAY"]
 type Count = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000)]
 type Ratio = Annotated[FiniteNumber, Field(ge=0, le=1)]
+type ConfusionRow = tuple[Count, Count, Count]
+_RATIO_TOLERANCE: Final = 1e-12
 
 
 class EvaluationQuery(DateQuery):
@@ -60,6 +63,41 @@ class ClassRecall(ReadDTO):
     up: Ratio | None
     flat: Ratio | None
     down: Ratio | None
+
+
+class ClassPrecision(ClassRecall):
+    """Precision by predicted class; null when that column has no predictions."""
+
+
+class ConfusionMatrix(ReadDTO):
+    """Actual rows and unique-argmax prediction columns, both UP, FLAT, DOWN."""
+
+    class_order: tuple[Literal["UP"], Literal["FLAT"], Literal["DOWN"]]
+    counts: tuple[ConfusionRow, ConfusionRow, ConfusionRow]
+    hard_scored: Count
+
+    @model_validator(mode="after")
+    def verify_total(self) -> Self:
+        if sum(sum(row) for row in self.counts) != self.hard_scored:
+            raise ValueError("Confusion counts disagree with hard-scored rows")
+        return self
+
+    def agrees_with(self, recall: ClassRecall, precision: ClassPrecision) -> bool:
+        actual = (recall.up, recall.flat, recall.down)
+        predicted = (precision.up, precision.flat, precision.down)
+        return all(
+            _ratio_agrees(r, self.counts[i][i], sum(self.counts[i]))
+            and _ratio_agrees(p, self.counts[i][i], sum(row[i] for row in self.counts))
+            for i, (r, p) in enumerate(zip(actual, predicted, strict=True))
+        )
+
+
+def _ratio_agrees(measured: float | None, hits: int, observations: int) -> bool:
+    if observations == 0:
+        return measured is None
+    return measured is not None and math.isclose(
+        measured, hits / observations, rel_tol=0.0, abs_tol=_RATIO_TOLERANCE
+    )
 
 
 class ReliabilityBin(ReadDTO):
@@ -112,7 +150,23 @@ class MeasuredMetrics(ReadDTO):
     balanced_accuracy: Ratio | None = None
     ece: Ratio | None = None
     class_recall: ClassRecall | None = None
+    class_precision: ClassPrecision | None = None
+    confusion_matrix: ConfusionMatrix | None = None
     reliability: Annotated[tuple[ReliabilityBin, ...], Field(max_length=20)] = ()
+
+    @model_validator(mode="after")
+    def verify_hard_classification(self) -> Self:
+        matrix, precision, recall = self.confusion_matrix, self.class_precision, self.class_recall
+        if matrix is None and precision is None:
+            return self  # Existing completed records may not carry this measurement.
+        if (
+            matrix is None
+            or precision is None
+            or recall is None
+            or not matrix.agrees_with(recall, precision)
+        ):
+            raise ValueError("Incomplete or inconsistent hard classification metrics")
+        return self
 
 
 class CompletedReport(ReadDTO):
@@ -131,10 +185,19 @@ class CompletedReport(ReadDTO):
     @model_validator(mode="after")
     def measured_only(self) -> Self:
         bins = self.metrics.reliability
+        bin_total = sum(item.count for item in bins)
+        matrix = self.metrics.confusion_matrix
         if (
             not self.period_start < self.period_end <= self.completed_at
             or self.counts.scored < 1
-            or sum(item.count for item in bins) > self.counts.scored
+            or bin_total > self.counts.scored
+            or (
+                matrix is not None
+                and (
+                    matrix.hard_scored > self.counts.scored
+                    or (bins and bin_total != matrix.hard_scored)
+                )
+            )
             or any(left.upper > right.lower for left, right in pairwise(bins))
             or (
                 self.uncertainty is not None
@@ -155,6 +218,14 @@ class EvaluationReadRecord(ReadDTO):
     cohort: StoredCohort
     data_mode: DataMode
     read_permitted: Annotated[bool, Field(strict=True)]
+
+    @model_validator(mode="after")
+    def fixture_hard_detail_only(self) -> Self:
+        if self.report.metrics.confusion_matrix is not None and (
+            self.data_mode != "FIXTURE" or self.cohort != "FIXTURE_QA"
+        ):
+            raise ValueError("Hard classification detail requires the fixture QA cohort")
+        return self
 
 
 class EvaluationPage(Envelope):

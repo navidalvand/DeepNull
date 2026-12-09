@@ -315,6 +315,49 @@
         "title": "BarSeries",
         "type": "object"
       },
+      "ClassPrecision": {
+        "additionalProperties": false,
+        "description": "Precision by predicted class; null when that column has no predictions.",
+        "properties": {
+          "down": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "flat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ratio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "up",
+          "flat",
+          "down"
+        ],
+        "title": "ClassPrecision",
+        "type": "object"
+      },
       "ClassRecall": {
         "additionalProperties": false,
         "properties": {
@@ -439,6 +482,75 @@
         ],
         "title": "CompletedReport",
         "type": "object"
+      },
+      "ConfusionMatrix": {
+        "additionalProperties": false,
+        "description": "Actual rows and unique-argmax prediction columns, both UP, FLAT, DOWN.",
+        "properties": {
+          "class_order": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "const": "UP",
+                "type": "string"
+              },
+              {
+                "const": "FLAT",
+                "type": "string"
+              },
+              {
+                "const": "DOWN",
+                "type": "string"
+              }
+            ],
+            "title": "Class Order",
+            "type": "array"
+          },
+          "counts": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "$ref": "#/components/schemas/ConfusionRow"
+              },
+              {
+                "$ref": "#/components/schemas/ConfusionRow"
+              },
+              {
+                "$ref": "#/components/schemas/ConfusionRow"
+              }
+            ],
+            "title": "Counts",
+            "type": "array"
+          },
+          "hard_scored": {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          }
+        },
+        "required": [
+          "class_order",
+          "counts",
+          "hard_scored"
+        ],
+        "title": "ConfusionMatrix",
+        "type": "object"
+      },
+      "ConfusionRow": {
+        "maxItems": 3,
+        "minItems": 3,
+        "prefixItems": [
+          {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          },
+          {
+            "$ref": "#/components/schemas/deepnull__api__evaluation_read__Count__1"
+          }
+        ],
+        "type": "array"
       },
       "Counts": {
         "additionalProperties": false,
@@ -1501,10 +1613,30 @@
           "brier": {
             "$ref": "#/components/schemas/deepnull__api__forecast_history__FiniteNumber__4"
           },
+          "class_precision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassPrecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "class_recall": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ClassRecall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confusion_matrix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfusionMatrix"
               },
               {
                 "type": "null"
