@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Preserve newest fully verified exact local code as private dev and checkpoint descendant, verify hosted source before any further main promotion. Historical coverage audit still in isolated worktree. No repeats of completed scoped history/CSV, restore or active 24h fixture run. All real publication and authentic sources remain off.",
+  "next": "Verify hosted 5fe5948 exact before stable promotion or dev replacement. Independently review and run finished isolated DN-008 fixture historical coverage audit, if present, with new combined static and signed tests. Separate 24h fixture still running and has its own check. Do not duplicate scoped history/CSV, restore or owner-guide actual smoke. No authentic capture, approved bundles, or real publication.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main and dev exact d761aea hosted-green (48192480235); checkpoint 582dae5 exact local 2178 remains separate. Newest exact local 426a636 fully signed native 2209 pass; guarded causal fixture end-to-end + offline nonadmitted preview/proposal verified. Strict new hosted verification required.",
-  "last_verified_push": "582dae56aa994a091ff02d54f307798e51fcee24",
+  "ci": "Private main exact d761aea hosted-green (48192480235). Owner-authored private dev and checkpoint 5fe5948 exactly confirmed, source-identical to local 2,209-test 426a636; strict hosted run 48193969712 in progress.",
+  "last_verified_push": "5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6",
   "last_integrated_test_commit": "426a6369b2160b9bf53568ae0832095fa5d0f757",
   "test_count": 2209,
   "local_fixture_integration": "PASS",
@@ -106,7 +106,7 @@
   ],
   "local_checkpoint": "426a6369b2160b9bf53568ae0832095fa5d0f757",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48192480235",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48193969712",
   "test_skips": 0,
   "combined_coverage_percent": 92.24,
   "auth_ingest_guard_local": "PASS",
@@ -117,8 +117,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "d761aea00da021c45a3506e1a9fb21d76b7c96fe",
-  "remote_dev": "d761aea00da021c45a3506e1a9fb21d76b7c96fe",
-  "last_progress_utc": "2026-12-09T00:12:31Z",
+  "remote_dev": "5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6",
+  "last_progress_utc": "2026-12-09T00:13:14Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -126,5 +126,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "582dae56aa994a091ff02d54f307798e51fcee24"
+  "remote_checkpoint": "5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6"
 }
