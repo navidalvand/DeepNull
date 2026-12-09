@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Verify exact GitHub 48196074777/e1243c1 before stable promotion or dev replacement. Exactly signed native 9e18a20 is ready for dev once prior hosted finishes. Next independent F08 precision and confusion projection/UI needs unmodified genuine pinned synthetic benchmark parity and independent review. No repeat of scoped loads/restore or active 24-hour soak.",
+  "next": "Verify strict hosted 48197151277/0df54f8 before stable promotion or dev replacement. F08 precision/confusion API 38828b4 and native Persian UI b685498 await independent actual pinned fixture readback and combined native verification. Keep authentic and published evidence blocked; no repeat of completed scoped tests or active fixture soak.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main exact 5fe5948 last hosted-green 48193969712. Owner-authored private dev and work/p03-verified e1243c1 exact strict run 48196074777 started.",
-  "last_verified_push": "e1243c1b723105a7fd6d2f9640c2e341660fa08b",
+  "ci": "Private main exact e1243c1 completed strict hosted 48196074777 with new Node24 pins. Owner-authored private dev and work/p03-verified 0df54f8 their own strict run 48197151277 in progress.",
+  "last_verified_push": "0df54f80cb204804c67345af89265306d7aa6932",
   "last_integrated_test_commit": "9e18a20a21ac1f61761f05856d4b2fd30eb787fd",
   "test_count": 2291,
   "local_fixture_integration": "PASS",
@@ -118,23 +118,24 @@
     "Private owner-attributed dev/work checkpoint e1243c1 confirmed on GitHub after exact static, redacted current history, and 2239 exact source tests. Exact hosted 48196074777 started. Stable main remains verified at 5fe5948; no source mode, release or visibility change.",
     "F13 disable-only source scope integrated through exact p09_0012, private owner audit, disabled is one-way under this CLI and does not change mode. Malformed CLI argv are redacted; dedicated connection only, CAS/ACL/immutable transaction/revocation audited on guarded, disposable real PostgreSQL, actual CLI no-confirm/disable/audit/retry. No real use or provider call.",
     "Exact native 9e18a20: 2291 pass, 0 skips, 92.37% combined, static, five critical coverage checks and separate authenticated empty authentic TCP. Initial focused invocation against unmigrated test pair refused; explicit migration of only the signed disposable pair corrected setup.",
-    "Independent F08 recorded class precision and confusion matrix API and Persian view under development and external-to-author native fixture verification; no authentic evaluation change."
+    "Independent F08 recorded class precision and confusion matrix API and Persian view under development and external-to-author native fixture verification; no authentic evaluation change.",
+    "Private main exact e1243c1 hosted success and main fast-forward observed; user received updated fixture walkthrough and contrast/proof CLI. Private dev/checkpoint 0df54f8 observed under navidalvand after exact 2291-source proof and static/secret scans; strict 48197151277 started."
   ],
   "local_checkpoint": "9e18a20a21ac1f61761f05856d4b2fd30eb787fd",
   "checkpoint_branch": "work/p03-verified",
-  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48196074777",
+  "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48197151277",
   "test_skips": 0,
   "combined_coverage_percent": 92.37,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
-  "latest_dev_ci_commit": "5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6",
+  "latest_dev_ci_commit": "e1243c1b723105a7fd6d2f9640c2e341660fa08b",
   "verified_p02_commit": "e892133b663e322eede8611630bc48897db6fdf7",
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
-  "remote_main": "5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6",
-  "remote_dev": "e1243c1b723105a7fd6d2f9640c2e341660fa08b",
-  "last_progress_utc": "2026-12-09T00:33:12Z",
+  "remote_main": "e1243c1b723105a7fd6d2f9640c2e341660fa08b",
+  "remote_dev": "0df54f80cb204804c67345af89265306d7aa6932",
+  "last_progress_utc": "2026-12-09T00:34:30Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -142,5 +143,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "e1243c1b723105a7fd6d2f9640c2e341660fa08b"
+  "remote_checkpoint": "0df54f80cb204804c67345af89265306d7aa6932"
 }
