@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final, Never, cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -38,6 +38,25 @@ _REGISTRY_AUDIT_ADMIN_UID: Final = 0
 _AUDIT_CARRIER_MAX: Final = 4096
 _AUDIT_MAX_INT: Final = (1 << 63) - 1
 _AUDIT_CARRIER_SCHEMA: Final = "deepnull.registry-audit-carrier.v1"
+_SOURCE_OPS_ACTOR: Final = "deepnull_migrate"
+_SOURCE_OPS_DB_ENV: Final = "DEEPNULL_SOURCE_OPS_DATABASE_URL"
+_SOURCE_OPS_ID = re.compile(r"[a-z0-9][a-z0-9_.:-]{0,127}")
+_SOURCE_OPS_RESERVED = re.compile(r"(?:fixture|synthetic|test|mock)(?:[_.:-]|$)")
+_SOURCE_OPS_VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}")
+_SOURCE_OPS_INCIDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}")
+_SOURCE_OPS_REFUSED: Final = (
+    "source disable not verified; check private audit state before retrying"
+)
+
+
+class _SourceDisableArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> Never:
+        # argparse embeds raw values in errors including remainders and
+        # unexpected values on boolean flags. Never echo this command's argv.
+        self.exit(
+            2,
+            "deepnull: invalid source disable arguments; see 'deepnull ops disable-source --help'\n",
+        )
 
 
 def _serve_check(url: str) -> int:
@@ -229,6 +248,131 @@ def _pause_registry(opts: argparse.Namespace) -> int:
                 "event_sha256": result.event_sha256,
                 "publication_mode_changed": False,
                 "actor": result.actor,
+            },
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
+def _disable_source(opts: argparse.Namespace) -> int:
+    if (
+        opts.confirm != 1
+        or len(opts.reason) != 1
+        or _SOURCE_OPS_INCIDENT.fullmatch(opts.reason[0]) is None
+    ):
+        raise ConfigError("source disable requires --confirm and a valid incident ID")
+    if (
+        len(opts.source) != 1
+        or _SOURCE_OPS_ID.fullmatch(opts.source[0]) is None
+        or _SOURCE_OPS_RESERVED.match(opts.source[0])
+    ):
+        raise ConfigError("source disable requires one canonical non-fixture source ID")
+    if (
+        len(opts.expect_config_version) != 1
+        or _SOURCE_OPS_VERSION.fullmatch(opts.expect_config_version[0]) is None
+    ):
+        raise ConfigError("source disable requires the exact source configuration version")
+    source_id, expected_version, incident = (
+        opts.source[0],
+        opts.expect_config_version[0],
+        opts.reason[0],
+    )
+
+    dsn = os.environ.get(_SOURCE_OPS_DB_ENV, "")
+    if (
+        load_deployment(os.environ).fixture_mode
+        or not 1 <= len(dsn) <= 4096
+        or any(c.isspace() or not c.isprintable() for c in dsn)
+    ):
+        raise ConfigError("source disable requires an explicitly configured private migrator")
+
+    from sqlalchemy import make_url
+
+    from deepnull.clock import utc_iso
+    from deepnull.storage import make_engine
+
+    try:
+        url = make_url(dsn)
+    except (SQLAlchemyError, ValueError):
+        raise ConfigError(
+            "source disable requires an explicitly configured private migrator"
+        ) from None
+    database = url.database or ""
+    if (
+        url.drivername not in {"postgresql", "postgresql+psycopg"}
+        or url.username != _SOURCE_OPS_ACTOR
+        or re.fullmatch(r"[a-z][a-z0-9_-]{0,62}", database) is None
+        or database in {"postgres", "template0", "template1"}
+        or database.startswith(("deepnull_fixture", "deepnull_test"))
+    ):
+        raise ConfigError("source disable requires an explicitly configured private migrator")
+
+    try:
+        from deepnull.operations.source_ops import (
+            SourceDisableError,
+            SourceVersionMismatch,
+            disable_market_source,
+        )
+    except ImportError:
+        raise ConfigError("source disable is unavailable in this build") from None
+
+    # No provider access, admission or registry changes. Storage must still
+    # attest the physical database and actor, then atomically record the disable.
+    try:
+        engine = make_engine(url, dedicated=True)
+        try:
+            result = disable_market_source(
+                engine,
+                source_id=source_id,
+                expected_config_version=expected_version,
+                reason_sha256=hashlib.sha256(
+                    b"deepnull.ops.disable-source\0" + incident.encode("ascii")
+                ).hexdigest(),
+                confirm=True,
+            )
+        finally:
+            engine.dispose()
+        disabled = (
+            result.status == "DISABLED"
+            and result.changed is True
+            and result.event_sha256 is not None
+            and re.fullmatch(r"[a-f0-9]{64}", result.event_sha256) is not None
+            and result.recorded_at is not None
+        )
+        already_disabled = (
+            result.status == "ALREADY_DISABLED"
+            and result.changed is False
+            and result.event_sha256 is None
+            and result.recorded_at is None
+        )
+        if (
+            result.source_id != source_id
+            or result.config_version != expected_version
+            or result.actor != f"postgres:{_SOURCE_OPS_ACTOR}"
+            or not (disabled or already_disabled)
+        ):
+            raise ConfigError(_SOURCE_OPS_REFUSED)
+        recorded_at = utc_iso(result.recorded_at) if result.recorded_at is not None else None
+    except SourceVersionMismatch:
+        raise ConfigError(
+            "source configuration version changed; verify it before retrying"
+        ) from None
+    except (SourceDisableError, SQLAlchemyError, ValueError):
+        raise ConfigError(_SOURCE_OPS_REFUSED) from None
+
+    print(
+        json.dumps(
+            {
+                "status": result.status,
+                "scope": "PRIVATE_SOURCE_DISABLE_ONLY",
+                "source_id": result.source_id,
+                "config_version": result.config_version,
+                "event_sha256": result.event_sha256,
+                "recorded_at": recorded_at,
+                "actor": result.actor,
+                "changed": result.changed,
+                "publication_mode_changed": False,
             },
             sort_keys=True,
         )
@@ -657,9 +801,15 @@ def _replay_fixture_cli(opts: argparse.Namespace) -> int:
 
 
 def main(args: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="deepnull", description="DeepNull private research runtime"
+    argv = sys.argv[1:] if args is None else args
+    parser_type = (
+        _SourceDisableArgumentParser
+        if argv[:2] == ["ops", "disable-source"]
+        else argparse.ArgumentParser
     )
+    # parse_args() reports unknown leftovers on the root parser even when
+    # their subcommand was recognized, so redact there and in its subparsers.
+    parser = parser_type(prog="deepnull", description="DeepNull private research runtime")
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve-check", help="check the local read API health")
     serve.add_argument("--url", default="http://127.0.0.1:8000")
@@ -734,6 +884,21 @@ def main(args: list[str] | None = None) -> int:
     pause.add_argument("--track", choices=["MARKET_ONLY", "AUGMENTED"], default="MARKET_ONLY")
     pause.add_argument("--expect-generation", required=True, type=int)
     pause.add_argument("--confirm", action="store_true", help="explicit operator confirmation")
+    disable_source = ops_commands.add_parser(
+        "disable-source",
+        help="disable one private market source with an exact configuration version and audit reason",
+        allow_abbrev=False,
+    )
+    disable_source.add_argument(
+        "--source", action="append", required=True, help="canonical source identifier"
+    )
+    disable_source.add_argument(
+        "--expect-config-version", action="append", required=True, help="exact current version"
+    )
+    disable_source.add_argument(
+        "--reason", action="append", required=True, help="short incident ID, not private notes"
+    )
+    disable_source.add_argument("--confirm", action="count", help="explicit operator confirmation")
     disk = ops_commands.add_parser(
         "disk-budget", help="read capacity of one approved local artifact volume only"
     )
@@ -775,7 +940,7 @@ def main(args: list[str] | None = None) -> int:
     replay.add_argument("--dataset-id")
     replay.add_argument("--code-commit")
     replay.add_argument("--experiment", choices=["E01", "E02"], default="E01")
-    opts = parser.parse_args(args)
+    opts = parser.parse_args(argv)
     try:
         if opts.command == "benchmark" and opts.benchmark_command == "run":
             return _benchmark(opts)
@@ -783,6 +948,8 @@ def main(args: list[str] | None = None) -> int:
             return _calibrate(opts)
         if opts.command == "ops" and opts.ops_command == "pause":
             return _pause_registry(opts)
+        if opts.command == "ops" and opts.ops_command == "disable-source":
+            return _disable_source(opts)
         if opts.command == "ops" and opts.ops_command == "disk-budget":
             return _disk_budget(opts.artifact_root)
         if opts.command == "registry" and opts.registry_command == "rollback-preflight":

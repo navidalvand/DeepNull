@@ -216,6 +216,64 @@ def _pid(conn: Connection) -> int:
     return conn.execute(text("SELECT pg_backend_pid()")).scalar_one()
 
 
+def test_actual_cli_disables_exact_source_once_and_checks_private_audit(
+    auth: _Roles, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from deepnull import cli
+
+    with auth.owner.begin() as conn:
+        source_id = _source(conn)
+    monkeypatch.setenv("DEEPNULL_PROFILE", "test")
+    monkeypatch.setenv("DEEPNULL_FIXTURE_MODE", "false")
+    monkeypatch.setenv(
+        "DEEPNULL_SOURCE_OPS_DATABASE_URL", auth.owner.url.render_as_string(hide_password=False)
+    )
+    incident = "DN-034.fixture-only"
+    command = [
+        "ops",
+        "disable-source",
+        "--source",
+        source_id,
+        "--expect-config-version",
+        _CONFIG,
+        "--reason",
+        incident,
+    ]
+    assert cli.main(command) == 2
+    refused = capsys.readouterr()
+    assert refused.out == "" and incident not in refused.err
+    with auth.owner.connect() as conn:
+        assert _enabled(conn, source_id) and _count(conn, source_id) == 0
+
+    assert cli.main([*command, "--confirm"]) == 0
+    observed = capsys.readouterr()
+    assert observed.err == "" and incident not in observed.out
+    result = json.loads(observed.out)
+    assert result["status"] == "DISABLED"
+    assert result["scope"] == "PRIVATE_SOURCE_DISABLE_ONLY"
+    assert result["source_id"] == source_id and result["changed"] is True
+    assert result["publication_mode_changed"] is False
+    with auth.owner.connect() as conn:
+        assert not _enabled(conn, source_id) and _count(conn, source_id) == 1
+        sha, reason = conn.execute(
+            text(f"SELECT event_sha256,reason_sha256 FROM {_LEDGER} WHERE source_id=:source"),
+            {"source": source_id},
+        ).one()
+        assert result["event_sha256"] == sha
+        assert (
+            reason
+            == hashlib.sha256(
+                b"deepnull.ops.disable-source\0" + incident.encode("ascii")
+            ).hexdigest()
+        )
+
+    assert cli.main([*command, "--confirm"]) == 0
+    retried = json.loads(capsys.readouterr().out)
+    assert retried["status"] == "ALREADY_DISABLED" and retried["event_sha256"] is None
+    with auth.owner.connect() as conn:
+        assert _count(conn, source_id) == 1
+
+
 def _await_db_lock(engine: Engine, waiter: int, blocker: int) -> None:
     deadline = monotonic() + 2.0
     with engine.connect() as conn:
