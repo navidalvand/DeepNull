@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Finish exact signed PG17 default-read-only local 4e31d0f combined run, inspect actual separate empty authentic TCP, then exact static/secret checks. Continue isolating the measured light-theme mobile/desktop low-contrast labels, artifact-only fixture restore and Node 24 action pin verification. Do not repeat completed scoped loads, database-only restore, or active 24-hour soak.",
+  "next": "Run exact combined signed native suite after independent/lead review of the synthetic artifact rehearsal. Check final commit Markdown/static/secret history, push owner-authored dev and checkpoint only when locally verified, then await new exact hosted Node24/build/test/security run before stable promotion. No repeated scoped history/CSV, database restore or active 24h soak.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -109,9 +109,11 @@
     "Exact 5fe5948 full strict hosted run 48193969712 passed and private main fast-forward was independently observed under navidalvand. All scans passed; hosted annotation notes older two JavaScript actions used the Node 24 runner compatibility layer.",
     "Exact root 4e31d0f with explicit offline synthetic historical audit under full native verification. Exact duplicate CLI stdout SHA c0776e10... reports 104 declared eligible cutoffs and 40 nominal nonoverlap. Default authentic audit remains BLOCKED_FOR_1H_VALIDATION. Independent review passed 79 focused tests and byte-identical parent/candidate Parquet/manifest.",
     "Scoped Chromium check exact 1b7368d identified light normal-text sample qualifier and provenance contrast 3.886669:1 at 360 and 1280. Refactor and independent real-browser recheck underway; no full contrast, focus, WCAG, or NFR10 pass.",
-    "Exact native 4e31d0f signed PG17 default-read-only integration finished: 2234 pass, 0 skips, 92.36% combined, static, five critical coverage checks and separate authentic TCP. The explicit historical CLI is synthetic and default authentic audit remains blocked."
+    "Exact native 4e31d0f signed PG17 default-read-only integration finished: 2234 pass, 0 skips, 92.36% combined, static, five critical coverage checks and separate authentic TCP. The explicit historical CLI is synthetic and default authentic audit remains blocked.",
+    "F15 candidate measured independently at exact 0eefac6: 13.715579:1 light, 15.198075:1 dark for two corrected labels at 360/1280, all seven sampled text items pass and exact quote, both safety notices and provenance remain visible. Dark native keyboard focus limited; integrated UI delta dcb679c identical. No full NFR10 or WCAG claim.",
+    "Node 24 actions tested locally statically; new supported checkout 7.0.1 and setup-uv 10.4.2 pins, original distribution origin, dependency binary/version and least privilege unchanged. Actual new hosted run not yet started."
   ],
-  "local_checkpoint": "4e31d0f69e45a74ad89293d4dd09ee68627d8deb",
+  "local_checkpoint": "278863c327a09b79743f0d8f43cfab915b9d0247",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48193969712",
   "test_skips": 0,
@@ -125,7 +127,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6",
   "remote_dev": "5fe5948c3ac3fc4d7d776c48eeeefdb0a0441ed6",
-  "last_progress_utc": "2026-12-09T00:22:47Z",
+  "last_progress_utc": "2026-12-09T00:23:01Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
