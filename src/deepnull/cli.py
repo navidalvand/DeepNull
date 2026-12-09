@@ -685,6 +685,9 @@ def main(args: list[str] | None = None) -> int:
     data_commands = data.add_subparsers(dest="data_command", required=True)
     audit = data_commands.add_parser("audit")
     audit.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
+    data_commands.add_parser(
+        "audit-fixture", help="audit the built-in synthetic coverage ledger offline without writes"
+    )
     backfill = data_commands.add_parser("backfill", help="validate a local archive without writes")
     backfill.add_argument("--registry", type=Path, default=Path("configs/sources.yaml"))
     backfill.add_argument("--source", required=True)
@@ -811,6 +814,15 @@ def main(args: list[str] | None = None) -> int:
             return 0
         if opts.command == "data" and opts.data_command == "audit":
             print(json.dumps(readiness_report(load_catalog(opts.registry)), sort_keys=True))
+            return 0
+        if opts.command == "data" and opts.data_command == "audit-fixture":
+            from deepnull.features.fixture_dataset import audit_fixture_dataset
+
+            try:
+                report = audit_fixture_dataset()
+            except ValueError:
+                raise RegistryError("synthetic fixture coverage audit refused") from None
+            print(json.dumps(report, sort_keys=True, allow_nan=False))
             return 0
         if opts.command == "data" and opts.data_command == "backfill":
             catalog = load_catalog(opts.registry)
