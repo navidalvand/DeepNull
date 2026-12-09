@@ -415,45 +415,62 @@ def _valid_source_scope(source: SourceItem, *, fixture: bool) -> bool:
         (source.admission == "FIXTURE_ONLY") == fixture
         and source.source_id.startswith("fixture:") == fixture
         and (source.rights == "FIXTURE") == fixture
+        and (source.admission != "ADMITTED" or source.rights == "APPROVED_INTERNAL")
     )
 
 
-def _source_health(source: SourceItem, now: datetime) -> str:
-    times = (source.checked_at, source.last_success_at, source.observed_at)
-    if (
-        source.admission != "ADMITTED"
-        or source.rights != "APPROVED_INTERNAL"
-        or source.checked_at is None
-        or any(when is not None and when > now for when in times)
-        or "TELEMETRY_EXPIRED" in source.degradation
-        or (
-            source.health == "HEALTHY"
-            and (
-                any(when is None for when in times)
-                or source.error_category is not None
-                or source.quota_status == "EXHAUSTED"
+def _source_telemetry_consistent(source: SourceItem, now: datetime) -> bool:
+    """Validate the displayed group against the response clock, not the browser clock."""
+    checked, succeeded, observed = source.checked_at, source.last_success_at, source.observed_at
+    if source.admission != "ADMITTED" or checked is None:
+        no_telemetry_reason = {
+            "NOT_ADMITTED": "NOT_ADMITTED",
+            "CONFIGURED_ONLY": "CONFIG_ONLY",
+            "FIXTURE_ONLY": "FIXTURE_ONLY",
+            "ADMITTED": "NOT_MONITORED",
+        }[source.admission]
+        return (
+            source.health == "UNKNOWN"
+            and source.degradation == (no_telemetry_reason,)
+            and all(
+                value is None
+                for value in (
+                    checked,
+                    succeeded,
+                    observed,
+                    source.lag_seconds,
+                    source.quota_status,
+                    source.error_category,
+                )
             )
         )
-        or (source.last_success_at is not None and source.last_success_at > source.checked_at)
-        or (
-            source.observed_at is not None
-            and (source.last_success_at is None or source.observed_at > source.last_success_at)
-        )
+    if (
+        checked > now
+        or (succeeded is not None and succeeded > checked)
+        or (observed is not None and (succeeded is None or observed > succeeded))
+        or source.lag_seconds
+        != (None if observed is None else int((now - observed).total_seconds()))
     ):
-        return "UNKNOWN"
-    return source.health
+        return False
+    if source.health == "UNKNOWN":
+        return (
+            source.degradation == ("TELEMETRY_EXPIRED",)
+            and source.quota_status is None
+            and source.error_category is None
+        )
+    if source.health == "HEALTHY":
+        return (
+            not source.degradation
+            and observed is not None
+            and source.quota_status != "EXHAUSTED"
+            and source.error_category is None
+        )
+    reason = "SOURCE_DEGRADED" if source.health == "DEGRADED" else "SOURCE_UNAVAILABLE"
+    return source.degradation == (reason,)
 
 
-def _source_card(source: SourceItem, now: datetime) -> None:
-    health = _source_health(source, now)
-
-    def past(when: datetime | None) -> datetime | None:
-        return when if when is not None and when <= now else None
-
-    observed = past(source.observed_at)
-    lag = source.lag_seconds if observed is not None else None
-    quota = source.quota_status if health != "UNKNOWN" else None
-    error = source.error_category if health != "UNKNOWN" else None
+def _source_card(source: SourceItem, *, telemetry_valid: bool) -> None:
+    health = source.health if telemetry_valid else "UNKNOWN"
     with st.container(border=True):
         st.caption("شناسهٔ منبع")
         st.code(source.source_id, language=None, wrap_lines=True)
@@ -462,13 +479,18 @@ def _source_card(source: SourceItem, now: datetime) -> None:
         st.caption("دارایی‌ها: " + "، ".join(_ASSET[asset] for asset in source.assets))
         with st.expander(f"جزئیات {source.source_id}"):
             st.text("حقوق استفاده: " + _RIGHTS[source.rights])
-            _time_field("زمان آخرین بررسی (تهران)", past(source.checked_at))
-            _time_field("آخرین دریافت موفق (تهران)", past(source.last_success_at))
-            _time_field("زمان آخرین مشاهده (تهران)", observed)
+            if not telemetry_valid:
+                st.warning("داده‌های پایش این منبع ناسازگار است و نمایش داده نمی‌شود.")
+                return
+            _time_field("زمان آخرین بررسی (تهران)", source.checked_at)
+            _time_field("آخرین دریافت موفق (تهران)", source.last_success_at)
+            _time_field("زمان آخرین مشاهده (تهران)", source.observed_at)
             st.caption("عمر آخرین مشاهده نسبت به ساعت سرور")
+            lag, quota, error = source.lag_seconds, source.quota_status, source.error_category
             st.text(_UNKNOWN if lag is None else f"{lag:,} ثانیه")
             st.text("سهمیه: " + (_QUOTA[quota] if quota else _UNKNOWN))
-            st.text("نوع خطا: " + (_ERROR[error] if error else "ثبت نشده"))
+            error_label = _UNKNOWN if health == "UNKNOWN" else "ثبت نشده"
+            st.text("نوع خطا: " + (_ERROR[error] if error else error_label))
             if source.degradation:
                 st.caption("علت محدودیت: " + "، ".join(_DEGRADATION[d] for d in source.degradation))
 
@@ -482,6 +504,7 @@ def _sources(status: MarketStatus | None, sources: Sources | None) -> None:
     fixture = sources.data_mode == "FIXTURE"
     if (
         not _cohorts_match(status, sources)
+        or sources.asset is not None  # This view requests the unfiltered catalog.
         or (sources.status == "FIXTURE_ONLY") != fixture
         or any(not _valid_source_scope(row, fixture=fixture) for row in sources.items)
         or len({row.source_id for row in sources.items}) != len(sources.items)
@@ -494,12 +517,28 @@ def _sources(status: MarketStatus | None, sources: Sources | None) -> None:
         "SOURCE_HEALTH_RECORDED": "آخرین بررسی ثبت‌شدهٔ هر منبع در ادامه آمده است.",
         "FIXTURE_ONLY": "این بخش فقط برای بررسی نرم‌افزار است و سلامت منابع واقعی را نشان نمی‌دهد.",
     }
-    st.info(messages[sources.status])
+    rows = tuple(
+        (
+            row,
+            _source_telemetry_consistent(row, sources.server_time)
+            and (row.health == "UNKNOWN" or sources.status == "SOURCE_HEALTH_RECORDED"),
+        )
+        for row in sources.items
+    )
+    if fixture:
+        display_status = "FIXTURE_ONLY"
+    elif any(valid and row.health != "UNKNOWN" for row, valid in rows):
+        display_status = "SOURCE_HEALTH_RECORDED"
+    elif any(row.admission == "ADMITTED" for row, _ in rows):
+        display_status = "SOURCE_HEALTH_UNAVAILABLE"
+    else:
+        display_status = "NO_ADMITTED_SOURCE"
+    st.info(messages[display_status])
     _time_field("زمان پاسخ API به وقت تهران", sources.server_time)
     if not sources.items:
         st.caption("رکوردی برای نمایش وجود ندارد.")
-    for source in sources.items:
-        _source_card(source, sources.server_time)
+    for source, valid in rows:
+        _source_card(source, telemetry_valid=valid)
 
 
 def _cohort_allowed(record: ForecastSummary, *, fixture: bool) -> bool:

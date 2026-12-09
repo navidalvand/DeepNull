@@ -433,6 +433,165 @@ def test_source_ui_does_not_render_untrusted_detail_or_future_health(
     assert not _values(app, "code")
 
 
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"checked_at": utc_iso(_NOW + timedelta(seconds=1))},
+        {"checked_at": utc_iso(_NOW - timedelta(seconds=1))},
+        {"last_success_at": utc_iso(_NOW - timedelta(seconds=1))},
+        {"observed_at": None, "health": "DEGRADED", "degradation": ["SOURCE_DEGRADED"]},
+        {"lag_seconds": 19},
+        {"health": "UNKNOWN", "degradation": ["TELEMETRY_EXPIRED"]},
+    ],
+    ids=(
+        "future-check",
+        "last-after-check",
+        "observed-after-last",
+        "orphan-lag",
+        "wrong-lag",
+        "expired-quota",
+    ),
+)
+def test_source_panel_refuses_inconsistent_telemetry_as_one_group(
+    offline: Callable[..., Any], patch: dict[str, object]
+) -> None:
+    payload = _sources(_zero_lag_source())
+    payload["items"][0].update(patch)
+    calls = offline({_STATUS: _status(), _MARKET: _market(), _SOURCES: payload})
+    app = _select(_start(), "سلامت منابع")
+    assert not app.exception
+    assert calls == [_STATUS, _MARKET, _STATUS, _SOURCES]
+    assert "وضعیت پایش: در انتظار شواهد معتبر" in _values(app, "text")
+    assert "پذیرش: پذیرفته شده" in _values(app, "text")
+    assert len(_values(app, "code")) == 2  # Only response time and source identity.
+    assert "admitted-qa" in _values(app, "code")
+    assert not any(s.endswith("ثانیه") or s.startswith("سهمیه:") for s in _values(app, "text"))
+    assert any("ناسازگار" in s for s in _values(app, "warning"))
+    assert any("شواهد معتبر" in s for s in _values(app, "info"))
+
+
+@pytest.mark.parametrize("fixture", [False, True], ids=("configured", "fixture"))
+def test_source_panel_will_not_treat_nonadmitted_telemetry_as_historical(
+    offline: Callable[..., Any], fixture: bool
+) -> None:
+    row = SourceReadRecord(
+        source_id="fixture:p01" if fixture else "configured-qa",
+        assets=(_GOLD,),
+        admission="FIXTURE_ONLY" if fixture else "CONFIGURED_ONLY",
+        rights="FIXTURE" if fixture else "UNKNOWN",
+    )
+    payload = _sources(row, fixture=fixture)
+    payload["items"][0].update(
+        checked_at=utc_iso(_NOW),
+        last_success_at=utc_iso(_NOW),
+        observed_at=utc_iso(_NOW),
+        lag_seconds=0,
+    )
+    offline(
+        {_STATUS: _status(fixture=fixture), _MARKET: _market(fixture=fixture), _SOURCES: payload}
+    )
+    app = _select(_start(), "سلامت منابع")
+    assert not app.exception
+    assert row.source_id in _values(app, "code")
+    assert len(_values(app, "code")) == 2 and "0 ثانیه" not in _values(app, "text")
+    assert any("ناسازگار" in s for s in _values(app, "warning"))
+
+
+def test_source_panel_keeps_coherent_expired_history_without_claiming_current_health(
+    offline: Callable[..., Any],
+) -> None:
+    expired = SourceReadRecord(
+        source_id="expired-qa",
+        assets=(_GOLD,),
+        admission="ADMITTED",
+        rights="APPROVED_INTERNAL",
+        telemetry=SourceTelemetry(
+            health="DEGRADED",
+            checked_at=_NOW - timedelta(seconds=20),
+            valid_until=_NOW - timedelta(seconds=1),
+            last_success_at=_NOW - timedelta(seconds=22),
+            observed_at=_NOW - timedelta(seconds=25),
+            quota_status="NEAR_LIMIT",
+            error_category="TIMEOUT",
+        ),
+    )
+    offline({_STATUS: _status(), _MARKET: _market(), _SOURCES: _sources(expired)})
+    app = _select(_start(), "سلامت منابع")
+    assert not app.exception and not app.warning
+    assert "وضعیت پایش: در انتظار شواهد معتبر" in _values(app, "text")
+    assert "25 ثانیه" in _values(app, "text") and len(_values(app, "code")) == 5
+    assert "سهمیه: نزدیک سقف" not in _values(app, "text")
+    assert "نوع خطا: پایان مهلت پاسخ" not in _values(app, "text")
+    assert "نوع خطا: نامشخص" in _values(app, "text")
+    assert "نوع خطا: ثبت نشده" not in _values(app, "text")
+    assert any("اعتبار بررسی قبلی منقضی شده" in s for s in _values(app, "caption"))
+
+
+def test_source_panel_withholds_current_claim_when_envelope_says_unavailable(
+    offline: Callable[..., Any],
+) -> None:
+    payload = _sources(_zero_lag_source())
+    payload["status"] = "SOURCE_HEALTH_UNAVAILABLE"
+    offline({_STATUS: _status(), _MARKET: _market(), _SOURCES: payload})
+    app = _select(_start(), "سلامت منابع")
+    assert not app.exception
+    assert "وضعیت پایش: در انتظار شواهد معتبر" in _values(app, "text")
+    assert len(_values(app, "code")) == 2 and "0 ثانیه" not in _values(app, "text")
+
+
+def test_source_panel_preserves_a_valid_reported_outage_beside_invalid_telemetry(
+    offline: Callable[..., Any],
+) -> None:
+    outage = SourceReadRecord(
+        source_id="outage-qa",
+        assets=(_GOLD,),
+        admission="ADMITTED",
+        rights="APPROVED_INTERNAL",
+        telemetry=SourceTelemetry(
+            health="UNAVAILABLE",
+            checked_at=_NOW,
+            valid_until=_NOW + timedelta(seconds=1),
+            quota_status="EXHAUSTED",
+            error_category="RATE_LIMITED",
+        ),
+    )
+    payload = _sources(_zero_lag_source(), outage)
+    payload["items"][0]["lag_seconds"] = 99
+    offline({_STATUS: _status(), _MARKET: _market(), _SOURCES: payload})
+    app = _select(_start(), "سلامت منابع")
+    assert not app.exception
+    text = _values(app, "text")
+    assert "وضعیت پایش: در انتظار شواهد معتبر" in text
+    assert "وضعیت پایش: خارج از دسترس طبق آخرین بررسی ثبت‌شده" in text
+    assert "سهمیه: سقف مصرف شده" in text and "نوع خطا: محدودیت نرخ درخواست" in text
+    assert len(_values(app, "code")) == 4 and "99 ثانیه" not in text
+    assert sum("ناسازگار" in s for s in _values(app, "warning")) == 1
+
+
+def test_source_panel_refuses_an_asset_filtered_envelope_on_the_unfiltered_view(
+    offline: Callable[..., Any],
+) -> None:
+    filtered_empty = _sources()
+    filtered_empty["asset"] = _GOLD.value
+    calls = offline({_STATUS: _status(), _MARKET: _market(), _SOURCES: filtered_empty})
+    app = _select(_start(), "سلامت منابع")
+    assert not app.exception and calls[-1] == _SOURCES
+    assert not _values(app, "info") and not _values(app, "code")
+    assert any("منشأ دادهٔ سلامت منابع تأیید نشد" in s for s in _values(app, "warning"))
+
+
+def test_source_panel_does_not_call_a_restricted_source_admitted(
+    offline: Callable[..., Any],
+) -> None:
+    payload = _sources(_zero_lag_source())
+    payload["items"][0]["rights"] = "RESTRICTED"
+    offline({_STATUS: _status(), _MARKET: _market(), _SOURCES: payload})
+    app = _select(_start(), "سلامت منابع")
+    assert not app.exception and not _values(app, "code")
+    assert not _values(app, "text")
+    assert any("منشأ دادهٔ سلامت منابع تأیید نشد" in s for s in _values(app, "warning"))
+
+
 def test_methodology_is_static_offline_and_unit_preference_survives_navigation(
     offline: Callable[..., Any],
 ) -> None:

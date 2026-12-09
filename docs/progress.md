@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The repository is private. Stable `main` is [46c4b73](https://github.com/navidalvand/DeepNull/commit/46c4b73c3c424942469c3d629911136db11c2338), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48228190750) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
+The repository is private. Stable `main` is [1487514](https://github.com/navidalvand/DeepNull/commit/1487514cd27961122e79a553a01f8a8eb0e24a55), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48230563240) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -45,3 +45,5 @@ The private offline soak checker distinguishes a complete one-cycle smoke from t
 2026-12-09 04:24Z: private main advanced to `8bb35b4` after exact hosted PostgreSQL 16 (2,840 passed, 95.42%), both Docker previews, isolation and security passed. The owner has the combined History filters and table walkthrough. The separate unwired synthetic context is on dev/checkpoint `46c4b73` pending hosted checks; no authentic market data or activation.
 
 2026-12-09: private main advanced to `46c4b73` only after exact hosted checks. Independent native tests then matched the synthetic context across real stored observations and separately built in-memory fixtures at three cutoffs. This is test evidence, not live price context, provider admission or publication.
+
+2026-12-09: exact hosted checks passed the synthetic database replay proof and private main advanced to `1487514`. The next source-health presentation fix passed independent local product tests. It does not enable actual source telemetry, collection, or financial publication.
