@@ -21,7 +21,7 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Verify completed exact hosted 48199315683/e140e26 before stable promotion or dev replacement. Guarded local-only fixture evaluation launcher 631fb9a/3b2838d and optional hosted smoke adac945 await independent re-review together. No actual provider, data admission, public forecast or release readiness claim. Earlier scoped load/restore and active soak are not repeated.",
+  "next": "Complete exact fresh signed native check for hardened opt-in local fixture evaluation launcher and hosted runtime smoke; Docker startup is not locally asserted. Check exact hosted 48199315683/e140e26 before stable promotion or dev replacement. No scope/real/publication change.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
@@ -127,9 +127,10 @@
     "Actual isolated signed PG17/Chromium fixture F08 at 360x800 and 1280x900: all six matching native precision/matrices, keyboard navigation/reading, focused native tables/no overflow. Mobile research warning below fold reached by one PageDown. No general WCAG or real read claim.",
     "F16 JSON reuses exact operator/rights/bounds as existing byte-stable CSV, nine real scoped tests with read-only role. First combined run reused a mutated QA database and 3 warm-state asserts failed; same exact source on new signed pair passed 2331/0 skips/92.47%, five critical lines/static and separate empty authentic TCP. No authentic export port.",
     "Observed exact owner-attributed private work/p03-verified e140e26 after fresh signed native 2,331-case F16 proof and exact static/secret scans. Initial fixture launcher Make/remote context hardening identified and corrected in separate candidate, pending independent re-review.",
-    "Private main exact b99eafd hosted success and exact owner-attributed fast-forward observed; F08 six synthetic confusion/precision reports verified in native and real browser. Private dev/checkpoint e140e26 observed, new 48199315683 started. Optional launcher still unverified in Docker."
+    "Private main exact b99eafd hosted success and exact owner-attributed fast-forward observed; F08 six synthetic confusion/precision reports verified in native and real browser. Private dev/checkpoint e140e26 observed, new 48199315683 started. Optional launcher still unverified in Docker.",
+    "Integrated hardened local-only fixture evaluation launcher (both prior Make override/remote daemon blockers independently closed) and compatible existing hosted fixture smoke. Verified offline report creation and real Compose quiet configuration, no actual local Docker startup. Native combined/check-static and equivalent hosted runtime evidence pending."
   ],
-  "local_checkpoint": "f17734b4dea45d16431b615de6644f916b98f92f",
+  "local_checkpoint": "3789e07112ff98b8fdd02595bbfed47aacd321cd",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48199315683",
   "test_skips": 0,
@@ -143,7 +144,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "b99eafdc0c5e2e5d9a4d7b2828344a4dd9f6519d",
   "remote_dev": "e140e2652392b9dad473d4f2999feee30bd2dd77",
-  "last_progress_utc": "2026-12-09T00:48:50Z",
+  "last_progress_utc": "2026-12-09T00:49:16Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
