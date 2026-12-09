@@ -170,3 +170,18 @@ uv run --offline --no-sync deepnull ops disable-source --source source-id \
 ```
 
 `DISABLED` records a private audit-event hash and revokes that source's live admission epoch in the same transaction. An exact repeated request returns `ALREADY_DISABLED` without recording a second change. If the configuration version changed or the outcome is uncertain, verify current state and the audit before retrying. The command cannot admit or re-enable a source, start collection, change a model, or publish forecasts. The existing migrator still owns its schema; this is a scoped command, not a new restricted SQL role. Verified only on disposable databases.
+
+## Navasan private historical day-pair diagnostic
+
+Only use privately held responses the data owner permits you to retain and inspect. Keep them outside Git. The tool has no credential, fetch, storage, market entry, or forecasting capability. Do not send a key in chat, in a shell argument, or over the provider's documented HTTP examples. Verify provider-approved TLS and permissions separately.
+
+Input is a private directory with a small `manifest.json` array of one to sixty entries. Every entry has only `date` (Jalali YYYY-MM-DD), `gold_sha256` and `usd_sha256` (lowercase hexadecimal hashes of the exact authorized bytes). Use filenames `DATE.18ayar.json` and `DATE.usd_sell.json` for the two pinned list responses. The published wire example is schematic and was not authenticated; real schema discrepancies fail closed and need review before changing the parser.
+
+```sh
+umask 077
+MANIFEST_SHA=$(sha256sum -- "$PRIVATE_DAY_DIR/manifest.json" | cut -d' ' -f1)
+uv run --offline --locked --no-sync deepnull data audit-navasan \
+  --directory "$PRIVATE_DAY_DIR" --manifest-sha256 "$MANIFEST_SHA"
+```
+
+The report exposes lengths/clock bounds, spacing, conflicts, and same-Tehran-day tentative hour pairs at provider update time, not prices, model classes, actual market events, legal approval or historical availability. The balance of duplicate/conflict counts is not additive; duplicate rows at conflicting timestamps are also included in the conflict row count. The matching test uses the nearest gold update within five minutes of +60m (earlier on ties), with a prior or same-second FX update within 15m. These are exploratory support counts, not V3 labels or a protected temporal dataset. It never writes to the database.

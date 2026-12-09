@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "attribution": "The GDELT Project, https://www.gdeltproject.org/",
+  "terms": "https://www.gdeltproject.org/about.html",
+  "url_prefix": "https://data.gdeltproject.org/gdeltv3/gal/",
+  "url_suffix": ".gal.json.gz",
+  "fixed_selection": "2020-01-01 and 2020-01-02 at 00:01, 00:16, 00:31 and 00:46 UTC; no substitution",
+  "max_compressed_bytes_per_file": 800000,
+  "max_uncompressed_bytes_per_file": 8000000,
+  "attempted": 8,
+  "parsed": 8,
+  "count_order": ["all", "fa", "en"],
+  "totals": [14599, 17, 6259],
+  "window_coverage_verified": false,
+  "market_relevance_verified": false,
+  "historical_availability_verified": false,
+  "publisher_content_retained": false,
+  "admission": "RESEARCH_ONLY",
+  "files": [
+    {"key":"20200101000100","status":200,"compressed_bytes":117712,"decompressed_bytes":467720,"sha256":"07a176c403427660dde32633f1568d498eecced5e2fd7e24dcb9eb7732181dfb","response_date_utc":"2026-12-09T05:40:16Z","received_at_utc":"2026-12-09T06:03:12.472344Z","last_modified_utc":"2022-01-17T14:28:28Z","counts":[1247,1,474],"unique_hosts":[585,1,285]},
+    {"key":"20200101001600","status":200,"compressed_bytes":133508,"decompressed_bytes":537691,"sha256":"eb757ccfe81509ca4d797bf30afc2f06a1136d75c94a1a6e93a7bd2b450838b0","response_date_utc":"2026-12-09T05:56:34Z","received_at_utc":"2026-12-09T06:03:12.459149Z","last_modified_utc":"2022-01-17T14:28:28Z","counts":[1419,0,621],"unique_hosts":[634,0,339]},
+    {"key":"20200101003100","status":200,"compressed_bytes":218864,"decompressed_bytes":913292,"sha256":"dad3192c4eefe6fa67f00acaafcf328344b3b21bef9cc33c5200bdaf2e7450c3","response_date_utc":"2026-12-09T05:40:25Z","received_at_utc":"2026-12-09T06:03:18.134908Z","last_modified_utc":"2022-01-17T14:28:28Z","counts":[2424,5,1229],"unique_hosts":[829,2,474]},
+    {"key":"20200101004600","status":200,"compressed_bytes":218535,"decompressed_bytes":896568,"sha256":"ed9849a73477b0467fc13124f7a4abc000e53c8cc84eb3df7c9104bab9ed8010","response_date_utc":"2026-12-09T05:57:32Z","received_at_utc":"2026-12-09T06:03:18.082782Z","last_modified_utc":"2022-01-17T14:28:28Z","counts":[2411,3,1038],"unique_hosts":[755,2,380]},
+    {"key":"20200102000100","status":200,"compressed_bytes":120998,"decompressed_bytes":496116,"sha256":"7ca7eb95dd0b5453155ba0a707cd019eec77dfeb75eb1c93463bb6fface4db62","response_date_utc":"2026-12-09T06:03:22Z","received_at_utc":"2026-12-09T06:03:22.851465Z","last_modified_utc":"2022-01-17T14:28:39Z","counts":[1328,2,515],"unique_hosts":[560,2,273]},
+    {"key":"20200102001600","status":200,"compressed_bytes":196711,"decompressed_bytes":820277,"sha256":"6fe2a9c318740b4004f61bdbc4cdcba8f4eef5b70910294c89453fb376b73978","response_date_utc":"2026-12-09T06:03:22Z","received_at_utc":"2026-12-09T06:03:22.814871Z","last_modified_utc":"2022-01-17T14:28:40Z","counts":[2212,0,822],"unique_hosts":[724,0,341]},
+    {"key":"20200102003100","status":200,"compressed_bytes":146620,"decompressed_bytes":600792,"sha256":"b9110246f91b0ccb49dc97adcc8d53356354d83c421ee5d6c1c1ff2ca27156db","response_date_utc":"2026-12-09T06:03:26Z","received_at_utc":"2026-12-09T06:03:26.842641Z","last_modified_utc":"2022-01-17T14:28:40Z","counts":[1603,0,756],"unique_hosts":[650,0,357]},
+    {"key":"20200102004600","status":200,"compressed_bytes":182137,"decompressed_bytes":730018,"sha256":"8bfa12dfdbceaa96db549be43b3dbb4fee8fa86ba94ed23b17cc48a0e6da80c5","response_date_utc":"2026-12-09T06:03:26Z","received_at_utc":"2026-12-09T06:03:26.830788Z","last_modified_utc":"2022-01-17T14:28:40Z","counts":[1955,6,804],"unique_hosts":[710,2,343]}
+  ]
+}

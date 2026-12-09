@@ -45,3 +45,7 @@ uv run --locked deepnull data audit > artifacts/reports/source-audit.json
 This checks registry policy/configuration, not feed reachability or genuine historical coverage. The 2026-12-08 exact run showed all three required assets not admitted, no point-in-time dataset, no network attempted, and `COLLECT_ONLY`. The output is stored in the checkout's ignored artifact directory, not mixed with raw provider records or checked into public history.
 
 The separate offline `uv run --offline --no-sync deepnull data audit-fixture` evaluates the deterministic synthetic training recipe at a fixed historical check time. It reports exact quote co-coverage (all required quotes divided by declared open cutoffs), matched labels and a predetermined nominal nonoverlap subset. It does not read the authentic source registry or alter its outcome.
+
+## 2026-12-09 domestic and XAU shortlist
+
+See [source admission research](research/source-admission-20261209.md) and its [structured catalog](research/source-admission-20261209.json) for exact evidence and blockers. The typed registry now lists Navasan, Gold79, Zarscope and EZRate disabled. None is admitted. Navasan's credentialless TLS check returned 401; its free historical cadence, actual wire shape, unit, source lineage and retention/ML rights are unresolved. Gold79 returned about 14 days from its nominal 90-day endpoint; four upstreams and unknown historic availability prevent admission. No restricted quote bytes were added to Git.

@@ -142,3 +142,73 @@ sources:
     parser_version: histdata-not-admitted
     products:
       - {asset: XAUUSD_USD_PER_TROY_OZ, symbol: XAUUSD, unit: USD_PER_TROY_OZ, semantics: AUXILIARY}
+  - source_id: navasan
+    group: navasan
+    documentation: https://www.navasan.tech/webserviceguide/#dailycurrency
+    terms: https://www.navasan.net/api/
+    allowed_hosts: [api.navasan.tech]
+    endpoints: [https://api.navasan.tech/dailyCurrency/]
+    timestamp: PROVIDER_DOCUMENTATION_ONLY
+    authentication: TOKEN
+    rights: UNKNOWN
+    parser_version: navasan-day-audit:v1
+    products:
+      - {asset: GOLD_18K_IRR_PER_GRAM, symbol: 18ayar, unit: null, semantics: UNVERIFIED}
+      - {asset: USD_IRR_FREE, symbol: usd_sell, unit: null, semantics: UNVERIFIED}
+    evidence:
+      - observed_on: "2026-12-09"
+        status: DOCUMENTATION_ONLY
+        detail: Valid TLS and HTTP 401 without a key. The three-month free plan lists two-hour updates and is not renewable; historical free-plan cadence and retention rights not verified.
+  - source_id: gold79
+    group: gold79
+    documentation: https://www.gold79.net/api/
+    terms: https://www.gold79.net/terms/
+    allowed_hosts: [gold79.net]
+    endpoints:
+      - https://gold79.net/api/v1/rates.json
+      - "https://gold79.net/api/asset-history.php?asset=gold&range=90d"
+    timestamp: UTC_OFFSET
+    authentication: PUBLIC
+    rights: ATTRIBUTION
+    requires_attribution: true
+    expected_poll_seconds: 300
+    parser_version: gold79-not-admitted
+    products:
+      - {asset: XAUUSD_USD_PER_TROY_OZ, symbol: XAU, unit: USD_PER_TROY_OZ, semantics: AUXILIARY}
+    evidence:
+      - observed_on: "2026-12-09"
+        status: HTTP_200
+        payload_sha256: ef9e374c13b79a380883e4beb5787afcc2e97e26a8a0eb5e5620ca95e4218b7e
+        rows: 2480
+        median_spacing_minutes: 5
+        detail: Nominal 90d endpoint returned roughly 14 days. Observations mix four upstreams; historic first availability, instrument identity and upstream rights unverified.
+  - source_id: zarscope
+    group: tehran-gold-union
+    documentation: https://zarscope.com/developers
+    terms: https://zarscope.com/developers
+    allowed_hosts: [api.zarscope.com]
+    endpoints: [https://api.zarscope.com/api/index/latest/]
+    timestamp: PROVIDER_DOCUMENTATION_ONLY
+    authentication: PUBLIC
+    rights: UNKNOWN
+    requires_attribution: true
+    expected_poll_seconds: 60
+    parser_version: zarscope-not-admitted
+    products:
+      - {asset: GOLD_18K_IRR_PER_GRAM, symbol: union_18k_toman, unit: TMN_PER_GRAM, semantics: UNVERIFIED}
+    evidence:
+      - observed_on: "2026-12-09"
+        status: DOCUMENTATION_ONLY
+        detail: Keyless provider response rendered with a separate union-board quote; aggregator computed_at is not board event time. Retention and upstream rights unverified.
+  - source_id: ezrate
+    group: ezrate
+    documentation: https://ezrate.me/api/en
+    terms: https://ezrate.me/legal/api/en
+    timestamp: UTC_BAR_OPEN
+    authentication: TOKEN
+    rights: UNKNOWN
+    requires_attribution: true
+    parser_version: ezrate-not-admitted
+    products:
+      - {asset: GOLD_18K_IRR_PER_GRAM, symbol: g18, unit: null, semantics: UNVERIFIED}
+      - {asset: USD_IRR_FREE, symbol: usd, unit: null, semantics: UNVERIFIED}
