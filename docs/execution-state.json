@@ -21,12 +21,12 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Check exact completed hosted 48201635717/02fbb69 before stable promotion or dev replacement. Model-only trusted synthetic backup test is fresh native 2,356-case verified. Owner was notified of physically verified launcher; no duplicate. No provider, live mode, model registry activation, release approval, visibility or production mutation.",
+  "next": "Check exact completed hosted 48201635717/02fbb69 before stable promotion/dev replacement. Latest model and receipt-only scoped synthetic recovery verified with 2,356 native tests and owner-attributed private checkpoint 36d81fd. Owner received guarded launch guide; no repetition. Continue bounded software-only work; no real source/model/publication change.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main exact 611e7fa hosted-green at 48200509017 including actual guarded Docker owner launch. Private dev/checkpoint 02fbb69 exact owner-attributed 48201635717 is ongoing.",
-  "last_verified_push": "02fbb69a8f6ec8e1cee96324a070788f48e1816e",
+  "ci": "Private main exact 611e7fa hosted-green at 48200509017 including actual guarded Docker owner launch. Private dev 02fbb69 exact 48201635717 ongoing; verified model-only checkpoint 36d81fd observed separately.",
+  "last_verified_push": "36d81fdb2810f5299f017371e40f0e92a6dc257b",
   "last_integrated_test_commit": "10cb63ae423d07591e789d5acce5bef83c8b9f51",
   "test_count": 2356,
   "local_fixture_integration": "PASS",
@@ -136,7 +136,8 @@
     "F05 actual Chromium 360px paired signed fixtures/TCP: default empty and no historical request; explicit keyboard toggle shows only three old synthetic linkless cards, exact Tehran times, mixed and authentic scopes suppress cards. Fresh native exact c7d1565 2,349 passes, zero skips, 92.52%, static, all five critical line gates and separate empty authentic TCP. No provider, live ingest, storage, release or forecasts.",
     "Observed exact owner-attributed private work/p03-verified 02fbb69 (2,349 signed native tests, independent actual synthetic preview/TCP/browser, exact static and redacted reachable scans). Older strict dev 611e7fa unchanged. Distinct test-only native model artifact recovery assigned.",
     "Observed exact owner-attributed private main 611e7fa after hosted 48200509017 success, including actual pinned six-scorecard fixture Docker startup and healthy dashboard, authentic scope unchanged. User received owner fixture launch guide. Private dev/checkpoint 02fbb69 and new 48201635717 independently observed; not yet complete.",
-    "DN-036 distinct native CatBoost model/receipt-only synthetic restore: 36 CPU training rows, four held-aside software inputs, exact ordered schema/probabilities/logits and bounds. Six damaged receipt/CBM cases refused before deserialization. No deployment/DB/model skill. Root exact 10cb63a native 2356 passes, zero skips, 92.52%, static/critical and separate empty authentic TCP smoke verified."
+    "DN-036 distinct native CatBoost model/receipt-only synthetic restore: 36 CPU training rows, four held-aside software inputs, exact ordered schema/probabilities/logits and bounds. Six damaged receipt/CBM cases refused before deserialization. No deployment/DB/model skill. Root exact 10cb63a native 2356 passes, zero skips, 92.52%, static/critical and separate empty authentic TCP smoke verified.",
+    "Observed exact owner-attributed private work/p03-verified 36d81fd after verified 2,356-case fresh signed native model-only recovery proof, exact static and redacted reachable scans. Old strict dev 02fbb69 unchanged."
   ],
   "local_checkpoint": "10cb63ae423d07591e789d5acce5bef83c8b9f51",
   "checkpoint_branch": "work/p03-verified",
@@ -152,7 +153,7 @@
   "p02_local_coverage": 88.78,
   "remote_main": "611e7fadde8f08dd124a0224171d0c1cd4a7af05",
   "remote_dev": "02fbb69a8f6ec8e1cee96324a070788f48e1816e",
-  "last_progress_utc": "2026-12-09T01:06:18Z",
+  "last_progress_utc": "2026-12-09T01:07:00Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -160,5 +161,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "02fbb69a8f6ec8e1cee96324a070788f48e1816e"
+  "remote_checkpoint": "36d81fdb2810f5299f017371e40f0e92a6dc257b"
 }
