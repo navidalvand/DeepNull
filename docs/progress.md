@@ -23,3 +23,5 @@ The stable snapshot includes bounded source admission, an optional offline recei
 The [private acceptance walkthrough](fixture-acceptance.md) and [fixture model card](model-card.md) are ready for inspection; the [blockers](blockers.md) still apply to authentic data and any release.
 
 The historical synthetic coverage auditor explicitly separates pre-maturity from missing final evidence after maturity. Exact `1b7368d` passed 2,231 local tests (92.36% combined), including the signed native database and separate empty authentic API smoke. Exposing this calculation as an explicit offline fixture-only command is the next independent slice.
+
+2026-12-09 01:21Z: private stable `36d81fd` passed its exact hosted checks. The next F07 fixture audit candidate passed 2,434 native checks and an actual paired TCP/mobile browser rehearsal without changing recorded decisions or outcomes. Hosted F07 checks, full keyboard evidence and owner-testing release remain open; `COLLECT_ONLY` is unchanged.
