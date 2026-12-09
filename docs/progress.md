@@ -2,7 +2,7 @@
 
 ## Stable P01 passed
 
-The repository is private. Stable `main` is [69bc8b6](https://github.com/navidalvand/DeepNull/commit/69bc8b66a5f894b2dda6ea2f8d831d7f238501b3), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48225512423) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
+The repository is private. Stable `main` is [46c4b73](https://github.com/navidalvand/DeepNull/commit/46c4b73c3c424942469c3d629911136db11c2338), promoted by fast-forward after [exact hosted CI](https://github.com/navidalvand/DeepNull/actions/runs/48228190750) passed real PostgreSQL 16, ordinary and evaluation Docker previews, dependency advisories, secret history and runtime image scans. GitHub verifies both author and committer as the owner.
 
 ## P02 source safety and P03/P04 fixture work
 
@@ -41,3 +41,7 @@ The private offline soak checker distinguishes a complete one-cycle smoke from t
 2026-12-09 03:47Z: exact hosted outcome filter passed PostgreSQL 16, both Docker previews, authentic isolation and security. Private main advanced to `8f93af6`. The owner has the fixture filter walkthrough. Advanced Tehran date/status/bundle controls are verified locally; no live market or publishing change.
 
 2026-12-09 04:14Z: private main advanced to `69bc8b6` after exact hosted PostgreSQL 16/Docker/security passed. Advanced dates, status/model filtering and pinned paging landed with distinct tied choices. The static summary is in hosted checks; synthetic context is locally verified and unwired. No live data.
+
+2026-12-09 04:24Z: private main advanced to `8bb35b4` after exact hosted PostgreSQL 16 (2,840 passed, 95.42%), both Docker previews, isolation and security passed. The owner has the combined History filters and table walkthrough. The separate unwired synthetic context is on dev/checkpoint `46c4b73` pending hosted checks; no authentic market data or activation.
+
+2026-12-09: private main advanced to `46c4b73` only after exact hosted checks. Independent native tests then matched the synthetic context across real stored observations and separately built in-memory fixtures at three cutoffs. This is test evidence, not live price context, provider admission or publication.

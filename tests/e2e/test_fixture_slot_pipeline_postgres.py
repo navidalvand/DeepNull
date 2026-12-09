@@ -27,8 +27,14 @@ from deepnull.domain.observations import (
     Quality,
     QuoteKind,
 )
-from deepnull.features.builder import QuoteRequirement, build_market_snapshot
+from deepnull.features.builder import FeatureSnapshot, QuoteRequirement, build_market_snapshot
 from deepnull.features.calendar import CalendarVersion, MarketCalendar, MarketSession, SessionState
+from deepnull.features.fixture_market_context import (
+    FixtureMarketContext,
+    FixtureObservationContext,
+    QuoteUnavailable,
+    project_fixture_market_context,
+)
 from deepnull.features.labels import LabelPolicy, OutcomeStatus, decide_label_origin, resolve_label
 from deepnull.operations.slot_plan import PlanState, plan_slots
 from deepnull.policy.quality import VerifiedCadence, calendar_revision_sha256
@@ -852,6 +858,14 @@ def test_fixture_postgres_and_memory_replay_match_under_revisions(
         for a, s in instruments
     )
 
+    def context(snapshot: FeatureSnapshot, cutoff: datetime, pin: str) -> FixtureMarketContext:
+        return project_fixture_market_context(
+            snapshot,
+            requirements=requirements,
+            expected_snapshot_sha256=pin,
+            expected_cutoff=cutoff,
+        )
+
     with admin.begin() as conn:
         _insert_fixture_replay_revisions(conn, baseline, add_sources=True)
         _persist_replay_calendar(conn, first)
@@ -866,12 +880,14 @@ def test_fixture_postgres_and_memory_replay_match_under_revisions(
         calendar=_fixture_calendar_as_of(admin, (first, next_calendar), at(60)),
         windows=(30,),
     )
+    prior_context = context(prior, at(60), prior.snapshot_sha256)
 
     with admin.begin() as conn:
         _insert_fixture_replay_revisions(conn, later, add_sources=False)
         _persist_replay_calendar(conn, next_calendar)
 
     results = {}
+    contexts: dict[int, FixtureMarketContext] = {}
     for minute in (60, 90, 120):
         cutoff = at(minute)
         rows = read_fixture_feature_observations(worker, scopes=instruments, cutoff=cutoff)
@@ -901,6 +917,11 @@ def test_fixture_postgres_and_memory_replay_match_under_revisions(
             windows=(30,),
         )
         assert persisted == memory and persisted.snapshot_sha256 == memory.snapshot_sha256
+        # The in-memory builder independently regenerates the test pin; lookup and
+        # persisted calendar reconstruction have already run against PostgreSQL.
+        pin = memory.snapshot_sha256
+        contexts[minute] = context(persisted, cutoff, pin)
+        assert contexts[minute] == context(memory, cutoff, pin)
         results[minute] = persisted
     assert results[60] == prior and results[60].calendar_version == first.version
     assert results[60].vector()["usd_price"] == float(Decimal("50105.0000000010"))
@@ -924,6 +945,60 @@ def test_fixture_postgres_and_memory_replay_match_under_revisions(
         "2044.0000000000",
     }
     assert last.vector()["economic_reference_18k"] is None
+
+    def check_quote(actual: FixtureObservationContext | None, expected: Observation) -> None:
+        assert actual is not None and actual.kind == "OBSERVED_SYNTHETIC_INPUT"
+        assert (actual.asset, actual.unit, actual.source_id) == (
+            expected.asset,
+            canonical_unit(expected.asset),
+            expected.source_id,
+        )
+        assert (actual.revision, actual.payload_sha256) == (
+            expected.revision,
+            expected.payload_hash,
+        )
+        assert (actual.event_at, actual.available_at) == (expected.event_at, expected.available_at)
+        assert actual.price_decimal == format(expected.price, "f")
+
+    early_context = contexts[60]
+    assert early_context == prior_context and early_context.origin is DataOrigin.FIXTURE
+    assert early_context.calendar_version == first.version and early_context.unavailable == ()
+    check_quote(early_context.observed_gold, baseline[1])
+    comparison = early_context.comparison
+    assert comparison is not None and comparison.ground_truth is False
+    assert (
+        comparison.kind == "DERIVED_THEORETICAL_REFERENCE" and comparison.unit is Unit.IRR_PER_GRAM
+    )
+    check_quote(comparison.usd, baseline[2])
+    check_quote(comparison.xau, baseline[3])
+    # Exact toman-to-rial conversion shifts the decimal exponent by one.
+    assert comparison.usd.price_decimal == "50105.000000001"
+    # Golden results from 2020 * 50105.000000001 * 0.75 / 31.1034768
+    # and ln(1000.0012345678 / reference), independently evaluated at precision 50.
+    assert comparison.theoretical_18k_irr_per_gram_decimal == (
+        "2440533.4325840227289317057956684765222131051278486"
+    )
+    assert comparison.premium_log_decimal == "-7.7999706797378438901926323655269520034987564004037"
+
+    revised = contexts[90]
+    assert revised.unavailable == () and revised.calendar_version == first.version
+    # The late revision moves the original quote outside the freshness window;
+    # only now does the newer FX become eligible and observed gold fall back.
+    check_quote(revised.observed_gold, baseline[0])
+    assert revised.comparison is not None
+    check_quote(revised.comparison.usd, later[1])
+    check_quote(revised.comparison.xau, baseline[3])
+    assert revised.comparison.theoretical_18k_irr_per_gram_decimal == (
+        "2460016.7850045625767470471339718523043057360069791"
+    )
+
+    refused_comparison = contexts[120]
+    assert refused_comparison.calendar_version == next_calendar.version
+    check_quote(refused_comparison.observed_gold, later[2])
+    assert refused_comparison.comparison is None and refused_comparison.unavailable == (
+        (usd, QuoteUnavailable.MARKET_CLOSED),
+        (xau, QuoteUnavailable.SOURCE_CONFLICT),
+    )
 
     # A later malformed but physically stored fixture row cannot taint the
     # earlier cutoff. Once known, it refuses the entire bounded read rather
