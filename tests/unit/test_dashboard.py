@@ -667,7 +667,7 @@ def test_history_empty_and_transport_unavailable_are_distinct(offline: Callable[
         }
     )
     app = _select(_start(), _HIST_VIEW)
-    assert not app.exception
+    assert not app.exception and not app.table
     assert calls[-2:] == [_STATUS, _HISTORY]
     assert not any(box.key == "history_forecast_selection" for box in app.selectbox)
     assert app.button(key="history_previous_page").disabled
@@ -677,7 +677,7 @@ def test_history_empty_and_transport_unavailable_are_distinct(offline: Callable[
     )
     assert any("بازار واقعی مربوط نیست" in msg for msg in _values(app, "warning"))
     app.button[0].click().run()
-    assert not app.exception
+    assert not app.exception and not app.table
     assert calls[-3:] == [_STATUS, _HISTORY, _HISTORY]
     assert any("تاریخچه در دسترس نیست" in msg for msg in _values(app, "warning"))
     assert (
@@ -771,7 +771,7 @@ def test_filtered_history_rejects_entire_inconsistent_page(
     assert not app.exception and calls[-2:] == [_STATUS, _HISTORY]
     assert any("رکوردها نمایش داده نمی‌شوند" in msg for msg in _values(app, "warning"))
     assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
-    assert not app.info
+    assert not app.info and not app.table
 
 
 def test_filtered_history_empty_is_not_an_api_failure(offline: Callable[..., Any]) -> None:
@@ -1106,6 +1106,8 @@ def test_history_next_previous_and_first_repeat_verified_rolling_window_without_
     app = _select(_start(), _HIST_VIEW)
     assert not app.exception and requests == [{"limit": "20"}]
     assert app.button(key="history_previous_page").disabled
+    first_table = app.table[0].value["زمان مبنا (تهران)"].tolist()
+    assert len(first_table) == 20
     assert not app.button(key="history_next_page").disabled
     app = _pick_history(app)
     assert not app.exception and calls.count(_SAMPLE_PATH) == 1
@@ -1115,6 +1117,8 @@ def test_history_next_previous_and_first_repeat_verified_rolling_window_without_
     assert requests[-1] == {**_REVERSE_QUERY, "cursor": _NEXT_PAGE}
     assert app.selectbox(key=_FORECAST_SELECTION).value is None
     assert "صفحهٔ 2" in _values(app, "caption")
+    second_table = app.table[0].value["زمان مبنا (تهران)"].tolist()
+    assert len(second_table) == 20 and set(second_table).isdisjoint(first_table)
     app.button(key="history_next_page").click().run()
     assert not app.exception and calls.count(_SAMPLE_PATH) == 1
     assert requests[-1] == {**_REVERSE_QUERY, "cursor": _LAST_PAGE}
@@ -1228,7 +1232,7 @@ def test_history_empty_continuation_can_reverse_but_never_fetches_detail(
     app.button(key="history_next_page").click().run()
     assert not app.exception and calls[-2:] == [_STATUS, _HISTORY]
     assert any("رکوردی در این صفحه وجود ندارد" in msg for msg in _values(app, "info"))
-    assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
+    assert not app.table and not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
     assert app.button(key="history_next_page").disabled
     assert not app.button(key="history_previous_page").disabled
 
@@ -1310,7 +1314,7 @@ def test_history_rejects_entire_bad_continuation_and_requires_explicit_restart(
         {**_REVERSE_QUERY, "cursor": _NEXT_PAGE},
     ]
     assert any("اعتبار پیمایش" in msg for msg in _values(app, "warning")) and not app.info
-    assert not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
+    assert not app.table and not any(box.key == _FORECAST_SELECTION for box in app.selectbox)
     app.button[0].click().run()
     assert not app.exception and calls[-1] == _STATUS and len(requests) == 2
     app.button(key="history_restart_paging").click().run()
@@ -1423,6 +1427,74 @@ def test_history_explicit_abstention_and_pending_until_single_selected_uuid(
     assert not any(
         m.startswith(("حرکت مشاهده‌شده:", "حرکت در دادهٔ آزمایشی:")) for m in _values(app, "text")
     )
+
+
+def test_history_native_summary_shows_only_exact_archive_facts_without_detail_read(
+    offline: Callable[..., Any],
+) -> None:
+    instant = _ORIGIN - timedelta(minutes=30)
+    recent = _summary(state="RESOLVED", status=ForecastStatus.RESEARCH_ONLY).model_copy(
+        update={"issued_at": _ORIGIN + timedelta(microseconds=1)}
+    )
+    previous = _summary(state="UNRESOLVED").model_copy(
+        update={
+            "forecast_id": UUID(int=_SAMPLE_ID.int + 1),
+            "as_of": instant,
+            "issued_at": instant + timedelta(hours=1, microseconds=12_300),
+            "target_at": instant + timedelta(hours=1),
+            "reference_quote_at": instant - timedelta(minutes=1),
+            "grid_minutes": 15,
+        }
+    )
+    oldest_cutoff = instant - timedelta(minutes=30)
+    oldest = _summary().model_copy(
+        update={
+            "forecast_id": UUID(int=_SAMPLE_ID.int + 2),
+            "as_of": oldest_cutoff,
+            "issued_at": oldest_cutoff,
+            "target_at": oldest_cutoff + timedelta(hours=1),
+            "reference_quote_at": oldest_cutoff - timedelta(minutes=1),
+            "grid_minutes": 60,
+        }
+    )
+    calls = offline(
+        {
+            _STATUS: _status(fixture=True),
+            _MARKET: _market(fixture=True),
+            _HISTORY: _history(recent, previous, oldest),
+        }
+    )
+    app = _select(_start(), _HIST_VIEW)
+    assert not app.exception and calls == [_STATUS, _MARKET, _STATUS, _HISTORY]
+    assert app.selectbox(key=_FORECAST_SELECTION).value is None
+    assert not app.dataframe and len(app.table) == 1 and not app.get("download_button")
+    table = app.table[0]
+    assert table.proto.hide_index and table.proto.alt == "خلاصهٔ رکوردهای آزمایشی این صفحه"
+    assert list(table.value.columns) == [
+        "زمان مبنا (تهران)",
+        "وضعیت پیش‌بینی",
+        "وضعیت نتیجه",
+        "گام (دقیقه)",
+        "تأخیر تاریخی ثبت (ثانیه)",
+    ]
+    assert table.value["زمان مبنا (تهران)"].tolist() == [
+        "`2026-12-07 14:30:00.012000+03:30`",
+        "`2026-12-07 14:00:00.012000+03:30`",
+        "`2026-12-07 13:30:00.012000+03:30`",
+    ]
+    assert table.value["وضعیت پیش‌بینی"].tolist() == [
+        "صرفاً پژوهشی",
+        "خودداری از صدور سیگنال",
+        "خودداری از صدور سیگنال",
+    ]
+    assert table.value["وضعیت نتیجه"].tolist() == [
+        "نتیجه ثبت شده است",
+        "نتیجه قابل تعیین نبود",
+        "در انتظار نتیجهٔ ثبت‌شده",
+    ]
+    assert table.value["گام (دقیقه)"].tolist() == [30, 15, 60]
+    assert table.value["تأخیر تاریخی ثبت (ثانیه)"].tolist() == ["0.000001", "3600.0123", "0"]
+    assert any("نه اطمینان پیش‌بینی" in line for line in _values(app, "caption"))
 
 
 def test_history_same_time_and_outcome_choices_request_the_exact_two_ids(

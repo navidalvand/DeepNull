@@ -971,6 +971,41 @@ def _fetch_pinned_history(
     return page, pager._replace(generated=page.generated_at, steps=(*past, step), active=True)
 
 
+def _history_latency(record: ForecastSummary) -> str:
+    elapsed = record.issued_at - record.as_of
+    if elapsed < timedelta(0):
+        return _UNKNOWN
+    whole, micros = divmod(elapsed // timedelta(microseconds=1), 1_000_000)
+    return f"{whole}.{micros:06d}".rstrip("0") if micros else str(whole)
+
+
+def _history_summary(page: ForecastPage) -> None:
+    rows = page.items
+    title = (
+        "خلاصهٔ رکوردهای آزمایشی این صفحه"
+        if page.data_mode == "FIXTURE"
+        else "خلاصهٔ رکوردهای این صفحه"
+    )
+    st.subheader(title)
+    st.caption("تأخیر تاریخی، فاصلهٔ زمان مبنا تا ثبت هر رکورد است، نه اطمینان پیش‌بینی.")
+    # A bounded native table has real header semantics and its own keyboard
+    # scroll area. Cells are projections of controlled enums and exact values.
+    st.table(
+        {
+            "زمان مبنا (تهران)": [f"`{_tehran(row.as_of)}`" for row in rows],
+            "وضعیت پیش‌بینی": [_HISTORY_FORECAST_FILTERS[row.status] for row in rows],
+            "وضعیت نتیجه": [_OUTCOME_STATUS[row.outcome_state] for row in rows],
+            "گام (دقیقه)": [row.grid_minutes for row in rows],
+            "تأخیر تاریخی ثبت (ثانیه)": [_history_latency(row) for row in rows],
+        },
+        border="horizontal",
+        width="stretch",
+        height=min(320, 52 + 42 * len(rows)),
+        hide_index=True,
+        alt=title,
+    )
+
+
 def _history(client: httpx.Client, status: MarketStatus | None) -> None:
     st.header(_VIEW_HISTORY)
     resolution = _history_filter()
@@ -1109,6 +1144,7 @@ def _history(client: httpx.Client, status: MarketStatus | None) -> None:
             else "حداکثر ۲۰ رکورد از بازهٔ پیش‌فرض API، از تازه‌ترین به قدیمی‌ترین."
         )
     )
+    _history_summary(page)
     index = {str(record.forecast_id): record for record in page.items}
     # The default range rolls with the server clock. Reset on a meaningful
     # cohort/window/filter change or when the selected identity is no longer listed.

@@ -21,14 +21,14 @@
     "Remaining durable authorization, scheduler, model lifecycle and actual integration/UX/release work documented in ledger",
     "No owner production/publication approval"
   ],
-  "next": "Push the exact corrected advanced/paging/coverage/duplicate-label candidate without force after verifying terminal dev. Keep main on 8f93af6 until the corrected exact hosted tests, two Docker previews/authentic isolation and all security checks pass. The History native summary table is separate local work.",
+  "next": "Verify corrected fixture paging 48225512423 before advancing main. Native summary is separately verified locally and should only advance after terminal, green predecessor CI. F06 fixture context projection is independent local work.",
   "repository": "navidalvand/DeepNull",
   "visibility": "private",
   "default_branch": "main",
-  "ci": "Private main 8f93af6 exact dev-promotion 48222282653 and independent main rerun 48223504150 passed. Advanced-only dev fa3c4ae 48223903709 passed but intentionally not promoted because of a tied-record selection ambiguity. Corrected combined local verified; hosted pending.",
-  "last_verified_push": "fa3c4ae9bc92ea1ec0c144de7957ba8ee2d9eaa7",
-  "last_integrated_test_commit": "df6e9f26a369dadd507109f8c624416a14d13d76",
-  "test_count": 2839,
+  "ci": "Private main 8f93af6 exact 48222282653 and 48223504150 green. Advanced-only fa3c4ae exact 48223903709 green but deliberately not promoted. Corrected dev/checkpoint 69bc8b6 exact 48225512423 in progress.",
+  "last_verified_push": "69bc8b66a5f894b2dda6ea2f8d831d7f238501b3",
+  "last_integrated_test_commit": "92cc736705c2227804cbd3c8842f9893971f9697",
+  "test_count": 2840,
   "local_fixture_integration": "PASS",
   "clean_remote_checkout": "PASS",
   "g1_local_test_status": "PASS",
@@ -182,13 +182,15 @@
     "Advanced History owner-authored/committed private fa3c4ae nonforced dev/checkpoint. Tree ed2a0628bbea94986f6586aa2b40d40eab1c3494 matches local 898b629. Exact hosted 48223903709 active; stable outcome-only main unchanged.",
     "Advanced-only hosted fa3c4ae 48223903709 green but held off main: independent review reproduced duplicate formatted label wrong detail UUID under pinned Streamlit. Exact a086f60/root df6e9f2 resolves only duplicate labels with real grid and full identity; real fixture exact two HTTP IDs verified.",
     "Source-path measurement fixes Streamlit __main__ exclusion with unchanged gates and same focused per-file denominator. Pager uses bounded opaque pinned cursors and explicit selection; actual browser two widths pages 20/7 with tied cutoff; exact corrected signed native 2839/zero skips/95.43%, critical + actual empty authentic.",
-    "F07 native static page summary isolated donor 8d492c4, 19 focused offline AppTests and two-width mock-API responsive/browser evidence; not part of corrected candidate and no push."
+    "F07 native static page summary isolated donor 8d492c4, 19 focused offline AppTests and two-width mock-API responsive/browser evidence; not part of corrected candidate and no push.",
+    "Corrected owner-authored and owner-committed 69bc8b6 is on nonforced private dev/checkpoint; tree 212086dc40649962763ecdbe6342fd66fec30ea3 matches local 5ee17e0. Stable remains 8f93af6 until corrected exact 48225512423 passes.",
+    "Native History table 8d492c4/root 92cc736: 2840/zero skipped/95.42%, critical and actual empty authentic TCP; signed PG actual Chromium checked static 20/7 page table at 360/1280. No hosted summary yet."
   ],
   "local_checkpoint": "6664ab4b482415ca4f51bc505ff384478af033b0",
   "checkpoint_branch": "work/p03-verified",
   "ci_run": "https://github.com/navidalvand/DeepNull/actions/runs/48213726869",
   "test_skips": 0,
-  "combined_coverage_percent": 95.43,
+  "combined_coverage_percent": 95.42,
   "auth_ingest_guard_local": "PASS",
   "g1_ci_evidence": "https://github.com/navidalvand/DeepNull/actions/runs/48168085403",
   "g1_hosted_commit": "3ec87eca04540384b5fca35d724949cdfe44e9e4",
@@ -197,8 +199,8 @@
   "p02_local_tests": 193,
   "p02_local_coverage": 88.78,
   "remote_main": "8f93af651bc72e9a131026b981c476573c1d9e84",
-  "remote_dev": "fa3c4ae9bc92ea1ec0c144de7957ba8ee2d9eaa7",
-  "last_progress_utc": "2026-12-09T04:02:39Z",
+  "remote_dev": "69bc8b66a5f894b2dda6ea2f8d831d7f238501b3",
+  "last_progress_utc": "2026-12-09T04:09:46Z",
   "resume_work_branches": [
     "work/p08-registry-policy",
     "work/p09-source-health",
@@ -206,5 +208,5 @@
     "durable job schema in progress",
     "local performance harness in progress"
   ],
-  "remote_checkpoint": "fa3c4ae9bc92ea1ec0c144de7957ba8ee2d9eaa7"
+  "remote_checkpoint": "69bc8b66a5f894b2dda6ea2f8d831d7f238501b3"
 }
