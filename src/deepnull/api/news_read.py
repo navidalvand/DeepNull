@@ -148,11 +148,29 @@ type NewsReadPort = Callable[[NewsRead], tuple[NewsReadRecord, ...]]
 class NewsLinkPolicy:
     """Immutable set of reviewed publisher hosts supplied at app composition, never by HTTP."""
 
-    __slots__ = ("_hosts", "digest")
+    __slots__ = ("_hosts", "_metadata_only_fixture", "digest")
 
-    def __init__(self, hosts: Mapping[str, frozenset[str]] | None = None) -> None:
+    def __init__(
+        self,
+        hosts: Mapping[str, frozenset[str]] | None = None,
+        *,
+        metadata_only_fixture: frozenset[str] = frozenset(),
+    ) -> None:
         admitted = dict(hosts or {})
-        if len(admitted) > 60 or any(
+        if (
+            type(metadata_only_fixture) is not frozenset
+            or len(metadata_only_fixture) > 8
+            or len(admitted) + len(metadata_only_fixture) > 60
+            or any(
+                not isinstance(source_id, str)
+                or not source_id.startswith("fixture:")
+                or not _SOURCE_ID.fullmatch(source_id)
+                or source_id in admitted
+                for source_id in metadata_only_fixture
+            )
+        ):
+            raise ValueError("Invalid fixture-only metadata policy")
+        if any(
             not _SOURCE_ID.fullmatch(source_id)
             or not isinstance(names, frozenset)
             or not 1 <= len(names) <= 8
@@ -166,14 +184,13 @@ class NewsLinkPolicy:
         ):
             raise ValueError("Invalid reviewed article-host configuration")
         self._hosts = MappingProxyType(admitted)
-        self.digest = hashlib.sha256(
-            "\n".join(
-                f"{key}={','.join(sorted(names))}" for key, names in sorted(admitted.items())
-            ).encode("ascii")
-        ).hexdigest()
+        self._metadata_only_fixture = metadata_only_fixture
+        fields = [f"{key}={','.join(sorted(names))}" for key, names in sorted(admitted.items())]
+        fields.extend(f"{key}=~fixture-metadata-only" for key in sorted(metadata_only_fixture))
+        self.digest = hashlib.sha256("\n".join(fields).encode("ascii")).hexdigest()
 
     def is_admitted(self, source_id: str) -> bool:
-        return source_id in self._hosts
+        return source_id in self._hosts or source_id in self._metadata_only_fixture
 
     def check_link(self, source_id: str, original_url: str) -> None:
         if (

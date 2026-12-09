@@ -124,6 +124,7 @@ def create_app(
     evaluation_reader: EvaluationReadPort | None = None,
     model_reader: ModelReadPort | None = None,
     news_article_hosts: Mapping[str, frozenset[str]] | None = None,
+    fixture_news_metadata_sources: frozenset[str] = frozenset(),
     export_reader: ExportReadPort | None = None,
     cursor_codec: CursorCodec | None = None,
     read_token: str | None = None,
@@ -136,10 +137,14 @@ def create_app(
     """All external reads are injected. There is deliberately no publication/write port."""
     if fixture_mode and observed_market_reader is not None:
         raise ValueError("An observed market reader cannot run in fixture mode")
+    if fixture_news_metadata_sources and not fixture_mode:
+        raise ValueError("Fixture news cannot run in authentic mode")
     access = Access(read_token, ops_token, requests_per_minute, timer)
     metrics = ApiMetrics(timer=timer)
     data_mode: DataMode = "FIXTURE" if fixture_mode else "AUTHENTIC"
-    link_policy = NewsLinkPolicy(news_article_hosts)
+    link_policy = NewsLinkPolicy(
+        news_article_hosts, metadata_only_fixture=fixture_news_metadata_sources
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -524,6 +529,7 @@ def app_from_env() -> FastAPI:
     """Process composition root for uvicorn --factory deepnull.api.main:app_from_env."""
     from deepnull.api.fixture_export_port import fixture_export_port
     from deepnull.api.fixture_forecast_port import FixtureForecastReader
+    from deepnull.api.fixture_news_port import FIXTURE_NEWS_SOURCES, fixture_news_port
     from deepnull.api.fixture_series_port import FixtureMarketSeriesReader
     from deepnull.config import load_deployment
     from deepnull.storage import is_api_ready, make_engine, read_fixture_latest
@@ -565,6 +571,7 @@ def app_from_env() -> FastAPI:
 
     try:
         evaluation = _load_fixture_evaluation(ready) if settings.fixture_mode else None
+        news = fixture_news_port() if settings.fixture_mode else None
     except Exception:
         engine.dispose()
         raise
@@ -579,6 +586,10 @@ def app_from_env() -> FastAPI:
         export_reader=fixture_export_port(engine) if settings.fixture_mode and ops else None,
         series_reader=FixtureMarketSeriesReader(engine) if settings.fixture_mode else None,
         evaluation_reader=evaluation,
+        news_reader=news,
+        fixture_news_metadata_sources=FIXTURE_NEWS_SOURCES
+        if settings.fixture_mode
+        else frozenset(),
         read_token=read,
         ops_token=ops,
         requests_per_minute=settings.requests_per_minute,
